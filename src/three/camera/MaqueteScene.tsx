@@ -9,7 +9,7 @@ import { Lighting } from './Lighting'
 import { PoseRig, type PoseApi } from './PoseRig'
 import { RoomLabels, type RoomLabel } from './RoomLabels'
 import { WallFader } from './WallFader'
-import { ReadySignal, setupEnvironment } from './HouseScene'
+import { ReadySignal, setupEnvironment } from './ambiente'
 import { FOV, sphericalToPosition, type Pose } from './cameraMath'
 
 export type MaqueteSceneProps = {

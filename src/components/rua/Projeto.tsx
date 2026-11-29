@@ -9,7 +9,7 @@ import { APARTMENT } from '@/three/apartment/layout'
 import type { ItemRua } from './itens'
 import type { CorteFixo } from './transicoes'
 import { ALTURA_PONTO, FUNDO_MAQUETE, FUNDO_MAQUETE_FINAL } from './maquete'
-import { SceneBoundary } from '@/components/house/SceneBoundary'
+import { SceneBoundary } from './SceneBoundary'
 import s from './explorador.module.css'
 
 // o three (R3F, pós-processamento) só chega aqui, quando se entra num projeto

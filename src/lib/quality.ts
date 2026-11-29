@@ -10,14 +10,13 @@ export type TierEnv = {
 
 /**
  * Nível de qualidade da maquete.
- * none: sem WebGL (ou `?3d=0`) → imagem estática e grade de cômodos.
+ * none: sem WebGL (ou `?3d=0`) → a imagem fixa do corte no explorador.
  * low: economia de dados ou aparelho modesto → DPR ≤ 1,5, sombras 1024, sem pós-processamento.
  * high: o resto.
  *
  * Ponteiro grosso (celular/tablet) também usa `low` na maquete, mesmo com 8 GB e 8 núcleos: é
  * mais rígido que esta regra do briefing, de propósito (aparelhos de toque esquentam e gastam
- * bateria com sombras 4096 e AO). A combinação fica em HouseSection (`coarse || tier === 'low'`);
- * a abertura, no toque, usa o quadro estático (`introSceneKind` em lib/introMachine).
+ * bateria com sombras 4096 e AO). A combinação fica na rua (Rua.tsx: `coarse || tier === 'low'`).
  */
 export function detectTier(env: TierEnv): Tier {
   if (!env.webgl || env.params.get('3d') === '0') return 'none'
