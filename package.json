@@ -14,7 +14,8 @@
     "rua:prepara": "node scripts/rua/prepara.mjs",
     "rua:ids": "node scripts/rua/ids.mjs",
     "rua:conferencia": "node scripts/rua/conferencia.mjs",
-    "rua:maquete": "node scripts/rua/maquete-corte.mjs"
+    "rua:maquete": "node scripts/rua/maquete-corte.mjs",
+    "check:publicar": "vitest run --config vitest.publicar.config.ts"
   },
   "dependencies": {
     "@gsap/react": "2.1.2",
