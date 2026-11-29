@@ -2,31 +2,25 @@ import type { RoomId } from '@/content/projetos'
 import { APARTMENT, footprint, type Apartment, type Rect, type RoomLayout } from '@/three/apartment/layout'
 
 /**
- * Matemática pura da câmera orbital da maquete (sem three/DOM, testável no Node).
+ * Matemática pura da câmera da maquete (sem three/DOM, testável no Node).
  * Convenção esférica: posição = alvo + r · (sen φ · sen θ, cos φ, sen φ · cos θ),
  * com φ medido a partir da vertical e θ em torno do eixo Y (θ = 0 olha do sul).
  */
 
 export type Spherical = { target: [number, number, number]; r: number; theta: number; phi: number }
 export type ViewId = 'overview' | RoomId
-export type HouseState = { view: ViewId; lighting: 'manha' | 'noite'; panelOpen: boolean }
 
 export const PHI_MIN = 0.15
 export const PHI_MAX = 1.45
 export const R_MIN = 4
 export const R_MAX = 55
-/** Duração do voo até um cômodo (s). */
-export const FLIGHT_SECONDS = 1.6
-/** Auto-rotação na visão geral (rad/s) e espera sem interação antes de começar (ms). */
-export const AUTO_ROTATE_SPEED = 0.06
-export const AUTO_ROTATE_IDLE_MS = 7000
 
 const TAU = Math.PI * 2
 
 export const clampPhi = (phi: number) => Math.min(PHI_MAX, Math.max(PHI_MIN, phi))
 export const clampRadius = (r: number) => Math.min(R_MAX, Math.max(R_MIN, r))
 
-/** O ângulo equivalente a `to` (módulo 2π) mais próximo de `from`: o voo segue o caminho curto. */
+/** O ângulo equivalente a `to` (módulo 2π) mais próximo de `from`: a interpolação segue o caminho curto. */
 export function shortestTheta(from: number, to: number): number {
   const d = (((to - from + Math.PI) % TAU) + TAU) % TAU - Math.PI
   return from + d
@@ -34,25 +28,17 @@ export function shortestTheta(from: number, to: number): number {
 
 /** Interpolação com extremos exatos (k = 0 → a, k = 1 → b com θ pelo caminho curto). */
 export function lerpSpherical(a: Spherical, b: Spherical, k: number): Spherical {
-  return lerpSphericalInto({ target: [0, 0, 0], r: 0, theta: 0, phi: 0 }, a, b, k)
-}
-
-/** Mesma interpolação escrevendo em `out` (sem alocar: usada a cada quadro dos voos). */
-export function lerpSphericalInto(out: Spherical, a: Spherical, b: Spherical, k: number): Spherical {
   const j = 1 - k
-  out.target[0] = a.target[0] * j + b.target[0] * k
-  out.target[1] = a.target[1] * j + b.target[1] * k
-  out.target[2] = a.target[2] * j + b.target[2] * k
-  out.r = a.r * j + b.r * k
-  out.theta = a.theta * j + shortestTheta(a.theta, b.theta) * k
-  out.phi = a.phi * j + b.phi * k
-  return out
-}
-
-export function easeInOutCubic(t: number): number {
-  if (t <= 0) return 0
-  if (t >= 1) return 1
-  return t < 0.5 ? 4 * t * t * t : 1 - Math.pow(-2 * t + 2, 3) / 2
+  return {
+    target: [
+      a.target[0] * j + b.target[0] * k,
+      a.target[1] * j + b.target[1] * k,
+      a.target[2] * j + b.target[2] * k,
+    ],
+    r: a.r * j + b.r * k,
+    theta: a.theta * j + shortestTheta(a.theta, b.theta) * k,
+    phi: a.phi * j + b.phi * k,
+  }
 }
 
 /** Parede externa voltada para a câmera (normal · direção > 0,3) cai para 15%. */

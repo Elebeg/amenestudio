@@ -2,12 +2,10 @@ import { describe, it, expect } from 'vitest'
 import {
   VIEWS,
   buildViews,
-  lerpSphericalInto,
   siteBounds,
   overviewView,
   clampPhi,
   clampRadius,
-  easeInOutCubic,
   lerpSpherical,
   roomAtPoint,
   shortestTheta,
@@ -24,7 +22,7 @@ describe('cameraMath', () => {
     expect(shortestTheta(3, -3)).toBeCloseTo(-3 + 2 * Math.PI)
     expect(shortestTheta(-3, 3)).toBeCloseTo(3 - 2 * Math.PI)
     expect(shortestTheta(0.2, 0.5)).toBeCloseTo(0.5)
-    // várias voltas acumuladas pela auto-rotação
+    // várias voltas acumuladas
     expect(shortestTheta(4 * Math.PI + 0.1, 0.2)).toBeCloseTo(4 * Math.PI + 0.2)
   })
 
@@ -36,16 +34,6 @@ describe('cameraMath', () => {
     expect(mid.target).toEqual([1, 0.25, -0.5])
     // de 3 para −3 passa por π, não por 0
     expect(mid.theta).toBeCloseTo(Math.PI)
-  })
-
-  it('easeInOutCubic', () => {
-    expect(easeInOutCubic(0)).toBe(0)
-    expect(easeInOutCubic(1)).toBe(1)
-    expect(easeInOutCubic(0.5)).toBeCloseTo(0.5)
-    expect(easeInOutCubic(0.25)).toBeLessThan(0.25)
-    expect(easeInOutCubic(0.75)).toBeGreaterThan(0.75)
-    expect(easeInOutCubic(-1)).toBe(0)
-    expect(easeInOutCubic(2)).toBe(1)
   })
 
   it('limites de inclinação e raio', () => {
@@ -118,12 +106,6 @@ describe('cameraMath', () => {
   it('VIEWS cobre todos os cômodos da planta atual', () => {
     for (const room of APARTMENT.rooms) expect(VIEWS[room.id], room.id).toBeDefined()
     expect(VIEWS.overview.phi).toBe(0.95)
-  })
-
-  it('lerpSphericalInto escreve no destino, igual a lerpSpherical', () => {
-    const out: Spherical = { target: [0, 0, 0], r: 0, theta: 0, phi: 0 }
-    expect(lerpSphericalInto(out, a, b, 0.3)).toBe(out)
-    expect(out).toEqual(lerpSpherical(a, b, 0.3))
   })
 
   it('roomAtPoint: cômodo sob um ponto do piso; varanda e áreas não são cômodos', () => {
