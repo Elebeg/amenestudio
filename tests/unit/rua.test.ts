@@ -1,0 +1,127 @@
+import { describe, it, expect } from 'vitest'
+import { RUA, getConstrucao, construcaoDoProjeto } from '@/content/rua'
+import { getProject } from '@/content/projetos'
+import { rasteriza, mapaDeIds } from '../../scripts/rua/mascaras.mjs'
+
+const { width: W, height: H } = RUA.vistaGeral
+
+describe('rua: dados', () => {
+  it('tem 5 construções na ordem do projeto', () => {
+    expect(RUA.construcoes.map((c) => c.tipo)).toEqual([
+      'predio-residencial',
+      'casa-terrea',
+      'sobrado',
+      'comercial',
+      'casa-pergolado',
+    ])
+    expect(RUA.construcoes.map((c) => c.ordem)).toEqual([1, 2, 3, 4, 5])
+  })
+
+  it('exatamente uma construção é projeto: apartamento-pedra, que existe', () => {
+    const projetos = RUA.construcoes.filter((c) => c.status === 'projeto')
+    expect(projetos).toHaveLength(1)
+    expect(projetos[0].projetoSlug).toBe('apartamento-pedra')
+    expect(projetos[0].ordem).toBe(1)
+    expect(getProject('apartamento-pedra')).toBeDefined()
+    expect(construcaoDoProjeto('apartamento-pedra')?.id).toBe(projetos[0].id)
+    expect(construcaoDoProjeto('nao-existe')).toBeUndefined()
+    expect(getConstrucao(projetos[0].id)).toBe(projetos[0])
+    expect(getConstrucao('nada')).toBeUndefined()
+  })
+
+  it('retângulos ficam dentro da vista geral e não se sobrepõem', () => {
+    for (const c of RUA.construcoes) {
+      const r = c.vistaGeral
+      expect(r.x).toBeGreaterThanOrEqual(0)
+      expect(r.y).toBeGreaterThanOrEqual(0)
+      expect(r.x + r.w).toBeLessThanOrEqual(W)
+      expect(r.y + r.h).toBeLessThanOrEqual(H)
+    }
+    const cs = RUA.construcoes
+    for (let i = 0; i < cs.length; i++) {
+      for (let j = i + 1; j < cs.length; j++) {
+        const a = cs[i].vistaGeral
+        const b = cs[j].vistaGeral
+        const separados = a.x + a.w <= b.x || b.x + b.w <= a.x || a.y + a.h <= b.y || b.y + b.h <= a.y
+        expect(separados, `${cs[i].id} x ${cs[j].id}`).toBe(true)
+      }
+    }
+  })
+
+  it('o polígono de cada máscara fica dentro do seu retângulo', () => {
+    for (const c of RUA.construcoes) {
+      const r = c.vistaGeral
+      expect(c.mascara.poligono.length).toBeGreaterThanOrEqual(3)
+      for (const [x, y] of c.mascara.poligono) {
+        expect(x).toBeGreaterThanOrEqual(r.x)
+        expect(x).toBeLessThanOrEqual(r.x + r.w)
+        expect(y).toBeGreaterThanOrEqual(r.y)
+        expect(y).toBeLessThanOrEqual(r.y + r.h)
+      }
+    }
+  })
+
+  it('em-breve não tem projetoSlug nem janela; projeto tem janela', () => {
+    for (const c of RUA.construcoes) {
+      if (c.status === 'em-breve') {
+        expect(c.projetoSlug).toBeUndefined()
+        expect(c.janela).toBeUndefined()
+      } else {
+        expect(c.janela).toBeDefined()
+      }
+    }
+  })
+
+  it('nenhuma imagem provisória restou; frente.ret fica dentro da frente', () => {
+    expect(RUA.vistaGeral.provisoria).toBe(false)
+    expect(RUA.vistaGeral.width / RUA.vistaGeral.height).toBeCloseTo(2, 1)
+    for (const c of RUA.construcoes) {
+      expect(c.provisoria).toBe(false)
+      const f = c.frente!
+      expect(f.ret).toBeDefined()
+      expect(f.ret!.x + f.ret!.w).toBeLessThanOrEqual(f.width)
+      expect(f.ret!.y + f.ret!.h).toBeLessThanOrEqual(f.height)
+    }
+  })
+})
+
+describe('rua: arquivos', () => {
+  it('as imagens referenciadas existem em public/', async () => {
+    const { existsSync } = await import('node:fs')
+    const { join } = await import('node:path')
+    const srcs = [RUA.vistaGeral.src, ...RUA.construcoes.flatMap((c) => [c.frente?.src, c.janela?.perto])].filter(Boolean) as string[]
+    for (const s of srcs) expect(existsSync(join(process.cwd(), 'public', s)), s).toBe(true)
+  })
+})
+
+describe('rua: máscaras', () => {
+  it('rasteriza sem antisserrilhado (só 0 e 255)', () => {
+    const m = rasteriza(
+      [
+        [1, 1],
+        [9, 2],
+        [4, 8],
+      ],
+      12,
+      10,
+    )
+    expect(m.length).toBe(120)
+    expect(new Set(m)).toEqual(new Set([0, 255]))
+    expect(m[5 * 12 + 4]).toBe(255)
+    expect(m[0]).toBe(0)
+  })
+
+  it('mapa de ids: R = índice + 1, fundo 0', () => {
+    const ids = mapaDeIds(
+      [
+        [[0, 0], [4, 0], [4, 4], [0, 4]],
+        [[5, 5], [9, 5], [9, 9], [5, 9]],
+      ],
+      10,
+      10,
+    )
+    expect(ids[(2 * 10 + 2) * 3]).toBe(1)
+    expect(ids[(7 * 10 + 7) * 3]).toBe(2)
+    expect(ids[(4 * 10 + 9) * 3]).toBe(0)
+  })
+})
