@@ -153,14 +153,25 @@ test.describe('explorador: projeto e galeria', () => {
     await expect(rua(page)).toHaveAttribute('data-explorador-ocupado', 'false')
     await expect(page.locator('html')).not.toHaveClass(/travado/)
     const pintura = () =>
-      page.locator('section[data-rua] canvas').first().evaluate((c: HTMLCanvasElement) => ({
-        z: c.style.zIndex,
-        vis: getComputedStyle(c).visibility,
-      }))
+      page.locator('section[data-rua] canvas').first().evaluate((c: HTMLCanvasElement) => {
+        const r = c.getBoundingClientRect()
+        return {
+          z: c.style.zIndex,
+          vis: getComputedStyle(c).visibility,
+          fora: r.bottom <= 0 || r.top >= innerHeight,
+        }
+      })
     expect((await pintura()).z).toBe('')
     // a âncora atravessa a rua até o fim: o estado salta para a última construção, cuja frente só então começa a
-    // chegar (até lá o repouso mostra o recorte da vista geral, fora da tela). Sob carga isso leva alguns segundos.
-    await expect.poll(async () => (await pintura()).vis, { timeout: 10_000 }).toBe('hidden')
+    // chegar (até lá o repouso mostra o recorte da vista geral, com a rua já fora da tela). "Limpa" é: pintura
+    // oculta ou fora da tela. Sob carga isso leva alguns segundos (no máximo 5 s) e, depois, não pode mudar.
+    const limpa = async () => {
+      const p = await pintura()
+      return p.vis === 'hidden' || p.fora
+    }
+    await expect.poll(limpa, { timeout: 5_000 }).toBe(true)
+    await page.waitForTimeout(500)
+    expect(await limpa()).toBe(true)
     await expect(page.locator('[data-projeto]')).toBeHidden()
     await expect(page.locator('[data-galeria]')).toBeHidden()
   }

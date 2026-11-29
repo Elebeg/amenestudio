@@ -100,7 +100,11 @@ export function Header() {
           <ul>
             {[...links, contato].map((l) => (
               <li key={l.href}>
-                <a href={l.href} onClick={() => setMenu(false)}>
+                <a href={l.href} onClick={() => {
+                  // o painel some com o link focado: o foco fica no botão do menu, não cai no body
+                  setMenu(false)
+                  botao.current?.focus()
+                }}>
                   {l.label}
                 </a>
               </li>
