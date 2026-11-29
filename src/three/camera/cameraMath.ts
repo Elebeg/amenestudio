@@ -163,3 +163,156 @@ export function buildViews(a: PlanLike): Record<ViewId, Spherical> {
 }
 
 export const VIEWS: Record<ViewId, Spherical> = buildViews(APARTMENT)
+
+// ── poses do explorador da rua (câmera guiada, com o centro óptico em qualquer ponto da tela) ──
+
+/** Campo de visão vertical da câmera da maquete (graus); o mesmo do Canvas. */
+export const FOV = 35
+
+/**
+ * Pose da câmera no explorador: o estado esférico mais o ponto da tela (px do palco) em que o alvo
+ * aparece. O canvas cobre o palco inteiro; (cx, cy) desloca o centro óptico (setViewOffset), como o
+ * quadro virtual do maquete3d.js do Arbo: a maquete cai no retângulo que a transição pede.
+ */
+export type Pose = { s: Spherical; cx: number; cy: number }
+export type Tela = { w: number; h: number }
+export type Area = { x: number; y: number; w: number; h: number }
+type P3 = readonly [number, number, number]
+
+const focal = (vp: Tela) => vp.h / 2 / Math.tan((FOV * Math.PI) / 360)
+
+/** Ponto 3D → px do palco (null atrás da câmera). Mesma convenção do lookAt do three (alto = +y). */
+export function projeta(p: Pose, q: P3, vp: Tela): [number, number] | null {
+  const [px, py, pz] = sphericalToPosition(p.s)
+  const [tx, ty, tz] = p.s.target
+  let fx = tx - px
+  let fy = ty - py
+  let fz = tz - pz
+  const fl = Math.hypot(fx, fy, fz) || 1
+  fx /= fl
+  fy /= fl
+  fz /= fl
+  // direita = frente × alto; alto da câmera = direita × frente
+  let rx = -fz
+  let rz = fx
+  const rl = Math.hypot(rx, rz) || 1
+  rx /= rl
+  rz /= rl
+  const ux = -rz * fy
+  const uy = rz * fx - rx * fz
+  const uz = rx * fy
+  const vx = q[0] - px
+  const vy = q[1] - py
+  const vz = q[2] - pz
+  const z = vx * fx + vy * fy + vz * fz
+  if (z <= 1e-6) return null
+  const k = focal(vp) / z
+  return [p.cx + (vx * rx + vz * rz) * k, p.cy - (vx * ux + vy * uy + vz * uz) * k]
+}
+
+/** Os 8 cantos da maquete (terreno com a varanda, do piso ao topo das paredes). */
+export function cantosMaquete(a: PlanLike & { height?: number } = APARTMENT): P3[] {
+  const b = siteBounds(a)
+  const h = a.height ?? 2.7
+  const out: P3[] = []
+  for (const x of [b.x0, b.x1]) for (const z of [b.z0, b.z1]) for (const y of [0, h]) out.push([x, y, z])
+  return out
+}
+
+/** Caixa (px) dos pontos projetados. */
+export function caixaNaTela(p: Pose, vp: Tela, pts: readonly P3[] = cantosMaquete()) {
+  let x0 = Infinity
+  let y0 = Infinity
+  let x1 = -Infinity
+  let y1 = -Infinity
+  for (const q of pts) {
+    const s = projeta(p, q, vp)
+    if (!s) continue
+    x0 = Math.min(x0, s[0])
+    x1 = Math.max(x1, s[0])
+    y0 = Math.min(y0, s[1])
+    y1 = Math.max(y1, s[1])
+  }
+  return { x0, y0, x1, y1 }
+}
+
+/**
+ * Ajusta o raio e o centro óptico para os pontos caberem na área, centrados (a direção do olhar
+ * fica a de `s`). Iterativo: em perspectiva o tamanho na tela não é exatamente 1/r.
+ */
+export function encaixaPose(s: Spherical, pts: readonly P3[], area: Area, vp: Tela): Pose {
+  let p: Pose = { s: { ...s, target: [...s.target] as Spherical['target'] }, cx: area.x + area.w / 2, cy: area.y + area.h / 2 }
+  for (let i = 0; i < 8; i++) {
+    const c = caixaNaTela(p, vp, pts)
+    const k = Math.max((c.x1 - c.x0) / area.w, (c.y1 - c.y0) / area.h)
+    const dx = area.x + area.w / 2 - (c.x0 + c.x1) / 2
+    const dy = area.y + area.h / 2 - (c.y0 + c.y1) / 2
+    p = { s: { ...p.s, r: p.s.r * k }, cx: p.cx + dx, cy: p.cy + dy }
+    if (Math.abs(k - 1) < 1e-4 && Math.abs(dx) < 0.05 && Math.abs(dy) < 0.05) break
+  }
+  return p
+}
+
+/** Elevação da câmera na pose de frente (rad acima da horizontal): quase o olhar da rua. */
+const ELEVACAO_FRENTE = 0.07
+
+/**
+ * Pose "de frente": a câmera na rua, olhando a fachada norte, com a varanda (o trecho da fachada que a
+ * imagem de perto mostra: living e jantar atrás do vidro) ocupando `ret.w` px e centrada em `ret`. É onde a
+ * maquete dissolve sobre a imagem de perto. Sem varanda, a fachada inteira.
+ */
+export function poseFrente(ret: Area, vp: Tela, a: PlanLike & { height?: number } = APARTMENT): Pose {
+  const f = planFootprint(a)
+  const v = a.varanda?.rect
+  const x0 = v ? v.x0 : f.x0
+  const x1 = v ? v.x1 : f.x1
+  const h = a.height ?? 2.7
+  const phi = Math.PI / 2 - ELEVACAO_FRENTE
+  // profundidade do alvo (= r) para a largura do trecho, na altura do alvo, valer `ret.w` px
+  const d = ((x1 - x0) * focal(vp)) / ret.w
+  return {
+    s: { target: [(x0 + x1) / 2, h / 2, f.z0], r: d, theta: Math.PI, phi },
+    cx: ret.x + ret.w / 2,
+    cy: ret.y + ret.h / 2,
+  }
+}
+
+/** A vista do corte: a vista geral da maquete encaixada na área livre (ao lado do card). */
+export function poseCorte(area: Area, vp: Tela): Pose {
+  return encaixaPose(VIEWS.overview, cantosMaquete(), area, vp)
+}
+
+/** O mergulho termina aqui: o enquadramento do cômodo (viewFor), centrado na tela, preenchendo-a. */
+export function poseComodo(id: RoomId, vp: Tela, margem = 0.06): Pose {
+  const room = APARTMENT.rooms.find((r) => r.id === id)
+  const s = VIEWS[id] ?? VIEWS.overview
+  if (!room) return poseCorte({ x: 0, y: 0, w: vp.w, h: vp.h }, vp)
+  const { x0, x1, z0, z1 } = room.rect
+  const pts: P3[] = [
+    [x0, 0, z0],
+    [x1, 0, z0],
+    [x0, 0, z1],
+    [x1, 0, z1],
+  ]
+  const mx = vp.w * margem
+  const my = vp.h * margem
+  const p = encaixaPose(s, pts, { x: mx, y: my, w: vp.w - 2 * mx, h: vp.h - 2 * my }, vp)
+  // o centro do cômodo no centro da tela (o encaixe centra a caixa, não o alvo)
+  return { s: p.s, cx: vp.w / 2, cy: vp.h / 2 }
+}
+
+/** Interpolação entre poses (θ pelo caminho curto); pontas exatas. */
+export function interpolaPose(a: Pose, b: Pose, u: number): Pose {
+  if (u <= 0) return a
+  return { s: lerpSpherical(a.s, b.s, Math.min(1, u)), cx: a.cx + (b.cx - a.cx) * u, cy: a.cy + (b.cy - a.cy) * u }
+}
+
+/** Limites do arrasto em volta da pose do corte (rad). */
+export const ARRASTO = { theta: 0.5, phiAcima: 0.35, phiAbaixo: 0.3, phiMax: 1.3 }
+
+export function limitaArrasto(base: Spherical, theta: number, phi: number): { theta: number; phi: number } {
+  const t = Math.min(base.theta + ARRASTO.theta, Math.max(base.theta - ARRASTO.theta, theta))
+  const lo = Math.max(PHI_MIN, base.phi - ARRASTO.phiAcima)
+  const hi = Math.min(ARRASTO.phiMax, base.phi + ARRASTO.phiAbaixo)
+  return { theta: t, phi: Math.min(hi, Math.max(lo, phi)) }
+}

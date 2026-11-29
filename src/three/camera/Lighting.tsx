@@ -31,7 +31,13 @@ const NOITE = {
 }
 const FADE_SECONDS = 1.1
 
-type Props = { lighting: LightingMode; reducedMotion: boolean; quality: 'high' | 'low' }
+type Props = {
+  lighting: LightingMode
+  reducedMotion: boolean
+  quality: 'high' | 'low'
+  /** Fundo fixo (o explorador da rua usa a noite azul), no lugar do fundo de cada clima. */
+  fundo?: string
+}
 
 /**
  * Iluminação definitiva da maquete:
@@ -42,7 +48,7 @@ type Props = { lighting: LightingMode; reducedMotion: boolean; quality: 'high' |
  * A troca é um cross-fade de ~1 s (instantâneo com reduced-motion). As luzes pontuais só
  * existem enquanto a noite está visível: assim os shaders da manhã não pagam por elas.
  */
-export function Lighting({ lighting, reducedMotion, quality }: Props) {
+export function Lighting({ lighting, reducedMotion, quality, fundo }: Props) {
   const get = useThree((s) => s.get)
   const invalidate = useThree((s) => s.invalidate)
   const hemi = useRef<THREE.HemisphereLight>(null)
@@ -56,6 +62,7 @@ export function Lighting({ lighting, reducedMotion, quality }: Props) {
   if (goal > 0 && !pointsOn) setPointsOn(true) // ajuste de estado durante o render (padrão do React)
   const ao = useRef<{ configuration: { intensity: number } } | null>(null)
   const bg = useRef(new THREE.Color())
+  const fundoFixo = useMemo(() => (fundo ? new THREE.Color(fundo) : null), [fundo])
   // terreno inteiro (planta + varanda) dentro da câmera de sombra
   const f = useMemo(() => siteBounds(APARTMENT), [])
   const center = useMemo(() => new THREE.Vector3((f.x0 + f.x1) / 2, 0, (f.z0 + f.z1) / 2), [f])
@@ -91,7 +98,8 @@ export function Lighting({ lighting, reducedMotion, quality }: Props) {
     const m = mix.current
     // curva suave: a noite "acende" depois que o dia já baixou
     const e = m * m * (3 - 2 * m)
-    bg.current.copy(MANHA.bg).lerp(NOITE.bg, e)
+    if (fundoFixo) bg.current.copy(fundoFixo)
+    else bg.current.copy(MANHA.bg).lerp(NOITE.bg, e)
     scene.environmentIntensity = THREE.MathUtils.lerp(MANHA.env, NOITE.env, e)
     if (hemi.current) hemi.current.intensity = THREE.MathUtils.lerp(MANHA.hemi, NOITE.hemi, e)
     if (sun.current) {

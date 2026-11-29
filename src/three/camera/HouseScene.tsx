@@ -31,7 +31,7 @@ export type HouseSceneProps = {
 }
 
 /** Reflexos suaves de interior (RoomEnvironment), criados uma vez. */
-function setupEnvironment({ gl, scene }: { gl: THREE.WebGLRenderer; scene: THREE.Scene }) {
+export function setupEnvironment({ gl, scene }: { gl: THREE.WebGLRenderer; scene: THREE.Scene }) {
   const pmrem = new THREE.PMREMGenerator(gl)
   scene.environment = pmrem.fromScene(new RoomEnvironment(), 0.04).texture
   scene.environmentIntensity = 0.45
@@ -43,7 +43,7 @@ function setupEnvironment({ gl, scene }: { gl: THREE.WebGLRenderer; scene: THREE
  * carregar; com frameloop "demand" as texturas assíncronas não pedem quadro sozinhas, então
  * nos primeiros segundos invalidamos periodicamente. Tempo-limite de 6 s para não travar a capa.
  */
-function ReadySignal({ onReady }: { onReady: () => void }) {
+export function ReadySignal({ onReady }: { onReady: () => void }) {
   const invalidate = useThree((s) => s.invalidate)
   const frames = useRef(0)
   const done = useRef(false)
