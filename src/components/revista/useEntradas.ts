@@ -25,10 +25,41 @@ export const ESPERA_MAX_MS = 4000
 /** teto da espera pelas fontes: se `document.fonts.ready` não assentar, as entradas ligam assim mesmo */
 export const ESPERA_FONTES_MS = 1500
 
-/** `document.fonts.ready`, ou o teto, o que vier primeiro; nunca rejeita */
+/**
+ * `document.fonts.ready` (ou o teto, o que vier primeiro) e depois a vez desta cena na fila do tempo livre; nunca
+ * rejeita. Sem a fila, as sete cenas ligavam todas na mesma tarefa logo depois das fontes (uma tarefa longa na
+ * carga); com ela, cada chamada liga na sua própria tarefa, quando o navegador está livre (no máximo ESPERA_VEZ_MS).
+ */
 export function fontesProntas(ms = ESPERA_FONTES_MS): Promise<void> {
   const pronto = typeof document !== 'undefined' && document.fonts ? document.fonts.ready.then(() => {}, () => {}) : Promise.resolve()
-  return Promise.race([pronto, new Promise<void>((ok) => setTimeout(ok, ms))])
+  return Promise.race([pronto, new Promise<void>((ok) => setTimeout(ok, ms))]).then(suaVez)
+}
+
+/** teto da espera de cada vez na fila do tempo livre */
+export const ESPERA_VEZ_MS = 400
+const fila: (() => void)[] = []
+let bombeando = false
+const proxima = (fn: () => void) =>
+  typeof requestIdleCallback === 'function' ? requestIdleCallback(fn, { timeout: ESPERA_VEZ_MS }) : setTimeout(fn, 0)
+function bombeia() {
+  const vez = fila.shift()
+  if (!vez) {
+    bombeando = false
+    return
+  }
+  vez() // a continuação de quem esperava roda nesta mesma tarefa (microtarefa); a próxima vez fica para outra
+  proxima(bombeia)
+}
+/** uma vez por tarefa, na ordem de chegada */
+function suaVez(): Promise<void> {
+  if (typeof window === 'undefined') return Promise.resolve()
+  return new Promise((ok) => {
+    fila.push(ok)
+    if (!bombeando) {
+      bombeando = true
+      proxima(bombeia)
+    }
+  })
 }
 
 // O script do <head> (layout) liga `data-js` no <html> para o CSS esconder as peças antes da primeira pintura, e o
