@@ -158,6 +158,12 @@ test.describe('home: a rua', () => {
     await expect(card.getByRole('button', { name: /Entrar no projeto/ })).toBeVisible()
     await page.mouse.click(c.x, c.y)
     await expect.poll(entrou).toEqual([IDS[0]])
+    // o explorador abre (R3); Esc volta à rua com o card aberto e o foco em "Entrar no projeto"
+    await expect(rua(page)).toHaveAttribute('data-explorador', 'projeto', { timeout: 15_000 })
+    await expect(rua(page)).toHaveAttribute('data-explorador-ocupado', 'false', { timeout: 15_000 })
+    await page.keyboard.press('Escape')
+    await expect(rua(page)).toHaveAttribute('data-explorador', 'rua', { timeout: 15_000 })
+    await expect(rua(page)).toHaveAttribute('data-explorador-ocupado', 'false', { timeout: 15_000 })
     // o botão do card também entra
     await card.getByRole('button', { name: /Entrar no projeto/ }).click()
     await expect.poll(entrou).toEqual([IDS[0], IDS[0]])

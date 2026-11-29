@@ -4,55 +4,64 @@ import { getProject } from '../../src/content/projetos'
 
 const ROOMS = getProject('apartamento-pedra')!.rooms
 
-// Roda em dois projetos: "no-webgl" (Chrome sem WebGL) e "chromium" (Chrome headless sem GPU,
-// que também cai no fallback). Em ambos `?3d=0` força o caminho; o caso sem parâmetro só vale no no-webgl.
+// Roda no projeto "no-webgl" (Chrome sem WebGL): a reserva do explorador tem de funcionar sozinha. A maquete é a
+// imagem fixa do corte (gerada do próprio modelo 3D), inclinada em CSS 3D na entrada; a galeria funciona igual.
+
+const rua = (page: Page) => page.locator('section[data-rua]')
+
+async function entraNoPedra(page: Page) {
+  await page.goto('/')
+  await expect(rua(page)).toHaveAttribute('data-hover', 'pronto', { timeout: 10_000 })
+  await page.keyboard.press('ArrowRight')
+  await expect(rua(page)).toHaveAttribute('data-foco', '0', { timeout: 10_000 })
+  await expect(rua(page)).toHaveAttribute('data-animando', 'false', { timeout: 10_000 })
+  await rua(page).locator('[data-rua-alvo]').focus()
+  await rua(page).locator('[data-card="predio"]').getByRole('button', { name: /Entrar no projeto/ }).click()
+  await expect(rua(page)).toHaveAttribute('data-explorador', 'projeto', { timeout: 15_000 })
+  await expect(rua(page)).toHaveAttribute('data-explorador-ocupado', 'false', { timeout: 15_000 })
+}
 
 async function expectFallback(page: Page) {
   const errors: string[] = []
   page.on('pageerror', (e) => errors.push(e.message))
-
-  const grid = page.locator('#casa [data-house-fallback]')
-  await expect(grid).toBeVisible()
-  await expect(grid.getByRole('button')).toHaveCount(ROOMS.length)
-  await expect(page.locator('#casa [data-house-canvas]')).toHaveCount(0)
-  // a capa (LCP) continua a mesma imagem do palco: nada de trocar por outra depois da hidratação
-  const stageImg = page.locator('#casa [data-casa-stage] img')
-  await expect(stageImg).toHaveCount(1)
-  await expect(stageImg).toBeVisible()
-  expect(await stageImg.getAttribute('fetchpriority')).toBe('high')
-
-  const living = grid.getByRole('button', { name: /Living/ })
-  await living.click()
-  const panel = page.locator('[data-room-panel="living"]')
-  await expect(panel.getByRole('heading', { level: 3, name: 'Living' })).toBeVisible()
+  await entraNoPedra(page)
+  await expect(rua(page)).toHaveAttribute('data-maquete', 'imagem')
+  await expect(page.locator('[data-maquete3d] canvas')).toHaveCount(0)
+  const corte = page.locator('[data-corte-cena] img')
+  await expect(corte).toBeVisible()
+  await expect.poll(() => corte.evaluate((i: HTMLImageElement) => i.complete && i.naturalWidth > 0)).toBe(true)
+  await expect(page.locator('[data-pontos-fixos] button')).toHaveCount(ROOMS.length)
+  await page.getByRole('button', { name: 'Ver fotos: Living' }).click()
+  await expect(rua(page)).toHaveAttribute('data-explorador', 'galeria', { timeout: 15_000 })
+  await expect(rua(page)).toHaveAttribute('data-explorador-ocupado', 'false', { timeout: 15_000 })
+  await expect(page.locator('[data-galeria]').getByRole('heading', { level: 3, name: 'Living' })).toBeVisible()
   await page.keyboard.press('Escape')
-  await expect(panel).toHaveCount(0)
-  await expect(living).toBeFocused()
-
-  // sem rolagem horizontal
+  await expect(rua(page)).toHaveAttribute('data-explorador-ocupado', 'false', { timeout: 15_000 })
+  await expect(rua(page)).toHaveAttribute('data-explorador', 'projeto')
   const overflow = await page.evaluate(() => document.documentElement.scrollWidth - window.innerWidth)
   expect(overflow).toBeLessThanOrEqual(0)
   expect(errors).toEqual([])
 }
 
-test.describe('home sem 3D', () => {
-  // A MOVER NA R3: a reserva sem WebGL (imagem fixa do corte) passa a ser a do explorador da rua
-  test.skip(true, 'R3: a maquete saiu da home (a #casa agora é a rua, R2); estes testes mudam para o explorador da rua na R3')
-  test('?3d=0 mostra a grade, abre o painel e não gera erro', async ({ page }) => {
-    await page.goto('/?3d=0')
+test.describe('explorador sem 3D', () => {
+  test('sem WebGL: a imagem fixa do corte com os pontos, a galeria abre e não há erro', async ({ page }) => {
     await expectFallback(page)
   })
 
   test('em 375px não há rolagem horizontal', async ({ page }) => {
     await page.setViewportSize({ width: 375, height: 800 })
-    await page.goto('/?3d=0')
     await expectFallback(page)
   })
 
-  test('sem WebGL no navegador cai no fallback', async ({ page, browserName }, info) => {
-    test.skip(info.project.name !== 'no-webgl', 'só no projeto sem WebGL')
-    expect(browserName).toBe('chromium')
-    await page.goto('/')
-    await expectFallback(page)
+  test('nenhum chunk do three é pedido sem WebGL, nem ao entrar', async ({ page }) => {
+    const three: string[] = []
+    page.on('response', async (res) => {
+      if (!/\/_next\/static\/chunks\/.+\.js/.test(res.url())) return
+      const body = await res.text().catch(() => '')
+      if (body.includes('WebGLRenderer') && body.includes('webgl2')) three.push(res.url())
+    })
+    await entraNoPedra(page)
+    await page.waitForTimeout(1000)
+    expect(three).toEqual([])
   })
 })
