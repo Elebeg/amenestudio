@@ -6,8 +6,49 @@ import {
   eventoDaPosicao,
   destinoDaRolagem,
   acaoNoAlvo,
+  rodaNoPortao,
+  PORTAO_ABERTO,
   type PasseioEstado,
+  type PortaoRolagem,
 } from '@/components/rua/passeio'
+
+describe('portão da roda (inércia do trackpad não anda duas vezes)', () => {
+  /** simula a trava: o portão fecha com a página travada */
+  const roda = (p: PortaoRolagem, eventos: [number, number][], travado: boolean) =>
+    eventos.reduce((q, [t, d]) => rodaNoPortao(q, t, d, travado), p)
+
+  it('aberto antes de qualquer transição', () => {
+    expect(rodaNoPortao(PORTAO_ABERTO, 0, 40, false).fechado).toBe(false)
+  })
+
+  it('fecha durante a trava e segue fechado enquanto a inércia decai depois dela', () => {
+    let p = roda(PORTAO_ABERTO, [[0, 80], [16, 70], [32, 60]], true)
+    expect(p.fechado).toBe(true)
+    // destravou: a inércia continua, cada vez mais fraca, sem pausa
+    p = roda(p, [[48, 50], [64, 40], [80, 30], [96, 20], [112, 10]], false)
+    expect(p.fechado).toBe(true)
+  })
+
+  it('reabre quando a roda fica quieta pelo tempo do portão', () => {
+    let p = roda(PORTAO_ABERTO, [[0, 80], [16, 60]], true)
+    p = roda(p, [[32, 40]], false)
+    expect(p.fechado).toBe(true)
+    expect(rodaNoPortao(p, 32 + 179, 4, false).fechado).toBe(true)
+    expect(rodaNoPortao(p, 32 + 180, 4, false).fechado).toBe(false)
+  })
+
+  it('reabre num gesto novo: a força volta a subir em vez de decair', () => {
+    let p = roda(PORTAO_ABERTO, [[0, 80]], true)
+    p = roda(p, [[16, 20], [32, 12]], false)
+    expect(p.fechado).toBe(true)
+    expect(rodaNoPortao(p, 48, 60, false).fechado).toBe(false)
+  })
+
+  it('não reabre enquanto a página está travada, nem num gesto novo', () => {
+    const p = roda(PORTAO_ABERTO, [[0, 5], [500, 120]], true)
+    expect(p.fechado).toBe(true)
+  })
+})
 import {
   enquadrar,
   cobre,

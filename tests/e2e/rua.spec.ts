@@ -98,8 +98,12 @@ test.describe('home: a rua', () => {
     await expect(rua(page)).toHaveAttribute('data-animando', 'true', { timeout: 5_000 })
     await expect(rua(page)).toHaveAttribute('data-foco', '0')
     // a transição está rodando: tudo isto tem de ser descartado
+    // (só no começo dela: uma seta ou um entalhe de roda depois do fim, com a roda quieta, é um gesto novo e anda)
+    const inicio = Date.now()
     for (let k = 0; k < 4; k++) {
+      if (Date.now() - inicio > 600 || (await rua(page).getAttribute('data-animando')) !== 'true') break
       await page.mouse.wheel(0, 2000)
+      if ((await rua(page).getAttribute('data-animando')) !== 'true') break
       await page.keyboard.press('ArrowRight')
     }
     await parado(page, 0)
@@ -114,6 +118,29 @@ test.describe('home: a rua', () => {
     // e rolar de volta, da primeira, leva à vista geral
     await page.mouse.wheel(0, -160)
     await parado(page, 'geral')
+  })
+
+  test('inércia do trackpad: um gesto só anda uma construção, mesmo com a inércia passando do fim da transição', async ({ page }) => {
+    await page.goto('/')
+    await pronta(page)
+    // um gesto de trackpad: começa forte e decai por ~2,6 s (passa do fim da transição), sem pausa entre eventos
+    await page.evaluate(
+      () =>
+        new Promise<void>((fim) => {
+          let d = 60
+          const id = setInterval(() => {
+            document.body.dispatchEvent(new WheelEvent('wheel', { deltaY: d, bubbles: true, cancelable: true }))
+            d *= 0.985
+            if (d < 1) {
+              clearInterval(id)
+              fim()
+            }
+          }, 16)
+        }),
+    )
+    await parado(page, 0)
+    await page.waitForTimeout(400)
+    await parado(page, 0)
   })
 
   test('hover na construção em foco: luz, contorno e card com "Entrar no projeto"; o clique entra', async ({ page }) => {
@@ -169,6 +196,22 @@ test.describe('home: a rua', () => {
     await expect.poll(entrou).toEqual([IDS[0]])
   })
 
+  test('teclado: Tab do alvo ao "Entrar no projeto" mantém o card aberto e o foco no botão', async ({ page }) => {
+    await page.goto('/')
+    await pronta(page)
+    await page.keyboard.press('ArrowRight')
+    await parado(page, 0)
+    await rua(page).getByRole('button', { name: /entrar no projeto$/ }).focus()
+    const card = rua(page).locator(`[data-card="${IDS[0]}"]`)
+    await expect(card).toBeVisible()
+    await page.keyboard.press('Tab')
+    const botao = card.getByRole('button', { name: /Entrar no projeto/ })
+    await expect(botao).toBeFocused()
+    await page.waitForTimeout(500)
+    await expect(botao).toBeVisible()
+    await expect(botao).toBeFocused()
+  })
+
   test('sem a frente de uma construção, o passeio para no recorte da vista geral (Review Focus 5)', async ({ page }) => {
     await page.route('**/rua/frente-sobrado-*', (r) => r.abort())
     await page.goto('/')
@@ -184,6 +227,21 @@ test.describe('home: a rua', () => {
     await page.keyboard.press('ArrowRight')
     await parado(page, 3)
     await expect(rua(page).locator('canvas').first()).toHaveCSS('visibility', 'hidden')
+  })
+
+  test('a frente que chega depois da espera entra por dissolve no repouso', async ({ page }) => {
+    await page.route('**/rua/frente-sobrado-*', async (r) => {
+      await new Promise((ok) => setTimeout(ok, 2500))
+      await r.continue()
+    })
+    await page.goto('/')
+    await pronta(page)
+    await page.getByRole('navigation', { name: 'Caminhar pela rua' }).locator('ol button').nth(2).click()
+    await parado(page, 2)
+    // parou no recorte da vista geral (canvas) e, quando a frente chega, ela toma o lugar
+    await expect(rua(page).locator('canvas').first()).toHaveCSS('visibility', 'visible')
+    await expect(rua(page).locator('canvas').first()).toHaveCSS('visibility', 'hidden', { timeout: 8_000 })
+    await expect(rua(page).locator('img[alt="Fachada: Sobrado"]')).toBeVisible()
   })
 
   test('movimento reduzido: só fades, e o passeio funciona igual', async ({ browser }) => {

@@ -34,9 +34,22 @@ body {
   margin: 0;
   padding: 0;
   max-width: 100vw;
+}
+
+/* o overflow do html vai para a janela (não cria contêiner de rolagem); no body, hidden criaria um e o palco da rua
+   (position: sticky) deixaria de prender. clip corta sem criar; sem clip (Safari < 16), o body fica visível. */
+html {
   overflow-x: hidden;
-  /* clip (e não hidden): não cria contêiner de rolagem, então o palco da rua (position: sticky) prende na janela */
+}
+
+body {
   overflow-x: clip;
+}
+
+@supports not (overflow: clip) {
+  body {
+    overflow-x: visible;
+  }
 }
 
 body {

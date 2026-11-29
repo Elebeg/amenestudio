@@ -30,6 +30,9 @@ import {
   acaoNoAlvo,
   destinoDaRolagem,
   eventoDaPosicao,
+  PORTAO_ABERTO,
+  PORTAO_QUIETO,
+  rodaNoPortao,
   passeioReducer,
   posicao,
   type PasseioEstado,
@@ -97,13 +100,19 @@ export function criaMotor(refs: MotorRefs, op: MotorOpcoes) {
   let W = palco.clientWidth
   let H = palco.clientHeight
   let vivo = true
+  // todos os listeners saem juntos no destroi()
+  const ctl = new AbortController()
+  const sinal = { signal: ctl.signal }
+  // a transição que está rodando (o destroi() a mata)
+  let tlAtual: gsap.core.Timeline | null = null
 
   const notifica = () => op.aoMudar({ ...estado, realce })
 
   // ---------- resolução e formato ----------
   const dpr = () => Math.min(devicePixelRatio || 1, 2)
   // 2560 quando a tela tem pixels para isso; 1280 no resto (a 1280 é a variante nítida, a 2560 é ampliada)
-  const usa2560 = () => Math.max(W / 2560, H / 1440) * dpr() > 0.62
+  // no celular sempre 1280 (memória e banda; a 2560 é ampliada da mesma fonte)
+  const usa2560 = () => !movel() && Math.max(W / 2560, H / 1440) * dpr() > 0.62
   // a <picture> da vista geral já testou o AVIF: se ela o escolheu, as frentes também vão em AVIF
   const avif = () => /\.avif(\?|$)/.test(geralImg.currentSrc)
   const urlFrente = (f: NonNullable<ItemRua['frente']>) =>
@@ -123,15 +132,20 @@ export function criaMotor(refs: MotorRefs, op: MotorOpcoes) {
   }
   /** sem a frente: a construção no recorte da vista geral */
   const tParada = (i: number) => quadroFrente(itens[i].vistaGeral, GW, GH, vp(), margens())
-  const tGeral = (i: number) => (frenteOk[i] ? alinhaGeral(itens[i].vistaGeral, itens[i].frente!.ret, tFrente(i)) : tParada(i))
+  const tGeral = (i: number) => (usada[i] ? alinhaGeral(itens[i].vistaGeral, itens[i].frente!.ret, tFrente(i)) : tParada(i))
   /** onde a construção i está na tela, no repouso */
-  const retTela = (i: number): Ret => (frenteOk[i] ? retNaTela(tFrente(i), itens[i].frente!.ret) : retNaTela(tParada(i), itens[i].vistaGeral))
+  const retTela = (i: number): Ret => (usada[i] ? retNaTela(tFrente(i), itens[i].frente!.ret) : retNaTela(tParada(i), itens[i].vistaGeral))
 
   // ---------- frentes, sob demanda ----------
   const frenteImg: (HTMLImageElement | null)[] = itens.map(() => null)
   const frenteBloco: (HTMLDivElement | null)[] = itens.map(() => null)
   const frenteP: (Promise<boolean> | undefined)[] = []
+  // carregada (frenteOk) não é o mesmo que na tela (usada): a geometria do palco segue o que está na tela, e a
+  // frente que chega depois da espera entra por dissolve no repouso (chegouTarde)
   const frenteOk: boolean[] = itens.map(() => false)
+  const usada: boolean[] = itens.map(() => false)
+  const frenteSuave: (HTMLCanvasElement | null)[] = itens.map(() => null)
+  const mascaraLuz: (HTMLCanvasElement | null)[] = itens.map(() => null)
 
   function carregaFrente(i: number): Promise<boolean> {
     const f = itens[i]?.frente
@@ -153,6 +167,7 @@ export function criaMotor(refs: MotorRefs, op: MotorOpcoes) {
         frenteImg[i] = img
         frenteBloco[i] = bloco
         frenteOk[i] = true
+        queueMicrotask(() => chegouTarde(i))
         return true
       })
       .catch(() => {
@@ -162,6 +177,42 @@ export function criaMotor(refs: MotorRefs, op: MotorOpcoes) {
     return frenteP[i]
   }
   const esperaFrente = (i: number, ms: number) => Promise.race([carregaFrente(i), espera(ms).then(() => false)])
+
+  /** a frente chegou com a construção já em foco, parada no recorte da vista geral: dissolve no lugar */
+  function chegouTarde(i: number) {
+    if (!vivo || estado.foco !== i || estado.animando || usada[i] || !frenteOk[i]) return
+    usada[i] = true
+    poeFrente(i, 1)
+    const comCard = cardDe !== null
+    const r = realce
+    if (r !== null) acende(null, true)
+    gsap.to(pintura, {
+      opacity: 0,
+      duration: 0.45,
+      ease: 'power1.inOut',
+      onComplete: () => {
+        if (!vivo || estado.animando || estado.foco !== i) return
+        repouso(i)
+        if (r !== null) acende(r, comCard, true)
+      },
+    })
+  }
+
+  /** a frente com as bordas esfumadas (pré-assada uma vez): por baixo da vista geral, sem emenda dura no céu */
+  function suaveDe(i: number): HTMLCanvasElement | null {
+    if (frenteSuave[i]) return frenteSuave[i]
+    const img = frenteImg[i]
+    if (!img) return null
+    const c = document.createElement('canvas')
+    c.width = img.naturalWidth
+    c.height = img.naturalHeight
+    const g = c.getContext('2d')!
+    g.drawImage(img, 0, 0)
+    const b = (BORDA_GERAL / 2560) * c.width
+    esfuma(g, c.width, c.height, b, b)
+    frenteSuave[i] = c
+    return c
+  }
 
   function poeFrente(i: number, opacidade: number) {
     const b = frenteBloco[i]
@@ -185,6 +236,22 @@ export function criaMotor(refs: MotorRefs, op: MotorOpcoes) {
     return d
   }
 
+  /** apaga as bordas do que já está no canvas com rampas de alfa (gradientes; sem `filter`, que o Safari não tem) */
+  function esfuma(g: CanvasRenderingContext2D, w: number, h: number, bx: number, by: number) {
+    g.globalCompositeOperation = 'destination-in'
+    const rampa = (gr: CanvasGradient, f: number) => {
+      gr.addColorStop(0, 'rgba(0,0,0,0)')
+      gr.addColorStop(f, 'rgba(0,0,0,1)')
+      gr.addColorStop(1 - f, 'rgba(0,0,0,1)')
+      gr.addColorStop(1, 'rgba(0,0,0,0)')
+      g.fillStyle = gr
+      g.fillRect(0, 0, w, h)
+    }
+    if (bx > 0) rampa(g.createLinearGradient(0, 0, w, 0), Math.min(0.49, bx / w))
+    if (by > 0) rampa(g.createLinearGradient(0, 0, 0, h), Math.min(0.49, by / h))
+    g.globalCompositeOperation = 'source-over'
+  }
+
   // a vista geral com as bordas laterais esfumadas: num enquadramento que a desloca (construção na ponta da rua),
   // a frente pintada por baixo aparece sem emenda dura
   let geralSuave: HTMLCanvasElement | null = null
@@ -197,15 +264,7 @@ export function criaMotor(refs: MotorRefs, op: MotorOpcoes) {
     c.height = h
     const g = c.getContext('2d')!
     g.drawImage(geralImg, 0, 0, w, h)
-    g.globalCompositeOperation = 'destination-in'
-    const f = BORDA_GERAL / GW
-    const gr = g.createLinearGradient(0, 0, w, 0)
-    gr.addColorStop(0, 'rgba(0,0,0,0)')
-    gr.addColorStop(f, 'rgba(0,0,0,1)')
-    gr.addColorStop(1 - f, 'rgba(0,0,0,1)')
-    gr.addColorStop(1, 'rgba(0,0,0,0)')
-    g.fillStyle = gr
-    g.fillRect(0, 0, w, h)
+    esfuma(g, w, h, (BORDA_GERAL / GW) * w, 0)
     geralSuave = c
   }
 
@@ -220,12 +279,21 @@ export function criaMotor(refs: MotorRefs, op: MotorOpcoes) {
     ctx.imageSmoothingQuality = 'high'
     for (const { i, a } of q.camadas) {
       const img = frenteImg[i]
-      if (a <= 0 || !img || !frenteOk[i]) continue
+      if (a <= 0 || !img || !usada[i]) continue
       const f = itens[i].frente!
       const t = frenteNaGeral(itens[i].vistaGeral, f.ret, q.g)
-      ctx.globalAlpha = a
       ctx.setTransform(d * t.s, 0, 0, d * t.s, d * t.x, d * t.y)
-      ctx.drawImage(img, 0, 0, f.width, f.height)
+      // sob a vista geral, a versão esfumada (sem emenda); sozinha na tela, a frente inteira (igual à do DOM)
+      const suave = q.aG > 0 ? suaveDe(i) : null
+      if (suave) {
+        ctx.globalAlpha = a
+        ctx.drawImage(suave, 0, 0, f.width, f.height)
+      }
+      const inteira = suave ? a * (1 - q.aG) : a
+      if (inteira > 0) {
+        ctx.globalAlpha = inteira
+        ctx.drawImage(img, 0, 0, f.width, f.height)
+      }
     }
     if (q.aG > 0) {
       ctx.globalAlpha = q.aG
@@ -236,6 +304,7 @@ export function criaMotor(refs: MotorRefs, op: MotorOpcoes) {
     ctx.globalAlpha = 1
   }
   const mostraPintura = (sim: boolean) => {
+    gsap.killTweensOf(pintura)
     pintura.style.visibility = sim ? 'visible' : 'hidden'
     pintura.style.opacity = '1'
   }
@@ -255,14 +324,26 @@ export function criaMotor(refs: MotorRefs, op: MotorOpcoes) {
     const l = op.reduzido ? undefined : op.lenis()
     if (sim) {
       l?.stop()
-      addEventListener('wheel', bloqueia, { passive: false })
-      addEventListener('touchmove', bloqueia, { passive: false })
-      addEventListener('keydown', bloqueiaTecla, true)
+      // a roda é barrada pelo portão (filtraRoda), que segue fechado depois da trava até a inércia acabar
+      portao = { ...portao, fechado: true }
+      addEventListener('touchmove', bloqueia, { passive: false, signal: ctl.signal })
+      addEventListener('keydown', bloqueiaTecla, { capture: true, signal: ctl.signal })
     } else {
-      removeEventListener('wheel', bloqueia)
       removeEventListener('touchmove', bloqueia)
       removeEventListener('keydown', bloqueiaTecla, true)
       l?.start()
+    }
+  }
+
+  // Portão da roda: a inércia de um trackpad continua mandando eventos depois da transição; um único gesto não
+  // pode andar duas construções. Depois de destravar, a roda segue barrada até ficar quieta ou começar um gesto
+  // novo (passeio.ts: rodaNoPortao).
+  let portao = PORTAO_ABERTO
+  function filtraRoda(e: WheelEvent) {
+    portao = rodaNoPortao(portao, e.timeStamp, e.deltaY, travado)
+    if (travado || portao.fechado) {
+      if (e.cancelable) e.preventDefault()
+      e.stopPropagation() // na captura da janela: o Lenis nem vê o evento
     }
   }
 
@@ -294,7 +375,8 @@ export function criaMotor(refs: MotorRefs, op: MotorOpcoes) {
 
   function aoRolar() {
     cabecalho()
-    if (estado.animando || travado) return
+    // a roda quieta há mais que o portão (rolagem por teclado ou barra) não espera um evento de roda para reabrir
+    if (estado.animando || travado || (portao.fechado && performance.now() - portao.ultimo < PORTAO_QUIETO)) return
     const l = leitura()
     const alvo = l.prog * N
     const atual = posicao(estado.foco)
@@ -326,19 +408,28 @@ export function criaMotor(refs: MotorRefs, op: MotorOpcoes) {
     try {
       if (para !== null) await esperaFrente(para, ESPERA_FRENTE)
       if (!vivo) return
+      // daqui em diante a geometria segue o que vai para a tela
+      if (para !== null) usada[para] = frenteOk[para]
       if (op.reduzido) await dissolveSo(de, para)
       else await caminha(de, para)
+      if (!vivo) return
       repouso(para)
     } finally {
-      estado = passeioReducer(estado, { tipo: 'fim-animacao' }, N)
-      posicionaAlvo()
-      sincroniza()
-      trava(false)
-      notifica()
-      if (para !== null) {
-        carregaFrente(para + 1)
-        carregaFrente(para - 1)
-      }
+      if (vivo) fimDoPasso(para)
+    }
+  }
+
+  function fimDoPasso(para: number | null) {
+    estado = passeioReducer(estado, { tipo: 'fim-animacao' }, N)
+    posicionaAlvo()
+    sincroniza()
+    trava(false)
+    notifica()
+    if (para !== null) {
+      // a frente pode ter chegado depois da espera, durante o passo
+      chegouTarde(para)
+      carregaFrente(para + 1)
+      carregaFrente(para - 1)
     }
   }
 
@@ -352,19 +443,19 @@ export function criaMotor(refs: MotorRefs, op: MotorOpcoes) {
   /** a caminhada: pan/zoom da vista geral pintado no canvas, com as frentes alinhadas a ela por baixo */
   async function caminha(de: number | null, para: number | null) {
     preparaGeralSuave()
-    const gA = de === null ? t0() : tGeral(de)
-    const gB = para === null ? t0() : tGeral(para)
-    const comFrenteDe = de !== null && frenteOk[de]
-    const comFrentePara = para !== null && frenteOk[para]
-    // entre duas construções, a câmera recua até a escala "da calçada" (as vizinhas aparecem, a vista geral nítida)
-    const teto = de !== null && para !== null ? t0().s * TETO_PASSO : Infinity
+    const comFrenteDe = de !== null && usada[de]
+    const comFrentePara = para !== null && usada[para]
     const e = { u: 0, aG: comFrenteDe ? 0 : 1, aDe: 1, aPara: 0 }
-    const v = vp()
+    // os quadros saem da tela de agora a cada tick: redimensionar no meio do passo não desalinha nada
     const quadro = () => {
+      const gA = de === null ? t0() : tGeral(de)
+      const gB = para === null ? t0() : tGeral(para)
+      // entre duas construções, a câmera recua até a escala "da calçada" (as vizinhas aparecem, a vista geral nítida)
+      const teto = de !== null && para !== null ? t0().s * TETO_PASSO : Infinity
       const camadas = []
       if (para !== null) camadas.push({ i: para, a: e.aPara })
       if (de !== null) camadas.push({ i: de, a: e.aDe })
-      pinta({ g: interpola(gA, gB, e.u, v, teto), aG: e.aG, camadas })
+      pinta({ g: interpola(gA, gB, e.u, vp(), teto), aG: e.aG, camadas })
     }
     // a pilha de camadas passa para o canvas no mesmo quadro: sem salto
     quadro()
@@ -373,7 +464,7 @@ export function criaMotor(refs: MotorRefs, op: MotorOpcoes) {
     pintaNoRelogio(quadro)
 
     const D = DURACAO_PAN
-    const tl = gsap.timeline()
+    const tl = (tlAtual = gsap.timeline())
     tl.to(e, { u: 1, duration: D, ease: 'power2.inOut' }, 0)
     // a frente de partida dissolve na vista geral enquanto a câmera recua (as duas alinhadas, no mesmo lugar)
     if (comFrenteDe) tl.to(e, { aG: 1, duration: 0.5, ease: 'power1.inOut' }, 0.04)
@@ -385,17 +476,21 @@ export function criaMotor(refs: MotorRefs, op: MotorOpcoes) {
     }
     if (de === null) tl.to(refs.textos, { opacity: 0, duration: 0.3, ease: 'power2.out' }, 0)
     if (para === null) tl.to(refs.textos, { opacity: 1, duration: 0.5, ease: 'power2.out' }, D * 0.7)
-    await tl.then()
-    pintaNoRelogio(null)
-    quadro() // o último quadro, exato
+    try {
+      await tl.then()
+    } finally {
+      pintaNoRelogio(null)
+      tlAtual = null
+    }
+    if (vivo) quadro() // o último quadro, exato
   }
 
   /** movimento reduzido: só fades, no lugar (sem pan) */
   async function dissolveSo(de: number | null, para: number | null) {
-    const tl = gsap.timeline()
+    const tl = (tlAtual = gsap.timeline())
     const dur = 0.45
     if (para !== null) {
-      if (frenteOk[para]) {
+      if (usada[para]) {
         poeFrente(para, 0)
         tl.to(frenteBloco[para], { opacity: 1, duration: dur, ease: 'power1.inOut' }, 0)
       } else {
@@ -405,17 +500,18 @@ export function criaMotor(refs: MotorRefs, op: MotorOpcoes) {
       }
     }
     if (de !== null) {
-      if (frenteOk[de]) tl.to(frenteBloco[de], { opacity: 0, duration: dur, ease: 'power1.inOut' }, 0)
-      else if (para === null || frenteOk[para]) tl.to(pintura, { opacity: 0, duration: dur, ease: 'power1.inOut' }, 0)
+      if (usada[de]) tl.to(frenteBloco[de], { opacity: 0, duration: dur, ease: 'power1.inOut' }, 0)
+      else if (para === null || usada[para]) tl.to(pintura, { opacity: 0, duration: dur, ease: 'power1.inOut' }, 0)
     }
     tl.to(refs.textos, { opacity: para === null ? 1 : 0, duration: dur }, 0)
     await tl.then()
+    tlAtual = null
   }
 
   /** o palco parado na construção (ou na vista geral): camadas de DOM, canvas escondido */
   function repouso(foco: number | null) {
-    for (let i = 0; i < N; i++) poeFrente(i, i === foco && frenteOk[i] ? 1 : 0)
-    if (foco !== null && !frenteOk[foco]) {
+    for (let i = 0; i < N; i++) poeFrente(i, i === foco && usada[i] ? 1 : 0)
+    if (foco !== null && !usada[foco]) {
       pinta({ g: tParada(foco), aG: 1, camadas: [] })
       mostraPintura(true)
     } else mostraPintura(false)
@@ -427,12 +523,10 @@ export function criaMotor(refs: MotorRefs, op: MotorOpcoes) {
   function salta(foco: number | null) {
     estado = { foco, animando: false }
     acende(null, true)
+    if (foco !== null) usada[foco] = frenteOk[foco]
     repouso(foco)
     notifica()
-    if (foco !== null)
-      carregaFrente(foco).then((ok) => {
-        if (ok && vivo && estado.foco === foco && !estado.animando) repouso(foco)
-      })
+    if (foco !== null) carregaFrente(foco) // se chegar agora, chegouTarde() a dissolve no lugar
   }
 
   // ---------- o alvo do teclado: um botão sobre a construção em foco ----------
@@ -473,7 +567,7 @@ export function criaMotor(refs: MotorRefs, op: MotorOpcoes) {
       return v ? v - 1 : null
     }
     const it = itens[f]
-    if (frenteOk[f]) {
+    if (usada[f]) {
       const ret = it.frente!.ret
       const [fx, fy] = naImagem(tFrente(f), sx, sy)
       const folga = 0.02
@@ -503,18 +597,37 @@ export function criaMotor(refs: MotorRefs, op: MotorOpcoes) {
   }
 
   const gl = luz.getContext('2d')!
+
+  /** máscara macia no retângulo da construção (frente.ret), pré-assada com gradientes (o Safari não tem `filter` no canvas) */
+  function mascaraDe(i: number): HTMLCanvasElement {
+    const pronta = mascaraLuz[i]
+    if (pronta) return pronta
+    const ret = itens[i].frente!.ret
+    const k = 0.25 // a rampa é lisa: um quarto da resolução basta
+    const w = Math.max(8, Math.round(ret.w * k))
+    const h = Math.max(8, Math.round(ret.h * k))
+    const c = document.createElement('canvas')
+    c.width = w
+    c.height = h
+    const g = c.getContext('2d')!
+    g.fillStyle = '#000'
+    g.fillRect(0, 0, w, h)
+    const m = Math.max(2, Math.min(w, h) * 0.07)
+    esfuma(g, w, h, m, m)
+    mascaraLuz[i] = c
+    return c
+  }
   let luzVez = 0
   async function pintaLuz(i: number) {
     const vez = ++luzVez
     const f = estado.foco
-    const naFrente = f !== null && frenteOk[f]
+    const naFrente = f !== null && usada[f]
     const url = naFrente ? (usa2560() ? itens[i].frente!.acesa : itens[i].frente!.acesa1280) : usa2560() ? geral.acesa : geral.acesa1280
     const img = await acesa(url)
     if (!img || vez !== luzVez || realce !== i || estado.animando) return
     const d = medeCanvas(luz)
     gl.setTransform(1, 0, 0, 1, 0, 0)
     gl.globalCompositeOperation = 'source-over'
-    gl.filter = 'none'
     gl.clearRect(0, 0, luz.width, luz.height)
     gl.imageSmoothingQuality = 'high'
     if (naFrente) {
@@ -526,12 +639,15 @@ export function criaMotor(refs: MotorRefs, op: MotorOpcoes) {
       gl.drawImage(img, 0, 0, fr.width, fr.height)
       gl.setTransform(1, 0, 0, 1, 0, 0)
       const r = retNaTela(t, fr.ret)
-      const macio = Math.max(6, Math.min(r.w, r.h) * 0.035)
+      // a máscara macia (gradientes pré-assados) no retângulo; fora dele, nada
       gl.globalCompositeOperation = 'destination-in'
-      gl.filter = `blur(${(macio * d).toFixed(1)}px)`
+      gl.drawImage(mascaraDe(i), r.x * d, r.y * d, r.w * d, r.h * d)
+      gl.globalCompositeOperation = 'destination-out'
       gl.fillStyle = '#000'
-      gl.fillRect((r.x + macio) * d, (r.y + macio) * d, (r.w - 2 * macio) * d, (r.h - 2 * macio) * d)
-      gl.filter = 'none'
+      gl.fillRect(0, 0, luz.width, Math.max(0, r.y * d))
+      gl.fillRect(0, (r.y + r.h) * d, luz.width, luz.height)
+      gl.fillRect(0, 0, Math.max(0, r.x * d), luz.height)
+      gl.fillRect((r.x + r.w) * d, 0, luz.width, luz.height)
       gl.globalCompositeOperation = 'source-over'
     } else {
       // a luz da vista geral, recortada pelo polígono exato da construção
@@ -555,7 +671,7 @@ export function criaMotor(refs: MotorRefs, op: MotorOpcoes) {
 
   function caminhoContorno(i: number): string {
     const f = estado.foco
-    if (f !== null && frenteOk[f]) {
+    if (f !== null && usada[f]) {
       const r = retNaTela(tFrente(i), itens[i].frente!.ret)
       const x0 = Math.round(r.x) + 0.5
       const y0 = Math.round(r.y) + 0.5
@@ -671,7 +787,7 @@ export function criaMotor(refs: MotorRefs, op: MotorOpcoes) {
     if (mudou) {
       refs.contorno.setAttribute('d', caminhoContorno(i))
       // na frente o contorno é o retângulo da construção (mais discreto); na vista geral, o polígono exato
-      refs.contorno.dataset.forma = estado.foco !== null && frenteOk[estado.foco] ? 'ret' : 'poligono'
+      refs.contorno.dataset.forma = estado.foco !== null && usada[estado.foco] ? 'ret' : 'poligono'
       gsap.fromTo(refs.contorno, { opacity: 0 }, { opacity: 1, duration: 0.25, ease: 'power2.out' })
       void pintaLuz(i)
     }
@@ -689,7 +805,9 @@ export function criaMotor(refs: MotorRefs, op: MotorOpcoes) {
   const agendaSaida = () => {
     cancelaSaida()
     saida = window.setTimeout(() => {
-      if (!sobreCard && document.activeElement !== refs.alvo) acende(null, true)
+      const a = document.activeElement
+      const focoNoCard = !!a && refs.cards.some((c) => c.contains(a))
+      if (!sobreCard && a !== refs.alvo && !focoNoCard) acende(null, true)
     }, 220)
   }
   const naInterface = (el: EventTarget | null) => el instanceof Element && !!el.closest('[data-rua-ui]')
@@ -741,7 +859,7 @@ export function criaMotor(refs: MotorRefs, op: MotorOpcoes) {
   }
 
   function entrar(i: number) {
-    if (estado.animando || !itens[i]?.entravel) return // "Em breve" nunca entra
+    if (!vivo || estado.animando || !itens[i]?.entravel) return // "Em breve" nunca entra
     op.aoEntrar(i)
   }
 
@@ -769,43 +887,53 @@ export function criaMotor(refs: MotorRefs, op: MotorOpcoes) {
     rz = requestAnimationFrame(() => {
       W = palco.clientWidth
       H = palco.clientHeight
+      // durante o passo a pintura já recalcula os quadros a cada tick, e o fim do passo sincroniza a rolagem
       if (estado.animando) return
       repouso(estado.foco)
+      sincroniza() // a altura da rua é em svh: a posição do passo muda com a tela
       if (realce !== null) acende(realce, cardDe !== null, true)
     })
   }
 
   // ---------- ligar ----------
-  palco.addEventListener('pointermove', aoMover)
-  palco.addEventListener('pointerleave', (e) => e.pointerType === 'mouse' && realce !== null && agendaSaida())
-  palco.addEventListener('pointerdown', aoDescer)
-  palco.addEventListener('pointerup', aoSubir)
-  palco.addEventListener('pointercancel', aoCancelar)
-  palco.addEventListener('click', aoClicar)
+  palco.addEventListener('pointermove', aoMover, sinal)
+  palco.addEventListener('pointerleave', (e) => e.pointerType === 'mouse' && realce !== null && agendaSaida(), sinal)
+  palco.addEventListener('pointerdown', aoDescer, sinal)
+  palco.addEventListener('pointerup', aoSubir, sinal)
+  palco.addEventListener('pointercancel', aoCancelar, sinal)
+  palco.addEventListener('click', aoClicar, sinal)
   for (const c of refs.cards) {
-    c.addEventListener('pointerenter', () => {
+    const entra = () => {
       sobreCard = true
       cancelaSaida()
-    })
-    c.addEventListener('pointerleave', () => {
+    }
+    const sai = () => {
       sobreCard = false
       agendaSaida()
-    })
+    }
+    c.addEventListener('pointerenter', entra, sinal)
+    c.addEventListener('pointerleave', sai, sinal)
+    // o foco do teclado dentro do card (o botão "Entrar no projeto") o mantém aberto
+    c.addEventListener('focusin', cancelaSaida, sinal)
+    c.addEventListener('focusout', agendaSaida, sinal)
   }
-  refs.alvo.addEventListener('focus', () => {
+  const focaAlvo = () => {
     if (estado.foco !== null && !estado.animando) {
       cancelaSaida()
       acende(estado.foco, true)
     }
-  })
-  refs.alvo.addEventListener('blur', () => agendaSaida())
-  refs.alvo.addEventListener('click', (e) => {
+  }
+  const clicaAlvo = (e: MouseEvent) => {
     e.stopPropagation()
     if (estado.foco !== null) entrar(estado.foco)
-  })
-  addEventListener('keydown', aoTeclar)
-  addEventListener('scroll', aoRolar, { passive: true })
-  addEventListener('resize', aoRedimensionar)
+  }
+  refs.alvo.addEventListener('focus', focaAlvo, sinal)
+  refs.alvo.addEventListener('blur', agendaSaida, sinal)
+  refs.alvo.addEventListener('click', clicaAlvo, sinal)
+  addEventListener('wheel', filtraRoda, { capture: true, passive: false, signal: ctl.signal })
+  addEventListener('keydown', aoTeclar, sinal)
+  addEventListener('scroll', aoRolar, { passive: true, signal: ctl.signal })
+  addEventListener('resize', aoRedimensionar, sinal)
 
   // estado inicial: a página pode abrir com a rolagem restaurada no meio da rua
   cabecalho()
@@ -827,6 +955,9 @@ export function criaMotor(refs: MotorRefs, op: MotorOpcoes) {
     },
     destroi() {
       vivo = false
+      ctl.abort()
+      tlAtual?.kill()
+      tlAtual = null
       clearTimeout(ocioso)
       clearTimeout(saida)
       clearTimeout(parado)
@@ -834,9 +965,6 @@ export function criaMotor(refs: MotorRefs, op: MotorOpcoes) {
       pintaNoRelogio(null)
       trava(false)
       html.removeAttribute('data-sobre-rua')
-      removeEventListener('keydown', aoTeclar)
-      removeEventListener('scroll', aoRolar)
-      removeEventListener('resize', aoRedimensionar)
       gsap.killTweensOf([luz, refs.contorno, refs.fio, pintura, ...refs.cards, ...refs.textos, ...frenteBloco.filter(Boolean)])
       for (const b of frenteBloco) b?.remove()
     },

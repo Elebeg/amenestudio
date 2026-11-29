@@ -49,6 +49,30 @@ export function destinoDaRolagem(atual: number, alvo: number, total: number, lim
   return null
 }
 
+/**
+ * Portão da roda. A inércia de um trackpad (ou de uma roda "livre") continua mandando eventos por um ou dois
+ * segundos depois do gesto: sem o portão, o mesmo gesto andaria uma construção, esperaria a transição e andaria outra.
+ * O portão fecha enquanto a página está travada e só reabre, já destravada, quando a roda fica quieta por `quieto` ms
+ * ou quando começa um gesto novo (a força volta a subir em vez de decair).
+ */
+export type PortaoRolagem = { fechado: boolean; ultimo: number; mag: number }
+
+export const PORTAO_ABERTO: PortaoRolagem = { fechado: false, ultimo: -Infinity, mag: 0 }
+
+export const PORTAO_QUIETO = 180 // ms
+
+/** cada evento de roda (`agora` em ms, `delta` da roda), com a página travada (`travado`) ou não */
+export function rodaNoPortao(p: PortaoRolagem, agora: number, delta: number, travado: boolean, quieto = PORTAO_QUIETO): PortaoRolagem {
+  const mag = Math.abs(delta)
+  let fechado = p.fechado || travado
+  if (fechado && !travado) {
+    const descansou = agora - p.ultimo >= quieto
+    const gestoNovo = mag > p.mag * 1.5 + 4 // a inércia só decai; subir de novo é outro gesto
+    if (descansou || gestoNovo) fechado = false
+  }
+  return { fechado, ultimo: agora, mag }
+}
+
 export type AcaoNoAlvo =
   | { tipo: 'ir'; indice: number }
   | { tipo: 'entrar'; indice: number }
