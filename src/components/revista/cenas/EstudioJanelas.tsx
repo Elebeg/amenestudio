@@ -78,10 +78,16 @@ export function EstudioJanelas({
     const tela = q<HTMLElement>('[data-tela]')!
     // "Amene" ocupa a largura: mede com a fonte carregada e de novo a cada mudança de largura
     let larguraVista = 0
+    let refaz = 0
     const ajusta = () => {
       if (!nome || tela.clientWidth === larguraVista) return
       larguraVista = tela.clientWidth
       ajustaNaLargura(nome, tela.clientWidth * (innerWidth >= QUEBRA ? 0.96 : 0.9))
+      // no celular a cena não fica presa: a altura nova do nome empurra as cenas de baixo (marcos e scrubs)
+      if (innerWidth < QUEBRA) {
+        cancelAnimationFrame(refaz)
+        refaz = requestAnimationFrame(() => ScrollTrigger.refresh())
+      }
     }
     let esperaAjuste = 0
     const aoMudar = () => {
@@ -102,6 +108,7 @@ export function EstudioJanelas({
         vivo = false
         olhoLargura.disconnect()
         window.clearTimeout(esperaAjuste)
+        cancelAnimationFrame(refaz)
       }
     }
 
@@ -128,24 +135,33 @@ export function EstudioJanelas({
     const entraTopo = grupo(topo)
     const entraPe = grupo(pe)
     // marco já ultrapassado ao ligar (rolagem restaurada, âncora): entra na hora, ou seco se a cena já saiu da tela
-    const marco = (start: string | (() => string), entra: (seco: boolean) => void, gatilho: HTMLElement = el) => {
+    // os marcos de cada ramo do matchMedia: saem com o ramo (trocar de 992 px não deixa marcos do outro lado)
+    const marco = (meus: ScrollTrigger[], start: string | (() => string), entra: (seco: boolean) => void, gatilho: HTMLElement = el) => {
       const st = ScrollTrigger.create({ trigger: gatilho, start, once: true, onEnter: () => entra(false) })
+      meus.push(st)
       if (jaPassou(st)) entra(el.getBoundingClientRect().bottom < 0)
     }
 
     const liga = () => {
       if (!vivo) return
       // as entradas rodam fora do callback do matchMedia (o ctx.add aninhado faria os contextos se conterem)
-      const depois = (fn: () => void) => queueMicrotask(() => vivo && ctx.add(fn))
       ctx.add(() => {
         mm.add({ desk: `(min-width: ${QUEBRA}px)`, cel: `(max-width: ${QUEBRA - 0.02}px)` }, (c) => {
+          const meus: ScrollTrigger[] = []
+          let ramoVivo = true
+          const depois = (fn: () => void) => queueMicrotask(() => vivo && ramoVivo && ctx.add(fn))
+          const solta = () => {
+            ramoVivo = false
+            meus.forEach((st) => st.kill())
+            meus.length = 0
+          }
           if (!c.conditions?.desk) {
             // celular: a foto com o texto; o nome e o texto entram quando a foto aparece
             depois(() => {
-              marco('top 60%', entraTopo, tela)
-              marco('center 75%', entraPe, q<HTMLElement>('[data-grupo-estudio="pe"]') ?? tela)
+              marco(meus, 'top 60%', entraTopo, tela)
+              marco(meus, 'center 75%', entraPe, q<HTMLElement>('[data-grupo-estudio="pe"]') ?? tela)
             })
-            return
+            return solta
           }
           const { DESNIVEL, FRESTA, CRESCE, AMPLIA, AMPLIA_MEIO, FIM_SUBIDA, FIM_FUNDE, ROLAGEM, MARCO_NOME, MARCO_PE } = JANELAS
           const moldura = q('[data-moldura]')
@@ -178,9 +194,10 @@ export function EstudioJanelas({
           tl.to([ie, id], { scale: 1, duration: cresce, ease: CURVAS.io }, FIM_FUNDE)
           tl.fromTo(veu, { opacity: 0 }, { opacity: 1, duration: cresce * 0.45 }, 1 - cresce * 0.45)
           depois(() => {
-            marco(`top -${MARCO_NOME * 100}%`, entraTopo)
-            marco(`top -${MARCO_PE * 100}%`, entraPe)
+            marco(meus, `top -${MARCO_NOME * 100}%`, entraTopo)
+            marco(meus, `top -${MARCO_PE * 100}%`, entraPe)
           })
+          return solta
         })
       })
     }
@@ -190,6 +207,7 @@ export function EstudioJanelas({
       vivo = false
       olhoLargura.disconnect()
       window.clearTimeout(esperaAjuste)
+      cancelAnimationFrame(refaz)
       encerraAgenda(agenda)
       mm.revert()
       ctx.revert()

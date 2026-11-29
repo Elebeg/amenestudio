@@ -98,9 +98,10 @@ export default async function ProjetoPage({ params }: PageProps<'/projetos/[slug
         <section className={styles.cta}>
           <p className={styles.label}>Próximo passo</p>
           <p className={styles.ctaText}>Vamos pensar a luz e os materiais da sua casa.</p>
-          <Link href="/#contato" className={styles.ctaLink}>
+          {/* o formulário mora no rodapé desta mesma página: a âncora não volta à home */}
+          <a href="#contato" className={styles.ctaLink}>
             Conversar sobre o seu projeto
-          </Link>
+          </a>
         </section>
 
         {next && (

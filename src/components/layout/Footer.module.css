@@ -20,6 +20,11 @@
     margin-top: -26svh;
     padding-top: calc(26svh + clamp(40px, 7svh, 88px));
   }
+
+  /* o corpo cresce de 0,9 a 1 no scrub do fecho: uma camada só para ele, sem repintar o formulário a cada quadro */
+  :global(html[data-js][data-fecho]) .corpo {
+    will-change: transform;
+  }
 }
 
 .corpo {
