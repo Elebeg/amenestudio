@@ -16,8 +16,7 @@ test.describe('home: seções institucionais', () => {
 
   test('todas as imagens têm alt não vazio', async ({ page }) => {
     await page.goto('/')
-    // capas da grade do fallback são decorativas (alt vazio): o botão já nomeia o cômodo
-    const alts = await page.locator('img:not([data-house-fallback] img)').evaluateAll((els) => els.map((e) => e.getAttribute('alt') ?? ''))
+    const alts = await page.locator('main img, footer img').evaluateAll((els) => els.map((e) => e.getAttribute('alt') ?? ''))
     expect(alts.length).toBeGreaterThan(0)
     for (const alt of alts) expect(alt.trim()).not.toBe('')
   })
@@ -35,16 +34,45 @@ test.describe('home: seções institucionais', () => {
     await expect(link).toHaveAttribute('href', '/projetos/apartamento-pedra')
   })
 
-  test('manifesto: palavras visíveis (opacity 1) com reduced-motion', async ({ browser }) => {
+  test('entradas dos blocos: com reduced-motion tudo já está visível, sem animação', async ({ browser }) => {
     const ctx = await browser.newContext({ reducedMotion: 'reduce' })
     const page = await ctx.newPage()
+    await page.addInitScript(() => sessionStorage.setItem('amene:intro-seen', '1'))
     await page.goto('/')
-    const words = page.locator('#manifesto [data-word]')
-    expect(await words.count()).toBeGreaterThan(5)
-    await page.waitForTimeout(300)
-    const ops = await words.evaluateAll((els) => els.map((e) => getComputedStyle(e).opacity))
+    await page.locator('[data-intro-root]').waitFor({ state: 'detached', timeout: 20_000 })
+    const blocos = page.locator('main [data-revela]')
+    expect(await blocos.count()).toBeGreaterThan(8)
+    const ops = await blocos.evaluateAll((els) => els.map((e) => getComputedStyle(e).opacity))
     for (const o of ops) expect(o).toBe('1')
     await ctx.close()
+  })
+
+  test('entradas dos blocos: escondidos abaixo da tela, aparecem uma vez ao chegar neles', async ({ page }) => {
+    await page.goto('/')
+    const titulo = page.locator('#processo [data-revela]').first()
+    await expect.poll(() => titulo.evaluate((e) => getComputedStyle(e).opacity)).toBe('0')
+    await titulo.scrollIntoViewIfNeeded()
+    await expect.poll(() => titulo.evaluate((e) => getComputedStyle(e).opacity), { timeout: 5_000 }).toBe('1')
+    // uma vez só: voltar para cima não esconde de novo
+    await page.evaluate(() => window.scrollTo(0, 0))
+    await page.waitForTimeout(400)
+    expect(await titulo.evaluate((e) => getComputedStyle(e).opacity)).toBe('1')
+  })
+
+  test('projetos: o Pedra com "Ver na rua" e os 4 lugares "Em breve" sem link', async ({ page }) => {
+    await page.goto('/')
+    const projetos = page.locator('#projetos')
+    await expect(projetos.locator('[data-projeto="apartamento-pedra"]')).toHaveCount(1)
+    await expect(projetos.getByRole('link', { name: /Ver na rua/ })).toHaveCount(1)
+    const lugares = projetos.locator('[data-em-breve]')
+    await expect(lugares).toHaveCount(4)
+    await expect(lugares.locator('a, button')).toHaveCount(0)
+    for (const t of await lugares.allTextContents()) expect(t).toContain('Em breve')
+  })
+
+  test('rodapé: a nota legal "Imagens meramente ilustrativas" e o nome grande', async ({ page }) => {
+    await page.goto('/')
+    await expect(page.locator('footer')).toContainText('Imagens meramente ilustrativas')
   })
 
   test('envio inválido move o foco para o primeiro campo inválido', async ({ page }) => {

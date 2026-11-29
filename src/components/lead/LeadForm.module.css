@@ -1,7 +1,9 @@
+/* Formulário do contato no padrão do Arbo: rótulo acima, campo em pílula clara, botão em pílula. */
+
 .form {
   display: grid;
   grid-template-columns: 1fr;
-  gap: 1.75rem 2rem;
+  gap: 18px 16px;
 }
 
 .campo {
@@ -11,78 +13,73 @@
 }
 
 .campo label {
-  font-size: 0.6875rem;
-  letter-spacing: 0.2em;
-  text-transform: uppercase;
-  color: var(--muted);
+  margin-bottom: 8px;
+  font-size: 14px;
+  color: var(--tinta-70);
 }
 
 .campo input,
 .campo select {
   width: 100%;
-  margin-top: 0.4rem;
-  padding: 0.6rem 0 0.7rem;
-  border: 0;
-  border-bottom: 1px solid var(--line);
-  border-radius: 0;
-  background: transparent;
-  color: var(--fg);
-  font-family: var(--font-display-stack);
-  font-size: 1.375rem;
-  line-height: 1.2;
-  transition: border-color 0.25s ease;
+  height: 52px;
+  padding: 0 20px;
+  border: 1px solid transparent;
+  border-radius: 999px;
+  background: var(--papel);
+  color: var(--tinta);
+  font: inherit;
+  font-size: 15px;
+  outline: none;
   appearance: none;
+  transition:
+    border-color 0.25s,
+    background-color 0.25s;
 }
 .campo select {
-  padding-right: 1.5rem;
+  padding-right: 44px;
   background-image:
     linear-gradient(45deg, transparent 50%, currentColor 50%),
     linear-gradient(135deg, currentColor 50%, transparent 50%);
   background-position:
-    calc(100% - 0.6rem) 55%,
-    calc(100% - 0.25rem) 55%;
-  background-size: 0.35rem 0.35rem;
+    calc(100% - 26px) 52%,
+    calc(100% - 21px) 52%;
+  background-size: 5px 5px;
   background-repeat: no-repeat;
   cursor: pointer;
 }
 .campo select option {
-  color: var(--fg);
-  background: var(--bg);
+  color: var(--tinta);
+  background: var(--papel);
 }
 .campo input::placeholder {
-  color: var(--muted);
-  opacity: 0.7;
+  color: var(--tinta-55);
 }
 .campo input:hover,
 .campo select:hover {
-  border-color: var(--muted);
+  border-color: var(--tinta-12);
 }
 .campo input:focus,
 .campo select:focus {
-  outline: none;
-  border-color: var(--fg);
-}
-.campo input:focus-visible,
-.campo select:focus-visible {
-  box-shadow: 0 1px 0 0 var(--fg);
+  background-color: #fff;
+  border-color: var(--freijo-escuro);
 }
 .campo [aria-invalid='true'] {
-  border-color: var(--accent);
+  border-color: var(--terracota);
 }
 
 .erro {
-  margin: 0.5rem 0 0;
-  font-size: 0.8125rem;
+  margin: 8px 0 0 20px;
+  font-size: 13px;
   line-height: 1.4;
-  color: var(--accent);
+  color: var(--terracota);
 }
 
 .acoes {
   display: flex;
   flex-wrap: wrap;
   align-items: center;
-  gap: 1rem 1.25rem;
-  margin-top: 1rem;
+  gap: 12px 14px;
+  margin-top: 8px;
 }
 
 .enviar,
@@ -90,66 +87,62 @@
   display: inline-flex;
   align-items: center;
   justify-content: center;
-  gap: 0.75rem;
-  min-height: 3.25rem;
-  padding: 0 1.75rem;
-  border-radius: 0;
-  font-family: var(--font-text-stack);
-  font-size: 0.8125rem;
-  letter-spacing: 0.16em;
-  text-transform: uppercase;
+  gap: 0.6em;
+  height: 52px;
+  padding: 0 26px;
+  border-radius: 999px;
+  font-family: var(--ff-texto);
+  font-size: 14px;
+  font-weight: 500;
+  white-space: nowrap;
   text-decoration: none;
   transition:
-    background-color 0.25s ease,
-    color 0.25s ease,
-    border-color 0.25s ease;
+    background-color 0.3s var(--ease),
+    color 0.3s var(--ease),
+    border-color 0.3s var(--ease),
+    transform 0.3s var(--ease);
 }
 
 .enviar {
-  border: 1px solid var(--fg);
-  background: var(--fg);
-  color: var(--bg);
+  flex: 1 1 100%;
+  border: 0;
+  background: var(--tinta);
+  color: var(--off);
   cursor: pointer;
 }
 .enviar:hover:not(:disabled) {
-  background: transparent;
-  color: var(--fg);
+  background: var(--freijo-escuro);
 }
 .enviar:disabled {
   background: transparent;
-  color: var(--muted);
-  border: 1px dashed var(--line);
+  color: var(--tinta-55);
+  border: 1px dashed var(--tinta-12);
   cursor: not-allowed;
 }
 
 .instagram {
-  border: 1px solid var(--fg);
-  color: var(--fg);
+  border: 1px solid var(--tinta-12);
+  color: var(--tinta);
 }
 .instagram:hover {
-  background: var(--fg);
-  color: var(--bg);
+  border-color: var(--tinta);
+}
+.enviar:hover:not(:disabled),
+.instagram:hover {
+  transform: scale(1.02);
 }
 .handle {
-  text-transform: none;
-  letter-spacing: 0.04em;
-  font-family: var(--font-display-stack);
-  font-size: 1.0625rem;
+  font-family: var(--ff-titulo);
+  font-size: 18px;
   font-style: italic;
-}
-
-.enviar:focus-visible,
-.instagram:focus-visible {
-  outline: 1px solid var(--accent);
-  outline-offset: 3px;
+  color: var(--freijo-escuro);
 }
 
 .aviso {
   flex-basis: 100%;
-  margin: 0;
-  font-size: 0.9375rem;
-  font-weight: 300;
-  color: var(--muted);
+  margin: 4px 0 0;
+  font-size: 14px;
+  color: var(--tinta-70);
   order: 0;
 }
 
@@ -159,5 +152,16 @@
   }
   .acoes {
     grid-column: 1 / -1;
+  }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .enviar,
+  .instagram {
+    transition: none;
+  }
+  .enviar:hover:not(:disabled),
+  .instagram:hover {
+    transform: none;
   }
 }

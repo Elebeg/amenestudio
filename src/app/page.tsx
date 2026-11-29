@@ -7,6 +7,7 @@ import { ProjetosDestaque } from '@/components/sections/ProjetosDestaque'
 import { Processo } from '@/components/sections/Processo'
 import { Estudio } from '@/components/sections/Estudio'
 import { Contato } from '@/components/sections/Contato'
+import { Revela } from '@/components/motion/Revela'
 
 export const metadata: Metadata = {
   alternates: { canonical: '/' },
@@ -23,13 +24,14 @@ export const metadata: Metadata = {
 export default function Home() {
   return (
     <main>
-      {/* 01 · A rua (a seção #casa antiga, com a maquete solta, volta dentro do explorador na R3) */}
+      {/* 01 · A rua: o explorador (a maquete vive dentro dele); abaixo, a página clara */}
       <Rua itens={itensDaRua()} geral={geralDaRua()} />
       <Manifesto />
       <ProjetosDestaque />
       <Processo />
       <Estudio />
       <Contato />
+      <Revela />
     </main>
   )
 }

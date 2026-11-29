@@ -1,7 +1,6 @@
 'use client'
 
 import Link from 'next/link'
-import { useEffect, useState } from 'react'
 import styles from './Header.module.css'
 
 const links = [
@@ -9,33 +8,34 @@ const links = [
   { href: '/#projetos', label: 'Projetos' },
   { href: '/#processo', label: 'Processo' },
   { href: '/#estudio', label: 'Estúdio' },
-  { href: '/#contato', label: 'Contato' },
 ]
+const contato = { href: '/#contato', label: 'Contato' }
 
-const SCROLL_THRESHOLD = 24
-
+/**
+ * Cabeçalho no padrão do Arbo: duas pílulas fixas (a marca à esquerda, a navegação e o contato à direita), em
+ * vidro escuro sobre a rua (html[data-sobre-rua], posto pelo motor da rua) e em vidro claro sobre a página.
+ */
 export function Header() {
-  const [scrolled, setScrolled] = useState(false)
-
-  useEffect(() => {
-    const update = () => setScrolled(window.scrollY > SCROLL_THRESHOLD)
-    update()
-    window.addEventListener('scroll', update, { passive: true })
-    return () => window.removeEventListener('scroll', update)
-  }, [])
-
   return (
-    <header className={styles.header} data-site-header data-scrolled={scrolled ? 'true' : 'false'}>
-      <Link href="/" className={styles.logo} aria-label="Amene, página inicial">
-        AMENE
-      </Link>
-      <nav className={styles.nav} aria-label="Principal">
+    <header className={styles.header} data-site-header>
+      <div className={`${styles.pilula} ${styles.marca}`}>
+        <Link href="/" className={styles.logo} aria-label="Amene, página inicial">
+          AMENE
+        </Link>
+        <span className={styles.local}>Arquitetura e interiores</span>
+      </div>
+      <nav className={`${styles.pilula} ${styles.links}`} aria-label="Principal">
         <ul>
           {links.map((l) => (
-            <li key={l.href}>
+            <li key={l.href} className={styles.item}>
               <a href={l.href}>{l.label}</a>
             </li>
           ))}
+          <li>
+            <a href={contato.href} className={styles.cta}>
+              {contato.label}
+            </a>
+          </li>
         </ul>
       </nav>
     </header>

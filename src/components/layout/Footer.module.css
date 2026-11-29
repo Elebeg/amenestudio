@@ -1,6 +1,123 @@
-.footer { padding: 3rem 1.5rem; border-top: 1px solid var(--line, #D9D2C7); color: var(--muted, #6B635A); background: var(--bg, #F5F1EA); font-size: 0.875rem; }
-.footer address { font-style: normal; }
-.footer a { color: var(--fg, #1C1916); }
-.footer a:hover, .footer a:focus-visible { color: var(--accent, #B5651D); }
-.row { display: flex; flex-wrap: wrap; gap: 1.5rem 3rem; justify-content: space-between; }
-.legal { margin: 0; }
+/* O rodapé do Arbo (rodape.css) com a paleta Amene: a marca em freijó vai de ponta a ponta e o fim corta as letras. */
+
+.rodape {
+  padding: clamp(56px, 7vw, 96px) var(--lado) 0;
+  overflow: hidden;
+  border-top: 1px solid var(--tinta-12);
+  background: var(--off);
+  color: var(--tinta);
+}
+
+.rodape > * {
+  max-width: var(--largura);
+  margin-inline: auto;
+}
+
+.topo {
+  display: flex;
+  justify-content: space-between;
+  gap: 48px;
+}
+
+.marca {
+  max-width: 340px;
+}
+.marca p,
+.marca address {
+  margin: 16px 0 0;
+  font-size: 15px;
+  font-style: normal;
+  line-height: 1.6;
+  color: var(--tinta-55);
+}
+.marca .logo {
+  margin: 0;
+  font-family: var(--ff-titulo);
+  font-size: 40px;
+  line-height: 1;
+  color: var(--freijo-escuro);
+}
+
+.colunas {
+  display: grid;
+  grid-template-columns: repeat(3, auto);
+  gap: clamp(36px, 6vw, 80px);
+}
+
+.selo {
+  margin: 0 0 16px;
+  font-size: 12px;
+  font-weight: 500;
+  letter-spacing: 0.14em;
+  text-transform: uppercase;
+  color: var(--tinta-55);
+}
+
+.colunas a {
+  display: block;
+  margin-top: 11px;
+  font-size: 14.5px;
+  color: var(--tinta-70);
+  text-decoration: none;
+  transition: color 0.25s;
+}
+.colunas a:hover,
+.colunas a:focus-visible {
+  color: var(--freijo-escuro);
+}
+
+.pe {
+  display: flex;
+  justify-content: space-between;
+  gap: 32px;
+  margin-top: clamp(40px, 6vw, 72px);
+  padding-top: 22px;
+  border-top: 1px solid var(--tinta-12);
+  font-size: 12.5px;
+  line-height: 1.55;
+  color: var(--tinta-55);
+}
+.pe p {
+  margin: 0;
+}
+.pe p:first-child {
+  white-space: nowrap;
+}
+.pe p:last-child {
+  max-width: 560px;
+  text-align: right;
+}
+
+/* a marca de ponta a ponta: o fim da página corta a parte de baixo das letras */
+.nome {
+  max-width: none;
+  height: 0.6em;
+  margin: clamp(32px, 4vw, 56px) calc(var(--lado) * -1) 0;
+  font-family: var(--ff-titulo);
+  font-size: 37vw;
+  line-height: 0.86;
+  letter-spacing: -0.02em;
+  white-space: nowrap;
+  text-align: center;
+  color: var(--freijo);
+  user-select: none;
+}
+
+@media (max-width: 860px) {
+  .topo {
+    flex-direction: column;
+  }
+  .colunas {
+    grid-template-columns: 1fr 1fr;
+  }
+  .pe {
+    flex-direction: column;
+    gap: 12px;
+  }
+  .pe p:first-child {
+    white-space: normal;
+  }
+  .pe p:last-child {
+    text-align: left;
+  }
+}

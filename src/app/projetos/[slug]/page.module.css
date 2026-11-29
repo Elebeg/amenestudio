@@ -17,6 +17,7 @@
 }
 .title {
   margin: 0.75rem 0 0;
+  font-family: var(--ff-titulo);
   font-size: clamp(3.25rem, 11vw, 10rem);
   line-height: 0.92;
   letter-spacing: -0.02em;

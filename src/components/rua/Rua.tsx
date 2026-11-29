@@ -123,6 +123,23 @@ export function Rua({ itens, geral, onEntrar }: Props) {
     }
   }, [itens, geral])
 
+  // "Ver na rua" (lista de projetos da página): `rua:ir` com { construcaoId, entrar? } sobe até a construção e,
+  // se ela tiver projeto e `entrar` vier, abre o explorador nela
+  useEffect(() => {
+    const ir = (e: Event) => {
+      const d = (e as CustomEvent<{ construcaoId?: string; entrar?: boolean }>).detail
+      const i = itens.findIndex((it) => it.id === d?.construcaoId)
+      if (i < 0) return
+      const entrar = !!d?.entrar && itens[i].entravel
+      motor.current?.levaPara(i, () => {
+        if (entrar) motor.current?.entrar(i)
+        else alvo.current?.focus({ preventScroll: true })
+      })
+    }
+    addEventListener('rua:ir', ir)
+    return () => removeEventListener('rua:ir', ir)
+  }, [itens])
+
   const foco = vis.foco
   const aberto = exp.estado !== 'rua' || exp.ocupado
   const itemAberto = exp.indice === null ? (itens.find((it) => it.entravel) ?? null) : itens[exp.indice]

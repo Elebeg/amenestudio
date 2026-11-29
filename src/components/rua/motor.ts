@@ -43,7 +43,17 @@ import { carregaMapa, frenteParaGeral, idEm, type MapaIds } from './hover'
 export type LenisMin = {
   stop(): void
   start(): void
-  scrollTo(alvo: number, opcoes?: { immediate?: boolean; force?: boolean; lock?: boolean }): void
+  scrollTo(
+    alvo: number,
+    opcoes?: {
+      immediate?: boolean
+      force?: boolean
+      lock?: boolean
+      duration?: number
+      easing?: (t: number) => number
+      onComplete?: () => void
+    },
+  ): void
 }
 
 export type MotorRefs = {
@@ -384,6 +394,8 @@ export function criaMotor(refs: MotorRefs, op: MotorOpcoes) {
 
   function aoRolar() {
     cabecalho()
+    // "Ver na rua" (levaPara): a página sobe até a construção já posta no palco; nada anda no caminho
+    if (levando) return
     // explorador aberto: a página fica onde estava (a barra de rolagem do desktop não tira o palco do lugar)
     if (aberto) {
       if (Math.abs(scrollY - yAberto) > 1) scrollTo({ top: yAberto, behavior: 'instant' as ScrollBehavior })
@@ -406,7 +418,7 @@ export function criaMotor(refs: MotorRefs, op: MotorOpcoes) {
 
   // ---------- passeio ----------
   function despacha(ev: PasseioEvento) {
-    if (!vivo || aberto) return
+    if (!vivo || aberto || levando) return
     const antes = estado
     const depois = passeioReducer(antes, ev, N)
     if (depois === antes) return
@@ -968,6 +980,47 @@ export function criaMotor(refs: MotorRefs, op: MotorOpcoes) {
   // a frente do primeiro projeto chega depois da carga inicial (não disputa o LCP)
   const ocioso = window.setTimeout(() => carregaFrente(0), 1800)
 
+  // ---------- "Ver na rua" (R4): da lista de projetos, a página sobe e para em frente à construção ----------
+  // O palco troca de construção enquanto a rua ainda está fora da tela (sem corte visível); a rolagem sobe até a
+  // posição daquele passo com o passeio desligado e, ao chegar, a construção pode abrir (entrar no projeto).
+  let levando = false
+  const suave = (t: number) => (t < 0.5 ? 4 * t * t * t : 1 - Math.pow(-2 * t + 2, 3) / 2) // power3.inOut
+  function levaPara(i: number, aoChegar?: () => void) {
+    if (!vivo || aberto || levando || estado.animando || i < 0 || i >= N) return
+    const l0 = leitura()
+    const naTela = l0.r.bottom > 0 && l0.r.top < H
+    if (!naTela && estado.foco !== i) salta(i)
+    else if (naTela && estado.foco !== i) {
+      // a rua já está na tela: caminha até a construção como no passeio
+      despacha({ tipo: 'ir', indice: i })
+    }
+    const l = leitura()
+    const y = Math.round(l.topo + (posicao(i) / N) * l.curso)
+    const chega = () => {
+      if (!vivo) return
+      levando = false
+      cabecalho()
+      sincroniza()
+      posicionaAlvo()
+      aoChegar?.()
+    }
+    if (naTela && estado.animando) {
+      // a caminhada já sincroniza a rolagem no fim; só espera ela parar
+      esperaPasso = () => chega()
+      return
+    }
+    levando = true
+    const len = op.reduzido ? undefined : op.lenis()
+    if (len && Math.abs(scrollY - y) > 1) {
+      const dist = Math.abs(scrollY - y) / Math.max(1, H)
+      len.scrollTo(y, { duration: Math.min(2.2, 1 + dist * 0.18), easing: suave, lock: true, force: true, onComplete: chega })
+    } else {
+      // movimento reduzido (ou sem Lenis): sem viagem longa, a página vai direto
+      scrollTo({ top: y, behavior: 'instant' as ScrollBehavior })
+      requestAnimationFrame(chega)
+    }
+  }
+
   // ---------- explorador (R3): o palco cede a vez aos estados `projeto` e `galeria` ----------
   // Enquanto aberto, a página fica travada (html.travado + Lenis parado) e o passeio, o hover e o teclado da rua
   // não respondem. As transições do explorador (transicoes.ts) pintam no mesmo canvas da caminhada.
@@ -1034,6 +1087,7 @@ export function criaMotor(refs: MotorRefs, op: MotorOpcoes) {
   return {
     despacha,
     entrar,
+    levaPara,
     mapa: mapaP,
     abreExplorador,
     fechaExplorador,
