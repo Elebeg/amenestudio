@@ -49,7 +49,7 @@ export default function RootLayout({ children }: LayoutProps<"/">) {
     <html lang="pt-BR" className={`${serif.variable} ${sans.variable}`} suppressHydrationWarning>
       <head>
         {/* entradas da página: com JS, as peças [data-entrada] nascem escondidas pelo CSS (sem piscar na hidratação);
-            se o módulo das entradas não carregar em 6 s, o atributo sai e tudo aparece */}
+            se nenhuma cena ligar as entradas em 6 s, o atributo sai e tudo aparece (o CSS tem a sua própria reserva) */}
         <script dangerouslySetInnerHTML={{ __html: SCRIPT_JS }} />
       </head>
       <body>

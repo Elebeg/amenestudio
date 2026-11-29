@@ -179,9 +179,21 @@ figure {
 }
 
 /* entradas da página (src/components/revista): com JS e com movimento, a peça espera escondida até entrar; sem JS,
-   ou se o módulo das entradas não carregar (o script do <head> tira o data-js), tudo fica visível */
+   ou se o módulo das entradas não ligar (o script do <head> tira o data-js), tudo fica visível. Reserva só de CSS: a
+   peça que o JS não assumiu (sem data-entrada-js) aparece sozinha em 6 s, aconteça o que acontecer com o JS. */
+@keyframes entrada-revela {
+  to {
+    opacity: 1;
+  }
+}
+
 @media (prefers-reduced-motion: no-preference) {
   html[data-js] [data-entrada]:not([data-entrou]) {
     opacity: 0;
+    animation: entrada-revela 0s 6s forwards;
+  }
+
+  html[data-js] [data-entrada][data-entrada-js]:not([data-entrou]) {
+    animation: none;
   }
 }

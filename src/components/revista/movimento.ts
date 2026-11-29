@@ -84,6 +84,8 @@ type Alvo = HTMLElement | SVGElement
 const PROPS_LIMPAS = 'opacity,visibility,transform,transformOrigin'
 /** a moldura da foto não cortava: o overflow foi posto por nós e sai no fim */
 const CORTE_POSTO = 'data-entrada-corta'
+/** a peça está nas mãos do JS (ver globals.css: a revelação de reserva só vale sem este atributo) */
+export const SOB_JS = 'data-entrada-js'
 
 const FIM_TEXTO: Record<'h' | 'italico' | 'p', gsap.TweenVars> = {
   h: { opacity: 1, yPercent: 0, rotationY: 0 },
@@ -139,6 +141,8 @@ function tiraCorte(el: Alvo) {
 export function estadoInicial(el: Element, tipo: Entrada): void {
   registraMovimento()
   const alvo = el as Alvo
+  // o JS assumiu a peça: o CSS desliga a revelação de reserva (animation: none), para ela não brigar com a entrada
+  alvo.setAttribute(SOB_JS, '')
   if (tipo === 'fio') gsap.set(alvo, inicioDe('fio'))
   else if (tipo === 'foto') {
     garanteCorte(alvo)

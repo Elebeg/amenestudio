@@ -1,4 +1,4 @@
-import { useEffect, type RefObject } from 'react'
+import { useEffect, useLayoutEffect, type RefObject } from 'react'
 import { gsap } from 'gsap'
 import { ScrollTrigger } from 'gsap/ScrollTrigger'
 import {
@@ -11,6 +11,7 @@ import {
   mostraSeco,
   movimentoReduzido,
   registraMovimento,
+  SOB_JS,
   type Entrada,
 } from './movimento'
 
@@ -19,9 +20,19 @@ export const MARCO = 'top 85%'
 /** rede de segurança: peça na tela há tanto tempo sem ter entrado aparece seca */
 export const ESPERA_MAX_MS = 4000
 
+/** teto da espera pelas fontes: se `document.fonts.ready` não assentar, as entradas ligam assim mesmo */
+export const ESPERA_FONTES_MS = 1500
+
+/** `document.fonts.ready`, ou o teto, o que vier primeiro; nunca rejeita */
+export function fontesProntas(ms = ESPERA_FONTES_MS): Promise<void> {
+  const pronto = typeof document !== 'undefined' && document.fonts ? document.fonts.ready.then(() => {}, () => {}) : Promise.resolve()
+  return Promise.race([pronto, new Promise<void>((ok) => setTimeout(ok, ms))])
+}
+
 // O script do <head> (layout) liga `data-js` no <html> para o CSS esconder as peças antes da primeira pintura, e o
-// desliga sozinho se este módulo não chegar a carregar (JS quebrado): nada fica escondido para sempre.
-if (typeof window !== 'undefined') (window as Window & { __ameneEntradas?: boolean }).__ameneEntradas = true
+// tira em 6 s se nenhuma cena tiver ligado as entradas (`__ameneEntradas`). Além disso, o próprio CSS revela as
+// peças em 6 s por animação, a menos que o JS as tenha assumido (`data-entrada-js`): nada fica escondido para sempre.
+type JanelaAmene = Window & { __ameneEntradas?: boolean }
 
 /**
  * Liga as entradas de uma cena. Cada peça dentro de `raiz` marcada com `data-entrada="h|italico|p|bloco|fio|foto"`
@@ -35,6 +46,12 @@ if (typeof window !== 'undefined') (window as Window & { __ameneEntradas?: boole
  * Na desmontagem, ScrollTriggers, linhas, divisões de texto e observadores são desfeitos.
  */
 export function useEntradas(raiz: RefObject<HTMLElement | null>): void {
+  // navegação pelo cliente: numa página que chega depois (o script do <head> já tirou o data-js), religa antes da
+  // pintura para as peças novas não aparecerem e sumirem
+  useLayoutEffect(() => {
+    if (!movimentoReduzido()) document.documentElement.setAttribute('data-js', '')
+  }, [])
+
   useEffect(() => {
     const el = raiz.current
     if (!el || movimentoReduzido()) return
@@ -127,12 +144,12 @@ export function useEntradas(raiz: RefObject<HTMLElement | null>): void {
           if (!feito && jaPassou(st)) revela(st.progress >= 1)
         })
       })
+      ;(window as JanelaAmene).__ameneEntradas = true
     }
 
     document.addEventListener('visibilitychange', aoEsconder)
     window.addEventListener('pagehide', secaAsDaTela)
-    const fontes = document.fonts ? document.fonts.ready : Promise.resolve()
-    fontes.then(liga, liga)
+    fontesProntas().then(liga)
 
     return () => {
       vivo = false
@@ -144,6 +161,8 @@ export function useEntradas(raiz: RefObject<HTMLElement | null>): void {
       linhas.forEach((tl) => tl.kill())
       linhas.clear()
       ctx.revert()
+      // as que ainda esperavam voltam à revelação de reserva do CSS (se a cena remontar, o JS as assume de novo)
+      esperando.forEach((p) => p.removeAttribute(SOB_JS))
     }
   }, [raiz])
 }
