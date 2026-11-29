@@ -11,12 +11,14 @@ import {
   DUR,
   ESCALONA,
   QUEBRA,
+  agendaEntrada,
   ehEntrada,
-  entra,
+  encerraAgenda,
   estadoInicial,
   jaPassou,
   mostraSeco,
   movimentoReduzido,
+  novaAgenda,
   registraMovimento,
 } from '../movimento'
 import { MARCO, fontesProntas } from '../useEntradas'
@@ -124,7 +126,7 @@ export function ProcessoTrilho({ intro, etapas }: { intro: string; etapas: Etapa
 
     registraMovimento()
     let vivo = true
-    const linhas = new Set<gsap.core.Timeline>()
+    const agenda = novaAgenda()
     const ctx = gsap.context(() => {}, el)
     const mm = gsap.matchMedia()
     pecas.forEach((p) => ehEntrada(p.dataset.entrada) && estadoInicial(p, p.dataset.entrada))
@@ -140,11 +142,10 @@ export function ProcessoTrilho({ intro, etapas }: { intro: string; etapas: Etapa
       queueMicrotask(() => {
         if (!vivo) return
         ctx.add(() => {
+          // cada peça divide o texto no seu próprio momento do escalonamento (não todas no quadro do marco)
           g.querySelectorAll<HTMLElement>('[data-entrada]').forEach((p, i) => {
             if (seco || !ehEntrada(p.dataset.entrada)) return mostraSeco(p)
-            const tl = entra(p, p.dataset.entrada, { atraso: ATRASO + i * ESCALONA })
-            linhas.add(tl)
-            tl.then(() => linhas.delete(tl))
+            agendaEntrada(p, p.dataset.entrada, ATRASO + i * ESCALONA, ctx, agenda)
           })
         })
       })
@@ -269,9 +270,8 @@ export function ProcessoTrilho({ intro, etapas }: { intro: string; etapas: Etapa
 
     return () => {
       vivo = false
-      // matar uma linha no meio dispara o onInterrupt de entra(), que reverte a divisão do texto
-      linhas.forEach((tl) => tl.kill())
-      linhas.clear()
+      // esperas canceladas; matar uma linha no meio dispara o onInterrupt de entra(), que reverte a divisão do texto
+      encerraAgenda(agenda)
       mm.revert()
       ctx.revert()
       limpaLinha()

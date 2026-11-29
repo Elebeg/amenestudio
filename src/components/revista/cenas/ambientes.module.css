@@ -4,15 +4,13 @@
  * cobre a tela (com véus escuros em cima e embaixo), as abas e o texto claros por cima. As fotos e os textos ficam
  * empilhados (a troca não mexe no layout); só o atual, e o que sai durante a troca, fica visível.
  * Com JS e movimento, a tela fica presa e a seção é mais alta: o tempo de olhar as abas e a subida da cena seguinte
- * (o estúdio, com a borda em arco), que entra por cima com margem negativa de 100svh + 50vw (home.module.css).
+ * (o estúdio, com a borda em arco), que entra por cima com margem negativa de --arco-subida (globals.css).
  */
 
 .cena {
   --fotos-w: 52vw;
   /* depois de a tela prender, quanto se rola antes de a cena seguinte começar a subir */
   --leitura: 60svh;
-  /* a subida da cena seguinte: uma tela mais o arco (50vw); igual à margem negativa do estúdio */
-  --subida: calc(100svh + 50vw);
 
   position: relative;
   z-index: 1;
@@ -338,7 +336,7 @@
 
 @media (prefers-reduced-motion: no-preference) {
   :global(html[data-js]) .cena {
-    height: calc(100svh + var(--leitura) + var(--subida));
+    height: calc(100svh + var(--leitura) + var(--arco-subida));
   }
 
   :global(html[data-js]) .tela {

@@ -137,26 +137,8 @@ export function Semicirculo() {
     }
     fontesProntas().then(liga)
 
-    // a volta do explorador da rua (e o fim de uma viagem do "Ver na rua"): as medidas das cenas presas se refazem
-    const rua = document.querySelector<HTMLElement>('[data-rua]')
-    let solto = true
-    let quadro = 0
-    const obs = rua
-      ? new MutationObserver(() => {
-          const agora = rua.dataset.explorador === 'rua' && rua.dataset.exploradorOcupado === 'false'
-          if (agora && !solto) {
-            cancelAnimationFrame(quadro)
-            quadro = requestAnimationFrame(() => ScrollTrigger.refresh())
-          }
-          solto = agora
-        })
-      : null
-    obs?.observe(rua!, { attributes: true, attributeFilter: ['data-explorador', 'data-explorador-ocupado'] })
-
     return () => {
       vivo = false
-      obs?.disconnect()
-      cancelAnimationFrame(quadro)
       // matar uma linha no meio dispara o onInterrupt de entra(), que reverte a divisão do texto
       linhas.forEach((tl) => tl.kill())
       linhas.clear()

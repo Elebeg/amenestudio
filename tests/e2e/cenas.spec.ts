@@ -294,12 +294,15 @@ test.describe('cena 4 · ambientes', () => {
     expect(await page.locator('#estudio').evaluate((e) => parseFloat(getComputedStyle(e).borderTopLeftRadius))).toBeGreaterThan(100)
     await rola(page, est - H - 10)
     await expect.poll(async () => (await medida()).escala).toBeLessThan(1.02)
+    // o foco do teclado numa aba: quando o conteúdo apaga, ele passa ao título do estúdio
+    await cena(page).getByRole('tab').first().focus()
     await rola(page, est - H * 0.1)
     await expect.poll(async () => (await medida()).escala).toBeGreaterThan(1.8)
     const m = await medida()
     expect(m.conteudo).toBe(0)
     expect(m.tela).toBeCloseTo(0, 0)
     expect(m.estudio).toBeGreaterThan(0)
+    await expect(page.locator('#estudio h2')).toBeFocused()
   })
 })
 

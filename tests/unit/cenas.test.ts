@@ -105,7 +105,12 @@ describe('abas dos ambientes', () => {
   it('sizes de foto que cobre: deitada pede pela altura, em pé pela coluna (computador); no celular, pela altura', () => {
     expect(tamanhoCobre(1.5, 52, 100, 992)).toBe('(min-width: 992px) 150vh, 150vh')
     expect(tamanhoCobre(0.667, 52, 100, 992)).toBe('(min-width: 992px) 52vw, 67vh')
-    expect(pxCobre(1.5, 52, 1456, 840)).toBe(1260)
-    expect(pxCobre(0.667, 52, 1456, 840)).toBeCloseTo(757.12)
+    // a pré-carga pelo mesmo ramo do sizes: deitada pela altura, em pé pela coluna (computador); no celular, pela altura
+    expect(pxCobre(1.5, 52, 100, 992, 1456, 840)).toBe(1260)
+    expect(pxCobre(0.667, 52, 100, 992, 1456, 840)).toBeCloseTo(757.12)
+    expect(pxCobre(0.667, 52, 100, 992, 390, 844)).toBeCloseTo(0.67 * 844)
+    // tela mais quadrada que a típica: o sizes pede 52vw (0,8 < 0,52 × 1,7), e a pré-carga também (não o maior dos dois)
+    expect(tamanhoCobre(0.8, 52, 100, 992)).toBe('(min-width: 992px) 52vw, 80vh')
+    expect(pxCobre(0.8, 52, 100, 992, 1000, 1000)).toBe(520)
   })
 })

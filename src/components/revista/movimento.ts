@@ -259,3 +259,32 @@ export function entra(el: Element, tipo: Entrada, opts: { atraso?: number } = {}
   }
   return tl
 }
+
+/** as entradas agendadas e as linhas em andamento de uma cena (para matar tudo na desmontagem) */
+export type Agenda = { linhas: Set<gsap.core.Timeline>; esperas: Set<gsap.core.Tween> }
+export const novaAgenda = (): Agenda => ({ linhas: new Set(), esperas: new Set() })
+
+/**
+ * Agenda a entrada de uma peça para daqui a `atraso` s. A divisão do texto (SplitText) acontece no momento de cada
+ * peça, e não a de todas no quadro do marco: o custo se espalha pelos quadros do escalonamento. O tempo visual é o
+ * mesmo de `entra(el, tipo, { atraso })`. A linha nasce dentro de `ctx` (desfeita no revert) e fica em `agenda`.
+ */
+export function agendaEntrada(el: Element, tipo: Entrada, atraso: number, ctx: gsap.Context, agenda: Agenda): void {
+  const espera = gsap.delayedCall(atraso, () => {
+    agenda.esperas.delete(espera)
+    ctx.add(() => {
+      const tl = entra(el, tipo, { atraso: 0 })
+      agenda.linhas.add(tl)
+      tl.then(() => agenda.linhas.delete(tl))
+    })
+  })
+  agenda.esperas.add(espera)
+}
+
+/** esperas canceladas e linhas mortas (o onInterrupt das entradas de texto reverte a divisão) */
+export function encerraAgenda(agenda: Agenda): void {
+  agenda.esperas.forEach((espera) => espera.kill())
+  agenda.esperas.clear()
+  agenda.linhas.forEach((tl) => tl.kill())
+  agenda.linhas.clear()
+}

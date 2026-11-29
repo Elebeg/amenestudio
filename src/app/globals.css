@@ -51,6 +51,9 @@
 
   /* altura do cabeçalho fixo (as pílulas do Header): âncoras param abaixo dele */
   --header-h: 5.25rem;
+  /* a subida de uma cena em arco por cima da tela presa da anterior: uma tela mais o arco (semicírculo de 50vw).
+     A cena presa usa na altura; a seção em arco, na margem negativa (ambientes.module.css, home.module.css) */
+  --arco-subida: calc(100svh + 50vw);
 }
 
 *,

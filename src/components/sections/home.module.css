@@ -73,9 +73,10 @@
 }
 
 /*
- * A borda de cima em arco: a seção sobe por cima da tela presa dos ambientes (cena 4), pela própria rolagem. Com JS
- * e movimento, ela começa uma tela e um arco (100svh + 50vw, o --subida de ambientes.module.css) antes do fim da
- * cena anterior; o semicírculo é o border-radius de 50vw (não repinta). Sem JS ou com movimento reduzido, fica reta.
+ * A borda de cima em arco: a seção sobe por cima da tela presa dos ambientes (cena 4), pela própria rolagem. Só logo
+ * depois da cena dos ambientes, com JS e movimento: ela começa --arco-subida (uma tela e um arco, globals.css) antes
+ * do fim dela; o semicírculo é o border-radius de 50vw (não repinta). Fora disso (outra vizinha, sem JS ou com
+ * movimento reduzido), fica reta.
  */
 .arcoSeguinte {
   position: relative;
@@ -84,15 +85,15 @@
 }
 
 @media (prefers-reduced-motion: no-preference) {
-  :global(html[data-js]) .arcoSeguinte {
-    margin-top: calc(-1 * (100svh + 50vw));
+  :global(html[data-js]) :global([data-cena='ambientes']) + .arcoSeguinte {
+    margin-top: calc(-1 * var(--arco-subida));
     padding-top: 24vw;
     border-radius: 50vw 50vw 0 0;
   }
 }
 
 @media (prefers-reduced-motion: no-preference) and (max-width: 991.98px) {
-  :global(html[data-js]) .arcoSeguinte {
+  :global(html[data-js]) :global([data-cena='ambientes']) + .arcoSeguinte {
     padding-top: 30vw;
   }
 }

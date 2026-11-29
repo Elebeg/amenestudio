@@ -13,12 +13,15 @@ import {
   DUR,
   ESCALONA,
   QUEBRA,
+  agendaEntrada,
   ehEntrada,
+  encerraAgenda,
   entra,
   estadoInicial,
   jaPassou,
   mostraSeco,
   movimentoReduzido,
+  novaAgenda,
   registraMovimento,
 } from '../movimento'
 import { fontesProntas } from '../useEntradas'
@@ -39,6 +42,8 @@ const VW_DESK = 52
 const VW_CEL = 100
 /** quanto a foto cresce enquanto a cena seguinte sobe por cima */
 const CRESCE = 1.95
+/** fração da subida da cena seguinte em que o conteúdo termina de apagar */
+const APAGA = 0.26
 
 const dois = (n: number) => String(n).padStart(2, '0')
 const proporcao = (c: Comodo) => c.foto.width / c.foto.height
@@ -67,10 +72,9 @@ export function AmbientesAbas({
   // pré-carga: com a pessoa na rua (abertura terminada), as sete capas na largura que o `sizes` pede nesta tela
   useEffect(() => {
     if (fase !== 'done') return
-    const desk = innerWidth >= QUEBRA
     const urls = comodos
       .map((c) => {
-        const px = pxCobre(proporcao(c), desk ? VW_DESK : VW_CEL, innerWidth, innerHeight) * (devicePixelRatio || 1)
+        const px = pxCobre(proporcao(c), VW_DESK, VW_CEL, QUEBRA, innerWidth, innerHeight) * (devicePixelRatio || 1)
         const sizes = tamanhoCobre(proporcao(c), VW_DESK, VW_CEL, QUEBRA)
         return escolheDoSrcSet(getImageProps({ ...c.foto, sizes }).props.srcSet ?? '', px)
       })
@@ -93,7 +97,7 @@ export function AmbientesAbas({
     }
     registraMovimento()
     const ctx = gsap.context(() => {}, el)
-    const linhas = new Set<gsap.core.Timeline>()
+    const agenda = novaAgenda()
     let vivo = true
     let idx = 0
     let troca: gsap.core.Timeline | null = null
@@ -115,6 +119,8 @@ export function AmbientesAbas({
       else gsap.set(destaque, vars)
     }
     moveDestaque(0, false)
+    // a fonte do título muda a altura das abas: mede de novo com ela carregada
+    fontesProntas().then(() => vivo && moveDestaque(idx, false))
     const aoRedimensionar = () => moveDestaque(idx, false)
     window.addEventListener('resize', aoRedimensionar)
 
@@ -122,11 +128,10 @@ export function AmbientesAbas({
       if (entrou) return
       entrou = true
       ctx.add(() => {
+        // cada peça divide o texto no seu próprio momento do escalonamento (não todas no quadro do marco)
         todas.forEach((p, i) => {
           if (seco || reduzido || !ehEntrada(p.dataset.entrada)) return mostraSeco(p)
-          const tl = entra(p, p.dataset.entrada, { atraso: ATRASO + i * ESCALONA })
-          linhas.add(tl)
-          tl.then(() => linhas.delete(tl))
+          agendaEntrada(p, p.dataset.entrada, ATRASO + i * ESCALONA, ctx, agenda)
         })
       })
     }
@@ -142,8 +147,10 @@ export function AmbientesAbas({
       const novo = pecasDe(para)
       const velho = pecasDe(de)
       // a entrada pela rolagem, se ainda não aconteceu, não acontece mais: o que era dela fica no estado final
-      if (!entrou) {
+      // (e o que ainda esperava a vez ou estava entrando termina seco: um bloco morto no meio ficaria pela metade)
+      if (!entrou || agenda.esperas.size || agenda.linhas.size) {
         entrou = true
+        encerraAgenda(agenda)
         todas.forEach(mostraSeco)
       }
       if (reduzido) {
@@ -190,7 +197,9 @@ export function AmbientesAbas({
           // a cena seguinte sobe por cima (pela rolagem, com a margem negativa dela): a foto cresce até cobrir a tela
           // logo que o arco entra (até ~36% da subida), e o conteúdo apaga antes (autoAlpha: no
           // fim, as abas cobertas saem do foco). Scrub linear: a rolagem já é a curva.
-          const proxima = el.nextElementSibling as HTMLElement | null
+          // a seção em arco logo depois desta (o mesmo seletor que liga a margem negativa no CSS)
+          const proxima = el.parentElement?.querySelector<HTMLElement>(':scope > [data-cena="ambientes"] + [data-arco-seguinte]') ?? null
+          const conteudo = el.querySelector<HTMLElement>('[data-conteudo]')
           if (proxima) {
             gsap
               .timeline({
@@ -202,10 +211,19 @@ export function AmbientesAbas({
                   end: 'bottom bottom',
                   scrub: true,
                   invalidateOnRefresh: true,
+                  // o foco do teclado não fica preso numa aba que apagou (autoAlpha 0, coberta pelo arco): vai para o
+                  // título da cena seguinte
+                  onUpdate: (st) => {
+                    if (st.progress < APAGA || !conteudo?.contains(document.activeElement)) return
+                    const titulo = proxima.querySelector<HTMLElement>('h2')
+                    if (!titulo) return
+                    if (!titulo.hasAttribute('tabindex')) titulo.setAttribute('tabindex', '-1')
+                    titulo.focus({ preventScroll: true })
+                  },
                 },
               })
               .fromTo(el.querySelector('[data-fotos]'), { scale: 1 }, { scale: CRESCE, duration: 0.36 }, 0)
-              .fromTo(el.querySelector('[data-conteudo]'), { autoAlpha: 1 }, { autoAlpha: 0, duration: 0.26 }, 0)
+              .fromTo(conteudo, { autoAlpha: 1 }, { autoAlpha: 0, duration: APAGA }, 0)
               .set({}, {}, 1)
           }
         })
@@ -215,9 +233,9 @@ export function AmbientesAbas({
     return () => {
       vivo = false
       window.removeEventListener('resize', aoRedimensionar)
+      if (destaque) gsap.killTweensOf(destaque)
       troca?.progress(1)
-      linhas.forEach((tl) => tl.kill())
-      linhas.clear()
+      encerraAgenda(agenda)
       ctx.revert()
       fotos.forEach((f) => f.removeAttribute('data-saindo'))
       textos.forEach((t) => t.removeAttribute('data-saindo'))
@@ -311,6 +329,8 @@ export function AmbientesAbas({
                   data-atual={i === atual ? '' : undefined}
                   aria-hidden={i === atual ? undefined : true}
                   inert={i !== atual}
+                  // o painel não tem nada focável dentro: entra na ordem do Tab (padrão de abas da APG)
+                  tabIndex={i === atual ? 0 : undefined}
                 >
                   <h3 className={s.nome} data-s="h" data-entrada={i === 0 ? 'h' : undefined}>
                     {c.nome}

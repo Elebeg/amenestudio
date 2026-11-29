@@ -9,6 +9,7 @@ import { Ambientes } from '@/components/revista/cenas/Ambientes'
 import { Estudio } from '@/components/sections/Estudio'
 import { Contato } from '@/components/sections/Contato'
 import { Revela } from '@/components/motion/Revela'
+import { RefreshNaVoltaDaRua } from '@/components/revista/useRefreshNaVoltaDaRua'
 
 export const metadata: Metadata = {
   alternates: { canonical: '/' },
@@ -27,6 +28,8 @@ export default function Home() {
     <main>
       {/* 01 · A rua: o explorador (a maquete vive dentro dele); abaixo, a página clara em cenas */}
       <Rua itens={itensDaRua()} geral={geralDaRua()} />
+      {/* a volta do explorador refaz as medidas de todas as cenas presas (uma vez, para a página toda) */}
+      <RefreshNaVoltaDaRua />
       {/* cena 1 · o semicírculo sobe por cima do fim da rua, com o manifesto */}
       <Semicirculo />
       {/* cena 2 · os três princípios do estúdio */}

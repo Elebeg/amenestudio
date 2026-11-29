@@ -12,7 +12,7 @@ export function Estudio() {
   const foto = getPhoto('IMG_5034')
   const { titulo, texto, cidade } = site.estudio
   return (
-    <section id="estudio" className={s.arcoSeguinte} aria-labelledby="estudio-titulo">
+    <section id="estudio" className={s.arcoSeguinte} aria-labelledby="estudio-titulo" data-arco-seguinte>
       <div className={s.estudio}>
         <figure className={s.estudioFoto} data-revela="y:32">
           <Image

@@ -81,11 +81,24 @@ const TELA = { desk: 1.7, cel: 0.48 }
  * compara unidades, decide pela proporção típica da tela (a foto deitada numa caixa alta é pedida pela altura).
  */
 export function tamanhoCobre(proporcao: number, vwDesk: number, vwCel: number, quebra: number): string {
-  const lado = (vw: number, tela: number) => (proporcao > (vw / 100) * tela ? `${Math.ceil(proporcao * 100)}vh` : `${vw}vw`)
+  const lado = (vw: number, tela: number) => {
+    const l = ladoCobre(proporcao, vw, tela)
+    return `${l.valor}${l.unidade}`
+  }
   return `(min-width: ${quebra}px) ${lado(vwDesk, TELA.desk)}, ${lado(vwCel, TELA.cel)}`
 }
 
-/** a largura em px que `tamanhoCobre` pede nesta tela (para a pré-carga escolher a mesma do srcSet) */
-export function pxCobre(proporcao: number, vw: number, largura: number, altura: number): number {
-  return Math.max((vw / 100) * largura, proporcao * altura)
+/** a decisão do `sizes`: pela altura (vh, a foto deitada numa caixa alta) ou pela largura da caixa (vw) */
+function ladoCobre(proporcao: number, vw: number, tela: number): { unidade: 'vh' | 'vw'; valor: number } {
+  return proporcao > (vw / 100) * tela ? { unidade: 'vh', valor: Math.ceil(proporcao * 100) } : { unidade: 'vw', valor: vw }
+}
+
+/**
+ * A largura em px que `tamanhoCobre` pede nesta tela, pelo mesmo ramo (vh ou vw) que o `sizes` tomou: a pré-carga
+ * escolhe do srcSet a mesma URL que a <img> vai pedir (sem baixar duas larguras da mesma foto).
+ */
+export function pxCobre(proporcao: number, vwDesk: number, vwCel: number, quebra: number, largura: number, altura: number): number {
+  const desk = largura >= quebra
+  const l = ladoCobre(proporcao, desk ? vwDesk : vwCel, desk ? TELA.desk : TELA.cel)
+  return l.unidade === 'vh' ? (l.valor / 100) * altura : (l.valor / 100) * largura
 }
