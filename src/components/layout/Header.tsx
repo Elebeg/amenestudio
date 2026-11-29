@@ -5,7 +5,7 @@ import { useEffect, useState } from 'react'
 import styles from './Header.module.css'
 
 const links = [
-  { href: '/#casa', label: 'Casa' },
+  { href: '/#casa', label: 'Rua' },
   { href: '/#projetos', label: 'Projetos' },
   { href: '/#processo', label: 'Processo' },
   { href: '/#estudio', label: 'Estúdio' },
@@ -25,7 +25,7 @@ export function Header() {
   }, [])
 
   return (
-    <header className={styles.header} data-scrolled={scrolled ? 'true' : 'false'}>
+    <header className={styles.header} data-site-header data-scrolled={scrolled ? 'true' : 'false'}>
       <Link href="/" className={styles.logo} aria-label="Amene, página inicial">
         AMENE
       </Link>

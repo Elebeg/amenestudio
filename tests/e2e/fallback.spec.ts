@@ -36,6 +36,8 @@ async function expectFallback(page: Page) {
 }
 
 test.describe('home sem 3D', () => {
+  // A MOVER NA R3: a reserva sem WebGL (imagem fixa do corte) passa a ser a do explorador da rua
+  test.skip(true, 'R3: a maquete saiu da home (a #casa agora é a rua, R2); estes testes mudam para o explorador da rua na R3')
   test('?3d=0 mostra a grade, abre o painel e não gera erro', async ({ page }) => {
     await page.goto('/?3d=0')
     await expectFallback(page)

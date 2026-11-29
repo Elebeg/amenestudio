@@ -7,6 +7,8 @@ const ROOMS = getProject('apartamento-pedra')!.rooms
 // SwiftShader conta como aparelho fraco (fica a capa estática); `?maquete=1` força o canvas.
 
 test.describe('home: maquete 3D', () => {
+  // A MOVER NA R3: a maquete passa a viver dentro do explorador da rua (entrar no projeto)
+  test.skip(true, 'R3: a maquete saiu da home (a #casa agora é a rua, R2); estes testes mudam para o explorador da rua na R3')
   // um canvas por vez: WebGL por software é pesado
   test.describe.configure({ mode: 'serial' })
   test.setTimeout(90_000)

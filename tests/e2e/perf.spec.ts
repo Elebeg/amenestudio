@@ -11,6 +11,8 @@ test.describe('desempenho da home', () => {
   test.setTimeout(90_000)
 
   test('o chunk do three (maquete da #casa) só é pedido depois do clarão da abertura', async ({ page }) => {
+    // A MOVER NA R3: o three só entra ao entrar num projeto da rua
+    test.skip(true, 'R3: a maquete saiu da home (a #casa agora é a rua, R2); estes testes mudam para o explorador da rua na R3')
     // Os chunks têm nome com hash, então a identidade vem do conteúdo: o chunk
     // que cita 'WebGLRenderer' (marcador do three; sobrevive à minificação) e 'webgl2' é o da maquete. A sonda de qualidade
     // cita só 'webgl2' e não conta. Em modo short, HouseScene é o único Canvas.

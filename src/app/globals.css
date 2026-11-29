@@ -35,6 +35,8 @@ body {
   padding: 0;
   max-width: 100vw;
   overflow-x: hidden;
+  /* clip (e não hidden): não cria contêiner de rolagem, então o palco da rua (position: sticky) prende na janela */
+  overflow-x: clip;
 }
 
 body {
@@ -100,4 +102,19 @@ figure {
 }
 @media (prefers-reduced-motion: reduce) {
   .page-enter { animation: none !important; }
+}
+
+/* 01 · A rua (src/components/rua): durante uma transição a página fica travada; no toque, corta também a
+   inércia da rolagem (no desktop a roda já é bloqueada no JS, sem tirar a barra de rolagem) */
+@media (pointer: coarse) {
+  html.travado {
+    overflow: hidden;
+  }
+}
+
+/* o cabeçalho sobre a rua escura */
+html[data-sobre-rua] [data-site-header] {
+  color: #efebe5;
+  background: linear-gradient(to bottom, rgba(7, 11, 17, 0.55), rgba(7, 11, 17, 0)) border-box no-repeat;
+  border-bottom-color: transparent;
 }

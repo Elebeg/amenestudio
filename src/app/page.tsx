@@ -1,6 +1,7 @@
 import type { Metadata } from 'next'
 import { site } from '@/config/site'
-import { Casa } from '@/components/sections/Casa'
+import { Rua } from '@/components/rua/Rua'
+import { itensDaRua, geralDaRua } from '@/components/rua/itens'
 import { Manifesto } from '@/components/sections/Manifesto'
 import { ProjetosDestaque } from '@/components/sections/ProjetosDestaque'
 import { Processo } from '@/components/sections/Processo'
@@ -22,7 +23,8 @@ export const metadata: Metadata = {
 export default function Home() {
   return (
     <main>
-      <Casa />
+      {/* 01 · A rua (a seção #casa antiga, com a maquete solta, volta dentro do explorador na R3) */}
+      <Rua itens={itensDaRua()} geral={geralDaRua()} />
       <Manifesto />
       <ProjetosDestaque />
       <Processo />
