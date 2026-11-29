@@ -16,8 +16,8 @@
   --fio-forte: rgba(239, 235, 229, 0.42);
   --ease: cubic-bezier(0.22, 1, 0.36, 1);
   --margem: clamp(16px, 3.3vw, 48px);
-  --serif: var(--rua-serif), Georgia, serif;
-  --sans: var(--rua-sans), system-ui, sans-serif;
+  --serif: var(--ff-titulo);
+  --sans: var(--ff-texto);
 
   position: relative;
   /* a seção fica presa (sticky) enquanto a rolagem anda: um passo por construção */

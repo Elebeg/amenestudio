@@ -1,25 +1,29 @@
 import type { Metadata } from "next";
-import { Cormorant, Jost } from "next/font/google";
+import { Instrument_Serif, Inter } from "next/font/google";
 import { site } from "@/config/site";
 import { orgJsonLd, jsonLdString } from "@/lib/seo";
-import { DaylightController } from "@/components/daylight/DaylightController";
 import { SmoothScroll } from "@/components/providers/SmoothScroll";
 import { Header } from "@/components/layout/Header";
 import { Footer } from "@/components/layout/Footer";
 import { WhatsAppFab } from "@/components/layout/WhatsAppFab";
 import { Analytics } from "@vercel/analytics/next";
 import { Intro } from "@/components/intro/Intro";
-import { getPhoto, getProjects } from "@/content/projetos";
 import "./globals.css";
 
-const display = Cormorant({
-  variable: "--font-display",
-  subsets: ["latin"],
+// Tipografia do Arbo (spec §6): Instrument Serif nos destaques e na marca, Inter no resto.
+const serif = Instrument_Serif({
+  weight: "400",
+  style: ["normal", "italic"],
+  subsets: ["latin", "latin-ext"],
+  variable: "--font-serif",
+  display: "swap",
 });
 
-const text = Jost({
-  variable: "--font-text",
-  subsets: ["latin"],
+const sans = Inter({
+  weight: ["400", "500", "600"],
+  subsets: ["latin", "latin-ext"],
+  variable: "--font-sans",
+  display: "swap",
 });
 
 export const metadata: Metadata = {
@@ -37,11 +41,8 @@ export const metadata: Metadata = {
 };
 
 export default function RootLayout({ children }: LayoutProps<"/">) {
-  // quadro estático da abertura (sem WebGL / reduced motion): a capa do projeto em destaque
-  const capa = getPhoto(getProjects()[0].capa);
-  const still = { src: capa.src, width: capa.width, height: capa.height };
   return (
-    <html lang="pt-BR" className={`${display.variable} ${text.variable}`}>
+    <html lang="pt-BR" className={`${serif.variable} ${sans.variable}`}>
       <body>
         <script
           type="application/ld+json"
@@ -49,13 +50,12 @@ export default function RootLayout({ children }: LayoutProps<"/">) {
         />
         <SmoothScroll>
           {/* abertura: o botão "Pular abertura" é o primeiro focável do <body> (só na home) */}
-          <Intro still={still} />
+          <Intro />
           <Header />
           {children}
           <Footer />
         </SmoothScroll>
         <WhatsAppFab />
-        <DaylightController />
         <Analytics />
       </body>
     </html>

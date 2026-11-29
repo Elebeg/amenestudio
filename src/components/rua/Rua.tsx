@@ -11,7 +11,6 @@ import type { GeralRua, ItemRua } from './itens'
 import { criaExplorador, criaPonte, type CorteFixo, type Explorador, type ExploradorVisivel, type Ponte } from './transicoes'
 import { Projeto } from './Projeto'
 import { Galeria } from './Galeria'
-import { serifRua, sansRua } from './fontes'
 import s from './rua.module.css'
 
 const CORTE = corteFixo as CorteFixo
@@ -145,7 +144,7 @@ export function Rua({ itens, geral, onEntrar }: Props) {
     <section
       id="casa"
       ref={raiz}
-      className={`${s.rua} ${serifRua.variable} ${sansRua.variable}`}
+      className={s.rua}
       style={{ '--passos': N } as CSSProperties}
       aria-labelledby="rua-titulo"
       data-rua
@@ -163,6 +162,7 @@ export function Rua({ itens, geral, onEntrar }: Props) {
           <img
             ref={geralImg}
             className={s.geral}
+            data-rua-geral
             src={geral.src1280Webp}
             width={geral.width}
             height={geral.height}

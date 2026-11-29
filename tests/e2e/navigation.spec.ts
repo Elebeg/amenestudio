@@ -3,12 +3,9 @@ import { test, expect } from './fixtures'
 import { site } from '../../src/config/site'
 
 // Navegação no cliente (Link do Next): o layout persiste entre as páginas, então o que ele monta
-// uma vez (DaylightController, abertura, cabeçalho, botão do WhatsApp) tem de acompanhar o <main> novo.
+// uma vez (abertura, cabeçalho, botão do WhatsApp, entradas das seções) tem de acompanhar o <main> novo.
 
 const PROJECT = '/projetos/apartamento-pedra'
-
-const bg = (page: Page) =>
-  page.evaluate(() => getComputedStyle(document.documentElement).getPropertyValue('--bg').trim().toLowerCase())
 
 /** Rola a janela até a fração `f` da altura rolável. */
 const scrollToFraction = (page: Page, f: number) =>
@@ -17,25 +14,18 @@ const scrollToFraction = (page: Page, f: number) =>
     window.scrollTo(0, Math.round(max * frac))
   }, f)
 
-async function waitDaylightReady(page: Page) {
-  await page.waitForFunction(() => document.documentElement.style.getPropertyValue('--bg') !== '')
-}
-
-test('daylight volta a funcionar na home depois de entrar por um projeto e clicar no logo', async ({ page }) => {
+test('a home volta inteira depois de entrar por um projeto e clicar no logo (reveal das seções no <main> novo)', async ({ page }) => {
   await page.goto(PROJECT)
-  await waitDaylightReady(page)
-  // no fim da página do projeto o fundo já anoiteceu: um gatilho preso ao <main> antigo deixaria assim
   await scrollToFraction(page, 1)
-  await expect.poll(() => bg(page), { timeout: 10_000 }).toBe('#1c1916')
 
   await page.getByRole('link', { name: 'Amene, página inicial' }).click()
   await expect(page).toHaveURL(/\/$/)
   await expect(page.locator('main #casa')).toBeVisible()
 
-  await scrollToFraction(page, 0.5)
-  await expect.poll(() => bg(page), { timeout: 10_000 }).not.toBe('#1c1916')
-  await scrollToFraction(page, 1)
-  await expect.poll(() => bg(page), { timeout: 10_000 }).toBe('#1c1916')
+  // os blocos com entrada única (data-revela) aparecem ao rolar até eles: um gatilho preso ao <main> antigo os
+  // deixaria invisíveis
+  await page.locator('#contato').scrollIntoViewIfNeeded()
+  await expect.poll(() => page.locator('#contato h2').evaluate((el) => getComputedStyle(el.closest('[data-revela]') ?? el).opacity), { timeout: 10_000 }).toBe('1')
   // a página do projeto continua no DOM, escondida pelo <Activity> do Next: só um <main> visível
   await expect(page.locator('main:visible')).toHaveCount(1)
 })
@@ -67,10 +57,6 @@ test('home → projeto → home: a abertura não repete, cabeçalho e botão do 
   if (site.whatsapp.number) await expect(fab).toBeVisible()
   else await expect(fab).toHaveCount(0)
 
-  // daylight ligado ao <main> da home
-  await waitDaylightReady(page)
-  await scrollToFraction(page, 1)
-  await expect.poll(() => bg(page), { timeout: 10_000 }).toBe('#1c1916')
   expect(errors).toEqual([])
 })
 

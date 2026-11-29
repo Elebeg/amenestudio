@@ -1,21 +1,56 @@
 /*
- * Tipografia (escolha do construtor, Task 1):
- *  - Display: Cormorant (serifada de alto contraste, elegante para títulos de interiores)
- *  - Texto: Jost (geométrica leve, limpa e legível em corpo de texto)
- * Evitadas de propósito: Fraunces e Inter (usadas no protótipo de referência).
+ * Linguagem do Arbo com a paleta Amene (spec 2026-11-28 §6):
+ *  - a rua (primeira dobra) é noite azul; a página abaixo dela é clara e calma, com cores fixas;
+ *  - Instrument Serif (400 e itálico) + Inter (400/500/600), carregadas em layout.tsx (next/font).
+ *  Títulos em Inter; o destaque (<em>) em Instrument Serif itálica, na cor de freijó.
  */
 :root {
-  /* Valores iniciais = paletteAt(0); DaylightController os atualiza com a rolagem */
-  --bg: #efebe5;
-  --fg: #1c1916;
+  /* paleta Amene */
+  --off: #efebe5;
+  --freijo: #b07b4f;
+  /* freijó para texto pequeno e hover (o freijó puro só passa 3:1 sobre o off-white: títulos grandes) */
+  --freijo-escuro: #87582f;
+  --pedra: #bfb6a8;
+  --terracota: #b4532a;
+  --salvia: #8a9a86;
+  --tinta: #1c1916;
+  --tinta-70: rgba(28, 25, 22, 0.72);
+  --tinta-55: rgba(28, 25, 22, 0.6);
+  --tinta-12: rgba(28, 25, 22, 0.12);
+  /* superfície clara um tom acima do fundo (campos, cartões) */
+  --papel: #f7f4ef;
+
+  /* noite (Arbo) */
+  --ardosia: #0f1620;
+  --ardosia-2: #1a2430;
+  --ardosia-3: #243140;
+  --breu: #070b11;
+  --vidro: rgba(12, 18, 26, 0.84);
+  --luz: #f3c98b;
+  --fio: rgba(239, 235, 229, 0.18);
+  --fio-forte: rgba(239, 235, 229, 0.42);
+
+  /* nomes de uso (página clara) */
+  --bg: var(--off);
+  --fg: var(--tinta);
   --muted: #5e564d;
-  --accent: #9c4623;
-  --line: #cfc8bd;
-  --daylight-smoothing: 0.15s;
-  /* altura do cabeçalho fixo (Header.module.css): logo + 1rem de respiro em cima e embaixo */
-  --header-h: 4.5rem;
-  --font-display-stack: var(--font-display), Georgia, serif;
-  --font-text-stack: var(--font-text), system-ui, sans-serif;
+  --accent: var(--freijo-escuro);
+  --line: var(--tinta-12);
+
+  --ff-titulo: var(--font-serif), 'Instrument Serif', Georgia, serif;
+  --ff-texto: var(--font-sans), 'Inter', system-ui, sans-serif;
+  /* nomes antigos (página do projeto, formulário) */
+  --font-display-stack: var(--ff-titulo);
+  --font-text-stack: var(--ff-texto);
+
+  --lado: clamp(20px, 4vw, 40px);
+  --largura: 1160px;
+  --raio: 24px;
+  --ease: cubic-bezier(0.22, 1, 0.36, 1);
+  --ease-io: cubic-bezier(0.65, 0, 0.35, 1);
+
+  /* altura do cabeçalho fixo (as pílulas do Header): âncoras param abaixo dele */
+  --header-h: 5.25rem;
 }
 
 *,
@@ -27,6 +62,8 @@
 html {
   /* âncoras (/#casa, #room-…) param abaixo do cabeçalho fixo */
   scroll-padding-top: var(--header-h);
+  -webkit-text-size-adjust: 100%;
+  background: var(--bg);
 }
 
 html,
@@ -56,23 +93,39 @@ body {
   min-height: 100vh;
   color: var(--fg);
   background: var(--bg);
-  transition:
-    background-color var(--daylight-smoothing) linear,
-    color var(--daylight-smoothing) linear;
-  font-family: var(--font-text-stack);
+  font-family: var(--ff-texto);
+  font-size: 16px;
+  line-height: 1.6;
   -webkit-font-smoothing: antialiased;
+  -moz-osx-font-smoothing: grayscale;
 }
 
 h1,
 h2,
 h3 {
-  font-family: var(--font-display-stack);
+  font-family: var(--ff-texto);
   font-weight: 400;
+  line-height: 1.08;
+  letter-spacing: -0.025em;
+}
+
+/* a marca da tipografia: o destaque em Instrument Serif itálica (a altura de x dela é menor que a da Inter) */
+em {
+  font-family: var(--ff-titulo);
+  font-style: italic;
+  font-weight: 400;
+  letter-spacing: -0.01em;
+  font-size: 1.06em;
 }
 
 ::selection {
   background: var(--fg);
   color: var(--bg);
+}
+
+:focus-visible {
+  outline: 2px solid var(--freijo-escuro);
+  outline-offset: 3px;
 }
 
 .sr-only {
@@ -91,10 +144,9 @@ figure {
   margin: 0;
 }
 
-/* no celular o cabeçalho quebra em duas linhas (logo + navegação) */
-@media (max-width: 640px) {
+@media (max-width: 760px) {
   :root {
-    --header-h: 5.75rem;
+    --header-h: 4.25rem;
   }
 }
 
@@ -123,11 +175,4 @@ figure {
   html.travado {
     overflow: hidden;
   }
-}
-
-/* o cabeçalho sobre a rua escura */
-html[data-sobre-rua] [data-site-header] {
-  color: #efebe5;
-  background: linear-gradient(to bottom, rgba(7, 11, 17, 0.55), rgba(7, 11, 17, 0)) border-box no-repeat;
-  border-bottom-color: transparent;
 }
