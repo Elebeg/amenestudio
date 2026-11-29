@@ -2,10 +2,19 @@
 
 import { useEffect, useRef, useState, type CSSProperties } from 'react'
 import { useLenis } from '@/components/providers/SmoothScroll'
+import { detectTierInBrowser } from '@/lib/quality'
+import type { PoseApi } from '@/three/camera/PoseRig'
+import { poseCorte, type Pose } from '@/three/camera/cameraMath'
+import corteFixo from '@/content/rua/maquete-corte.json'
 import { criaMotor, type LenisMin, type Motor, type MotorVisivel } from './motor'
 import type { GeralRua, ItemRua } from './itens'
+import { criaExplorador, criaPonte, type CorteFixo, type Explorador, type ExploradorVisivel, type Ponte } from './transicoes'
+import { Projeto } from './Projeto'
+import { Galeria } from './Galeria'
 import { serifRua, sansRua } from './fontes'
 import s from './rua.module.css'
+
+const CORTE = corteFixo as CorteFixo
 
 // a vista geral cobre a tela (2:1): em tela mais larga que 2:1 ela tem a largura da tela, senão o dobro da altura
 const TAMANHOS = '(min-aspect-ratio: 2/1) 100vw, 200vh'
@@ -38,6 +47,13 @@ export function Rua({ itens, geral, onEntrar }: Props) {
   const texto = useRef<HTMLDivElement>(null)
   const dica = useRef<HTMLParagraphElement>(null)
   const motor = useRef<Motor | null>(null)
+  const explorador = useRef<Explorador | null>(null)
+  const ponte = useRef<Ponte | null>(null)
+  const camProjeto = useRef<HTMLDivElement>(null)
+  const camGaleria = useRef<HTMLDivElement>(null)
+  const apiMaquete = useRef<PoseApi | null>(null)
+  const [exp, setExp] = useState<ExploradorVisivel>({ estado: 'rua', ocupado: false, indice: null, comodo: null, foto: 0, modo: 'imagem' })
+  const [com3d, setCom3d] = useState<{ inicial: Pose; quality: 'high' | 'low' } | null>(null)
 
   const lenis = useLenis()
   const lenisRef = useRef<LenisMin | undefined>(undefined)
@@ -51,6 +67,14 @@ export function Rua({ itens, geral, onEntrar }: Props) {
 
   useEffect(() => {
     const reduzido = matchMedia('(prefers-reduced-motion: reduce)').matches
+    // a maquete 3D: WebGL utilizável (tier ≠ none) e sem movimento reduzido; senão a imagem fixa do corte
+    const tier = detectTierInBrowser()
+    const quality = matchMedia('(pointer: coarse)').matches || tier === 'low' ? 'low' : 'high'
+    const pt = criaPonte(!reduzido && tier !== 'none', () => {
+      const vp = { w: palco.current!.clientWidth, h: palco.current!.clientHeight }
+      setCom3d({ inicial: poseCorte({ x: 0, y: 0, w: vp.w, h: vp.h }, vp), quality })
+    })
+    ponte.current = pt
     const m = criaMotor(
       {
         raiz: raiz.current!,
@@ -72,22 +96,39 @@ export function Rua({ itens, geral, onEntrar }: Props) {
         geral,
         reduzido,
         lenis: () => lenisRef.current,
-        aoMudar: setVis,
+        aoMudar: (v) => {
+          setVis(v)
+          // a construção com projeto parou na tela: a imagem de perto já pode vir
+          if (v.foco !== null && !v.animando && itens[v.foco].entravel) explorador.current?.prepara(v.foco)
+        },
         aoEntrar: (i) => {
           const id = itens[i].id
           raiz.current?.dispatchEvent(new CustomEvent('rua:entrar', { detail: { construcaoId: id }, bubbles: true }))
           entrarRef.current?.(id)
+          explorador.current?.entrar(i)
         },
       },
     )
     motor.current = m
+    const ex = criaExplorador(
+      { raiz: raiz.current!, palco: palco.current!, projeto: camProjeto.current!, galeria: camGaleria.current! },
+      { motor: m, itens, corte: CORTE, ponte: pt, reduzido, aoMudar: setExp },
+    )
+    explorador.current = ex
     return () => {
+      ex.destroi()
       m.destroi()
+      explorador.current = null
       motor.current = null
+      ponte.current = null
     }
   }, [itens, geral])
 
   const foco = vis.foco
+  const aberto = exp.estado !== 'rua' || exp.ocupado
+  const itemAberto = exp.indice === null ? (itens.find((it) => it.entravel) ?? null) : itens[exp.indice]
+  const numAberto = itemAberto ? itemAberto.numero : ''
+  const idxAberto = itemAberto ? itens.indexOf(itemAberto) : -1
   const emFoco = foco === null ? null : itens[foco]
   const anterior = () => motor.current?.despacha({ tipo: 'anterior' })
   const proximo = () => motor.current?.despacha({ tipo: 'proximo' })
@@ -110,6 +151,9 @@ export function Rua({ itens, geral, onEntrar }: Props) {
       data-rua
       data-foco={foco ?? 'geral'}
       data-animando={vis.animando ? 'true' : 'false'}
+      data-explorador={exp.estado}
+      data-explorador-ocupado={exp.ocupado ? 'true' : 'false'}
+      data-maquete={exp.modo}
     >
       <div ref={palco} className={s.palco}>
         <picture>
@@ -143,6 +187,8 @@ export function Rua({ itens, geral, onEntrar }: Props) {
           ref={alvo}
           type="button"
           className={s.alvo}
+          data-rua-alvo
+          inert={aberto}
           hidden
           aria-label={
             emFoco
@@ -161,6 +207,7 @@ export function Rua({ itens, geral, onEntrar }: Props) {
               cards.current[i] = el
             }}
             className={s.card}
+            inert={aberto}
             data-rua-ui
             data-card={it.id}
             data-em-breve={it.entravel ? undefined : ''}
@@ -191,7 +238,7 @@ export function Rua({ itens, geral, onEntrar }: Props) {
           Role para caminhar
         </p>
 
-        <nav className={s.regua} aria-label="Caminhar pela rua" data-rua-ui>
+        <nav className={s.regua} aria-label="Caminhar pela rua" data-rua-ui data-rua-regua inert={aberto}>
           <button
             type="button"
             className={s.seta}
@@ -222,6 +269,34 @@ export function Rua({ itens, geral, onEntrar }: Props) {
             <span aria-hidden="true">›</span>
           </button>
         </nav>
+
+        <Projeto
+          item={itemAberto}
+          numero={numAberto}
+          temProximo={idxAberto >= 0 && idxAberto < N - 1}
+          ativo={exp.estado === 'projeto' && !exp.ocupado}
+          corte={CORTE}
+          com3d={!!com3d}
+          quality={com3d?.quality ?? 'high'}
+          inicial={com3d?.inicial ?? null}
+          apiRef={apiMaquete}
+          camadaRef={camProjeto}
+          onPronta={() => apiMaquete.current && ponte.current?.pronta(apiMaquete.current)}
+          onFalha={() => ponte.current?.falha()}
+          onFotos={(c) => explorador.current?.fotos(c)}
+          onProximo={() => explorador.current?.proximo()}
+          onRua={() => explorador.current?.voltar()}
+        />
+        <Galeria
+          item={itemAberto}
+          ativo={exp.estado === 'galeria' && !exp.ocupado}
+          comodo={exp.comodo}
+          foto={exp.foto}
+          camadaRef={camGaleria}
+          onComodo={(c) => explorador.current?.trocaComodo(c)}
+          onPasso={(d) => explorador.current?.passo(d)}
+          onVoltar={() => explorador.current?.voltar()}
+        />
       </div>
 
       <div className="sr-only">

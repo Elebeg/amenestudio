@@ -312,9 +312,13 @@ export function criaMotor(refs: MotorRefs, op: MotorOpcoes) {
   // ---------- trava ----------
   let travado = false
   const bloqueia = (e: Event) => {
+    // o que rola por dentro do explorador (o card no celular, as abas da galeria) continua rolando
+    if (e.target instanceof Element && e.target.closest('[data-rola]')) return
     if (e.cancelable) e.preventDefault()
   }
   const bloqueiaTecla = (e: KeyboardEvent) => {
+    // espaço num botão é clique, não rolagem
+    if (e.target instanceof Element && e.target.closest('button, a, [data-rola]')) return
     if (TECLAS_DE_ROLAGEM.has(e.key) && !campo(e.target)) e.preventDefault()
   }
   function trava(sim: boolean) {
@@ -341,6 +345,11 @@ export function criaMotor(refs: MotorRefs, op: MotorOpcoes) {
   let portao = PORTAO_ABERTO
   function filtraRoda(e: WheelEvent) {
     portao = rodaNoPortao(portao, e.timeStamp, e.deltaY, travado)
+    // com o explorador aberto, a roda sobre o card rola o card (e só ele, enquanto houver o que rolar)
+    if (aberto && rolaPorDentro(e.target, e.deltaY)) {
+      e.stopPropagation()
+      return
+    }
     if (travado || portao.fechado) {
       if (e.cancelable) e.preventDefault()
       e.stopPropagation() // na captura da janela: o Lenis nem vê o evento
@@ -375,6 +384,11 @@ export function criaMotor(refs: MotorRefs, op: MotorOpcoes) {
 
   function aoRolar() {
     cabecalho()
+    // explorador aberto: a página fica onde estava (a barra de rolagem do desktop não tira o palco do lugar)
+    if (aberto) {
+      if (Math.abs(scrollY - yAberto) > 1) scrollTo({ top: yAberto, behavior: 'instant' as ScrollBehavior })
+      return
+    }
     // a roda quieta há mais que o portão (rolagem por teclado ou barra) não espera um evento de roda para reabrir
     if (estado.animando || travado || (portao.fechado && performance.now() - portao.ultimo < PORTAO_QUIETO)) return
     const l = leitura()
@@ -392,7 +406,7 @@ export function criaMotor(refs: MotorRefs, op: MotorOpcoes) {
 
   // ---------- passeio ----------
   function despacha(ev: PasseioEvento) {
-    if (!vivo) return
+    if (!vivo || aberto) return
     const antes = estado
     const depois = passeioReducer(antes, ev, N)
     if (depois === antes) return
@@ -425,6 +439,9 @@ export function criaMotor(refs: MotorRefs, op: MotorOpcoes) {
     sincroniza()
     trava(false)
     notifica()
+    const p = esperaPasso
+    esperaPasso = null
+    p?.()
     if (para !== null) {
       // a frente pode ter chegado depois da espera, durante o passo
       chegouTarde(para)
@@ -813,7 +830,7 @@ export function criaMotor(refs: MotorRefs, op: MotorOpcoes) {
   const naInterface = (el: EventTarget | null) => el instanceof Element && !!el.closest('[data-rua-ui]')
 
   function aoMover(e: PointerEvent) {
-    if (e.pointerType !== 'mouse' || estado.animando || naInterface(e.target)) return
+    if (aberto || e.pointerType !== 'mouse' || estado.animando || naInterface(e.target)) return
     const i = construcaoEm(e.clientX, e.clientY)
     const f = estado.foco
     palco.style.cursor = i !== null && (f === null || itens[i].entravel) ? 'pointer' : ''
@@ -831,6 +848,7 @@ export function criaMotor(refs: MotorRefs, op: MotorOpcoes) {
   let deslizou = false
   function aoDescer(e: PointerEvent) {
     tipoPonteiro = e.pointerType === 'mouse' ? 'mouse' : 'toque'
+    if (aberto) return
     if (e.pointerType !== 'mouse' && !naInterface(e.target)) inicio = { x: e.clientX, y: e.clientY, id: e.pointerId }
   }
   function aoSubir(e: PointerEvent) {
@@ -847,7 +865,7 @@ export function criaMotor(refs: MotorRefs, op: MotorOpcoes) {
   const aoCancelar = () => (inicio = null)
 
   function aoClicar(e: MouseEvent) {
-    if (deslizou || estado.animando || naInterface(e.target)) return
+    if (aberto || deslizou || estado.animando || naInterface(e.target)) return
     const alvo = construcaoEm(e.clientX, e.clientY)
     const a = acaoNoAlvo({ ponteiro: tipoPonteiro, alvo, foco: estado.foco, card: cardDe, entravel: (i) => itens[i].entravel })
     if (a.tipo === 'ir') despacha({ tipo: 'ir', indice: a.indice })
@@ -859,7 +877,7 @@ export function criaMotor(refs: MotorRefs, op: MotorOpcoes) {
   }
 
   function entrar(i: number) {
-    if (!vivo || estado.animando || !itens[i]?.entravel) return // "Em breve" nunca entra
+    if (!vivo || aberto || estado.animando || !itens[i]?.entravel) return // "Em breve" nunca entra
     op.aoEntrar(i)
   }
 
@@ -871,7 +889,7 @@ export function criaMotor(refs: MotorRefs, op: MotorOpcoes) {
     return r.top <= 1 && -r.top <= l.curso + H * 0.4
   }
   function aoTeclar(e: KeyboardEvent) {
-    if (e.defaultPrevented || e.altKey || e.ctrlKey || e.metaKey || campo(e.target)) return
+    if (aberto || e.defaultPrevented || e.altKey || e.ctrlKey || e.metaKey || campo(e.target)) return
     if (!naTelaAgora()) return
     if (e.key === 'ArrowRight') despacha({ tipo: 'proximo' })
     else if (e.key === 'ArrowLeft') despacha({ tipo: 'anterior' })
@@ -887,8 +905,9 @@ export function criaMotor(refs: MotorRefs, op: MotorOpcoes) {
     rz = requestAnimationFrame(() => {
       W = palco.clientWidth
       H = palco.clientHeight
-      // durante o passo a pintura já recalcula os quadros a cada tick, e o fim do passo sincroniza a rolagem
-      if (estado.animando) return
+      // durante o passo a pintura já recalcula os quadros a cada tick, e o fim do passo sincroniza a rolagem;
+      // com o explorador aberto, quem cuida do palco é ele
+      if (estado.animando || aberto) return
       repouso(estado.foco)
       sincroniza() // a altura da rua é em svh: a posição do passo muda com a tela
       if (realce !== null) acende(realce, cardDe !== null, true)
@@ -946,10 +965,94 @@ export function criaMotor(refs: MotorRefs, op: MotorOpcoes) {
   // a frente do primeiro projeto chega depois da carga inicial (não disputa o LCP)
   const ocioso = window.setTimeout(() => carregaFrente(0), 1800)
 
+  // ---------- explorador (R3): o palco cede a vez aos estados `projeto` e `galeria` ----------
+  // Enquanto aberto, a página fica travada (html.travado + Lenis parado) e o passeio, o hover e o teclado da rua
+  // não respondem. As transições do explorador (transicoes.ts) pintam no mesmo canvas da caminhada.
+  let aberto = false
+  let yAberto = 0
+  let esperaPasso: (() => void) | null = null
+
+  function rolaPorDentro(alvo: EventTarget | null, dy: number) {
+    const el = alvo instanceof Element ? alvo.closest<HTMLElement>('[data-rola]') : null
+    if (!el) return false
+    const max = el.scrollHeight - el.clientHeight
+    if (max <= 1) return false
+    return dy > 0 ? el.scrollTop < max - 1 : el.scrollTop > 0
+  }
+
+  function abreExplorador() {
+    if (aberto) return
+    aberto = true
+    yAberto = scrollY
+    clearTimeout(saida)
+    clearTimeout(parado)
+    acende(null, true)
+    refs.alvo.hidden = true
+    palco.style.cursor = ''
+    trava(true)
+  }
+
+  /** devolve o palco à rua, parado na construção em foco (a frente no DOM) */
+  function fechaExplorador() {
+    if (!aberto) return
+    aberto = false
+    gsap.killTweensOf(pintura)
+    pintura.style.zIndex = ''
+    repouso(estado.foco)
+    trava(false)
+    notifica()
+  }
+
+  /** "Próximo projeto": anda pela rua até a construção i (a mesma caminhada do passeio); resolve ao parar */
+  function caminhaAte(i: number): Promise<void> {
+    aberto = false
+    pintura.style.zIndex = ''
+    return new Promise((res) => {
+      esperaPasso = res
+      const antes = estado
+      despacha({ tipo: 'ir', indice: i })
+      if (estado === antes) {
+        esperaPasso = null
+        repouso(estado.foco)
+        trava(false)
+        res()
+      }
+    })
+  }
+
   return {
     despacha,
     entrar,
     mapa: mapaP,
+    abreExplorador,
+    fechaExplorador,
+    caminhaAte,
+    /** a pintura do canvas da caminhada, para o zoom da entrada */
+    pintor: {
+      canvas: pintura,
+      ctx,
+      mede: () => medeCanvas(pintura),
+      mostra: mostraPintura,
+    },
+    vp,
+    movel,
+    url: (f: { src: string; srcWebp: string; src1280: string; src1280Webp: string }) => urlFrente(f as NonNullable<ItemRua['frente']>),
+    /** a frente da construção i como está na tela no repouso (null se ela não está em uso) */
+    frente(i: number) {
+      const img = frenteImg[i]
+      if (!img || !usada[i]) return null
+      return { img, q: tFrente(i), f: itens[i].frente! }
+    },
+    /** o recorte da vista geral da construção i (sem a frente) */
+    parada: (i: number) => ({ img: geralImg as CanvasImageSource, q: tParada(i), w: GW, h: GH }),
+    retTela,
+    poeFrente,
+    repouso,
+    /** acende a construção com o card aberto (a volta do projeto) */
+    mostraCard: (i: number) => acende(i, true, true),
+    get aberto() {
+      return aberto
+    },
     get estado() {
       return estado
     },
