@@ -32,17 +32,21 @@ function precarregaMaquete(pode3d: () => boolean, parada: () => boolean | null, 
     if (idle && 'cancelIdleCallback' in window) cancelIdleCallback(idle)
     window.clearTimeout(espera)
   }
+  // um ouvinte por chamada, que sai quando ela termina: cada nova tentativa traz o seu
   sinal.addEventListener('abort', cancela, { once: true })
+  const solta = () => sinal.removeEventListener('abort', cancela)
   const vai = () => {
-    sinal.removeEventListener('abort', cancela)
-    if (maquetePedida || sinal.aborted) return
+    if (maquetePedida || sinal.aborted) return solta()
     const p = parada()
-    if (p === null) return
+    if (p === null) return solta()
     if (!p) {
-      espera = window.setTimeout(() => precarregaMaquete(pode3d, parada, sinal), 400)
-      sinal.addEventListener('abort', cancela, { once: true })
+      espera = window.setTimeout(() => {
+        solta()
+        precarregaMaquete(pode3d, parada, sinal)
+      }, 400)
       return
     }
+    solta()
     maquetePedida = true
     if (pode3d()) void import('@/three/camera/MaqueteScene').catch(() => (maquetePedida = false))
   }
