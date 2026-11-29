@@ -82,6 +82,34 @@ test.describe('home: seções institucionais', () => {
     await expect(page.locator('#lead-nome')).toBeFocused()
   })
 
+  test('celular: a pílula "Menu" abre o painel com as seções, prende o foco e fecha com Esc', async ({ browser }) => {
+    const ctx = await browser.newContext({ viewport: { width: 390, height: 844 } })
+    const page = await ctx.newPage()
+    await page.addInitScript(() => sessionStorage.setItem('amene:intro-seen', '1'))
+    await page.goto('/')
+    await page.locator('[data-intro-root]').waitFor({ state: 'detached', timeout: 20_000 })
+    const nav = page.getByRole('navigation', { name: 'Principal' })
+    const menu = nav.getByRole('button', { name: 'Menu' })
+    await expect(menu).toBeVisible()
+    await expect(menu).toHaveAttribute('aria-expanded', 'false')
+    await menu.click()
+    await expect(nav.getByRole('button', { name: 'Fechar' })).toHaveAttribute('aria-expanded', 'true')
+    const painel = nav.locator('[id]:not([hidden])').filter({ has: page.getByRole('link', { name: 'Processo' }) })
+    await expect(painel.getByRole('link')).toHaveCount(5)
+    await expect(painel.getByRole('link', { name: 'Rua' })).toBeFocused()
+    for (let k = 0; k < 6; k++) await page.keyboard.press('Tab')
+    // seis Tabs em 6 alvos (botão + 5 links): o foco dá a volta e continua dentro
+    expect(await page.evaluate(() => !!document.activeElement?.closest('nav'))).toBe(true)
+    await page.keyboard.press('Escape')
+    await expect(menu).toBeFocused()
+    await expect(menu).toHaveAttribute('aria-expanded', 'false')
+    // um link do painel leva à seção
+    await menu.click()
+    await painel.getByRole('link', { name: 'Processo' }).click()
+    await expect.poll(() => page.evaluate(() => document.querySelector('#processo')!.getBoundingClientRect().top), { timeout: 10_000 }).toBeLessThan(200)
+    await ctx.close()
+  })
+
   test('sem rolagem horizontal em 375px', async ({ browser }) => {
     const ctx = await browser.newContext({ viewport: { width: 375, height: 812 } })
     const page = await ctx.newPage()

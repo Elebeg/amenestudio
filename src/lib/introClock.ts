@@ -14,8 +14,6 @@ export type IntroClockOptions = {
   /** a vista geral da rua e as fontes já chegaram? */
   isReady: () => boolean
   onTick: (t: number, phase: IntroPhase) => void
-  /** a rua não chegou dentro do tempo de espera: a abertura segue mesmo assim */
-  onFallback: () => void
   /** tempo-limite absoluto (ms) atingido: encerrar a abertura */
   onFailsafe: () => void
   maxHold?: number
@@ -39,7 +37,6 @@ export function startIntroClock(o: IntroClockOptions): IntroClock {
   const holdAt = holdPoint(o.mode)
   let t = o.frozen ?? 0
   let hold = 0
-  let fellBack = false
   let phase: IntroPhase = 'black'
   let running = true
   let timer: unknown = null
@@ -60,10 +57,6 @@ export function startIntroClock(o: IntroClockOptions): IntroClock {
         hold += dt
         t = Math.max(t, holdAt - 1e-6) // para logo antes do marco: o carregador continua na tela
       } else t += dt
-      if (hold >= maxHold && !o.isReady() && !fellBack) {
-        fellBack = true
-        o.onFallback()
-      }
     }
     phase = introReducer(phase, { type: 'tick', t, mode: o.mode })
     o.onTick(t, phase)

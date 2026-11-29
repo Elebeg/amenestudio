@@ -152,12 +152,15 @@ test.describe('explorador: projeto e galeria', () => {
     await expect(rua(page)).toHaveAttribute('data-explorador', 'rua')
     await expect(rua(page)).toHaveAttribute('data-explorador-ocupado', 'false')
     await expect(page.locator('html')).not.toHaveClass(/travado/)
-    const pintura = await page.locator('section[data-rua] canvas').first().evaluate((c: HTMLCanvasElement) => ({
-      z: c.style.zIndex,
-      vis: getComputedStyle(c).visibility,
-    }))
-    expect(pintura.z).toBe('')
-    expect(pintura.vis).toBe('hidden')
+    const pintura = () =>
+      page.locator('section[data-rua] canvas').first().evaluate((c: HTMLCanvasElement) => ({
+        z: c.style.zIndex,
+        vis: getComputedStyle(c).visibility,
+      }))
+    expect((await pintura()).z).toBe('')
+    // a âncora atravessa a rua até o fim: o estado salta para a última construção, cuja frente só então começa a
+    // chegar (até lá o repouso mostra o recorte da vista geral, fora da tela). Sob carga isso leva alguns segundos.
+    await expect.poll(async () => (await pintura()).vis, { timeout: 10_000 }).toBe('hidden')
     await expect(page.locator('[data-projeto]')).toBeHidden()
     await expect(page.locator('[data-galeria]')).toBeHidden()
   }

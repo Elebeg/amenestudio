@@ -9,13 +9,13 @@ export type RoomLabel = { id: RoomId; num: string; label: string; at: readonly [
 
 type Props = {
   labels: RoomLabel[]
-  /** Camada DOM (HouseSection) com um <button data-room-label> por cômodo. */
+  /** Camada DOM (Projeto.tsx, o estado `projeto` do explorador) com um <button data-room-label> por cômodo. */
   layer: RefObject<HTMLDivElement | null>
 }
 
 /**
  * Projeta a posição 3D de cada rótulo (`labelAt`, acima das paredes) e escreve só o
- * `style.transform` dos botões, que são DOM comum renderizado pela HouseSection (sem uma raiz
+ * `style.transform` dos botões, que são DOM comum renderizado por Projeto.tsx (sem uma raiz
  * React por rótulo). Um único useFrame, um Vector3 reaproveitado, nenhuma alocação por quadro.
  */
 export function RoomLabels({ labels, layer }: Props) {

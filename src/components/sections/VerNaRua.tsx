@@ -6,7 +6,7 @@ const ANCORA = '/#casa'
 
 /**
  * "Ver na rua": sobe até a construção na primeira dobra e, com `entrar`, abre o explorador nela (evento `rua:ir`,
- * ouvido por Rua.tsx). Sem JavaScript, ou sem a rua na página, é só a âncora para #casa.
+ * ouvido por Rua.tsx, que o cancela ao atender). Sem JavaScript, ou sem ninguém atender, é só a âncora para #casa.
  */
 export function VerNaRua({
   construcaoId,
@@ -25,9 +25,10 @@ export function VerNaRua({
       className={className}
       data-ver-na-rua={construcaoId}
       onClick={(e) => {
-        if (!document.querySelector('section[data-rua]') || e.metaKey || e.ctrlKey || e.shiftKey) return
-        e.preventDefault()
-        window.dispatchEvent(new CustomEvent('rua:ir', { detail: { construcaoId, entrar } }))
+        if (e.metaKey || e.ctrlKey || e.shiftKey) return
+        // a rua atende cancelando o evento; se ninguém atender, a âncora de reserva segue normalmente
+        const pedido = new CustomEvent('rua:ir', { detail: { construcaoId, entrar }, cancelable: true })
+        if (!window.dispatchEvent(pedido)) e.preventDefault()
       }}
     >
       {children}

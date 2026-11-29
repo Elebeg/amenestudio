@@ -334,6 +334,7 @@ export function criaMotor(refs: MotorRefs, op: MotorOpcoes) {
   function trava(sim: boolean) {
     if (sim === travado) return
     travado = sim
+    if (sim) soltaViagem()
     html.classList.toggle('travado', sim)
     const l = op.reduzido ? undefined : op.lenis()
     if (sim) {
@@ -845,7 +846,7 @@ export function criaMotor(refs: MotorRefs, op: MotorOpcoes) {
   const naInterface = (el: EventTarget | null) => el instanceof Element && !!el.closest('[data-rua-ui]')
 
   function aoMover(e: PointerEvent) {
-    if (aberto || e.pointerType !== 'mouse' || estado.animando || naInterface(e.target)) return
+    if (aberto || levando || e.pointerType !== 'mouse' || estado.animando || naInterface(e.target)) return
     const i = construcaoEm(e.clientX, e.clientY)
     const f = estado.foco
     palco.style.cursor = i !== null && (f === null || itens[i].entravel) ? 'pointer' : ''
@@ -880,7 +881,7 @@ export function criaMotor(refs: MotorRefs, op: MotorOpcoes) {
   const aoCancelar = () => (inicio = null)
 
   function aoClicar(e: MouseEvent) {
-    if (aberto || deslizou || estado.animando || naInterface(e.target)) return
+    if (aberto || levando || deslizou || estado.animando || naInterface(e.target)) return
     const alvo = construcaoEm(e.clientX, e.clientY)
     const a = acaoNoAlvo({ ponteiro: tipoPonteiro, alvo, foco: estado.foco, card: cardDe, entravel: (i) => itens[i].entravel })
     if (a.tipo === 'ir') despacha({ tipo: 'ir', indice: a.indice })
@@ -892,7 +893,7 @@ export function criaMotor(refs: MotorRefs, op: MotorOpcoes) {
   }
 
   function entrar(i: number) {
-    if (!vivo || aberto || estado.animando || !itens[i]?.entravel) return // "Em breve" nunca entra
+    if (!vivo || aberto || levando || estado.animando || !itens[i]?.entravel) return // "Em breve" nunca entra
     op.aoEntrar(i)
   }
 
@@ -924,7 +925,8 @@ export function criaMotor(refs: MotorRefs, op: MotorOpcoes) {
       // com o explorador aberto, quem cuida do palco é ele
       if (estado.animando || aberto) return
       repouso(estado.foco)
-      sincroniza() // a altura da rua é em svh: a posição do passo muda com a tela
+      // na viagem do "Ver na rua" a rolagem é dela: sincronizar agora a cancelaria (o fim da viagem sincroniza)
+      if (!levando) sincroniza() // a altura da rua é em svh: a posição do passo muda com a tela
       if (realce !== null) acende(realce, cardDe !== null, true)
     })
   }
@@ -952,7 +954,7 @@ export function criaMotor(refs: MotorRefs, op: MotorOpcoes) {
     c.addEventListener('focusout', agendaSaida, sinal)
   }
   const focaAlvo = () => {
-    if (estado.foco !== null && !estado.animando) {
+    if (estado.foco !== null && !estado.animando && !levando) {
       cancelaSaida()
       acende(estado.foco, true)
     }
@@ -984,41 +986,77 @@ export function criaMotor(refs: MotorRefs, op: MotorOpcoes) {
   // O palco troca de construção enquanto a rua ainda está fora da tela (sem corte visível); a rolagem sobe até a
   // posição daquele passo com o passeio desligado e, ao chegar, a construção pode abrir (entrar no projeto).
   let levando = false
+  let viagem = 0 // geração da viagem: um onComplete/tempo-limite de uma viagem antiga não mexe na nova
+  let limiteViagem = 0
   const suave = (t: number) => (t < 0.5 ? 4 * t * t * t : 1 - Math.pow(-2 * t + 2, 3) / 2) // power3.inOut
-  function levaPara(i: number, aoChegar?: () => void) {
-    if (!vivo || aberto || levando || estado.animando || i < 0 || i >= N) return
+
+  /** encerra a viagem em curso sem chegar (o explorador abriu, a página travou) */
+  function soltaViagem() {
+    if (!levando) return
+    levando = false
+    viagem++
+    clearTimeout(limiteViagem)
+  }
+
+  /** Pede a viagem até a construção i. Devolve false só se não há como ir (índice inválido ou explorador aberto). */
+  function levaPara(i: number, aoChegar?: () => void): boolean {
+    if (!vivo || aberto || i < 0 || i >= N) return false
+    if (levando) {
+      // uma viagem nova substitui a anterior (o onComplete dela é ignorado pela geração)
+      soltaViagem()
+    }
+    if (estado.animando) {
+      // no meio de um passo: a viagem sai quando ele parar (nunca um clique sem efeito)
+      const antes = esperaPasso
+      esperaPasso = () => {
+        antes?.()
+        levaPara(i, aoChegar)
+      }
+      return true
+    }
     const l0 = leitura()
     const naTela = l0.r.bottom > 0 && l0.r.top < H
-    if (!naTela && estado.foco !== i) salta(i)
-    else if (naTela && estado.foco !== i) {
-      // a rua já está na tela: caminha até a construção como no passeio
-      despacha({ tipo: 'ir', indice: i })
+    if (estado.foco !== i) {
+      if (!naTela) salta(i)
+      else {
+        // a rua já está na tela: caminha até a construção como no passeio e segue quando ela parar
+        despacha({ tipo: 'ir', indice: i })
+        if (estado.animando) {
+          esperaPasso = () => levaPara(i, aoChegar)
+          return true
+        }
+      }
     }
     const l = leitura()
     const y = Math.round(l.topo + (posicao(i) / N) * l.curso)
+    const minha = ++viagem
     const chega = () => {
-      if (!vivo) return
+      if (!vivo || minha !== viagem || !levando) return
       levando = false
+      clearTimeout(limiteViagem)
       cabecalho()
       sincroniza()
       posicionaAlvo()
       aoChegar?.()
     }
-    if (naTela && estado.animando) {
-      // a caminhada já sincroniza a rolagem no fim; só espera ela parar
-      esperaPasso = () => chega()
-      return
-    }
     levando = true
+    // durante a viagem: sem alvo do teclado e sem realce (o hover não responde)
+    acende(null, true)
+    refs.alvo.hidden = true
+    palco.style.cursor = ''
     const len = op.reduzido ? undefined : op.lenis()
     if (len && Math.abs(scrollY - y) > 1) {
       const dist = Math.abs(scrollY - y) / Math.max(1, H)
-      len.scrollTo(y, { duration: Math.min(2.2, 1 + dist * 0.18), easing: suave, lock: true, force: true, onComplete: chega })
+      const dur = Math.min(2.2, 1 + dist * 0.18)
+      len.scrollTo(y, { duration: dur, easing: suave, lock: true, force: true, onComplete: chega })
+      // o Lenis cancela a viagem sem chamar onComplete (stop, reset, outro scrollTo): o tempo-limite chega por ele
+      limiteViagem = window.setTimeout(chega, dur * 1000 + 500)
     } else {
       // movimento reduzido (ou sem Lenis): sem viagem longa, a página vai direto
       scrollTo({ top: y, behavior: 'instant' as ScrollBehavior })
       requestAnimationFrame(chega)
     }
+    return true
   }
 
   // ---------- explorador (R3): o palco cede a vez aos estados `projeto` e `galeria` ----------
@@ -1046,6 +1084,7 @@ export function criaMotor(refs: MotorRefs, op: MotorOpcoes) {
 
   function abreExplorador() {
     if (aberto) return
+    soltaViagem()
     aberto = true
     yAberto = scrollY
     clearTimeout(saida)
@@ -1128,6 +1167,7 @@ export function criaMotor(refs: MotorRefs, op: MotorOpcoes) {
       tlAtual?.kill()
       tlAtual = null
       clearTimeout(ocioso)
+      clearTimeout(limiteViagem)
       clearTimeout(saida)
       clearTimeout(parado)
       cancelAnimationFrame(rz)

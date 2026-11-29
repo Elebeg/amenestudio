@@ -15,7 +15,7 @@ const MAX_HOLD = 6
 /** Nenhuma abertura passa disto, aconteça o que acontecer (ms). */
 const FAILSAFE_MS = 20_000
 /** Saídas: tempo até desmontar a camada (ms), igual às transições do CSS. */
-const EXIT_MS = { skip: 420, natural: 900, fade: 650 } as const
+const EXIT_MS = { skip: 420, natural: 1100, fade: 650 } as const
 
 type Exit = keyof typeof EXIT_MS
 
@@ -143,7 +143,6 @@ function IntroRun() {
         clock.current = t
         dispatch({ type: 'tick', t, mode })
       },
-      onFallback: () => {},
       onFailsafe: () => dispatch({ type: 'skip' }),
       maxHold: MAX_HOLD,
       failsafeMs: FAILSAFE_MS,

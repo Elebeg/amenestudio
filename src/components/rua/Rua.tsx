@@ -129,12 +129,18 @@ export function Rua({ itens, geral, onEntrar }: Props) {
     const ir = (e: Event) => {
       const d = (e as CustomEvent<{ construcaoId?: string; entrar?: boolean }>).detail
       const i = itens.findIndex((it) => it.id === d?.construcaoId)
-      if (i < 0) return
+      const m = motor.current
+      if (i < 0 || !m) return
+      // explorador aberto (ou no meio de uma transição): volta à rua já, sem animação, e então viaja
+      const ex = explorador.current
+      if (ex && (ex.estado.estado !== 'rua' || ex.estado.ocupado || m.aberto)) ex.fechaJa()
       const entrar = !!d?.entrar && itens[i].entravel
-      motor.current?.levaPara(i, () => {
+      const foi = m.levaPara(i, () => {
         if (entrar) motor.current?.entrar(i)
         else alvo.current?.focus({ preventScroll: true })
       })
+      // atendido: quem disparou não segue a âncora de reserva
+      if (foi) e.preventDefault()
     }
     addEventListener('rua:ir', ir)
     return () => removeEventListener('rua:ir', ir)

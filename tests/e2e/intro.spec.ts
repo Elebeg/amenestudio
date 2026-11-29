@@ -26,7 +26,7 @@ test.describe('abertura', () => {
     await expect(page.locator('h1')).toBeVisible()
   })
 
-  test('recarregar na mesma sessão: modo curto, some em < 2 s sem clicar', async ({ page }) => {
+  test('recarregar na mesma sessão: modo curto, some em < 3 s sem clicar', async ({ page }) => {
     await page.goto('/')
     await page.keyboard.press('Escape')
     await expect(page.locator(layer)).toHaveCount(0, { timeout: 1000 })
@@ -34,8 +34,8 @@ test.describe('abertura', () => {
     const l = page.locator(layer)
     await expect(l).toHaveAttribute('data-mode', 'short')
     await expect(page.locator('.falling-letter')).toHaveCount(0)
-    // "some": a abertura termina (clarão dissolvendo) em menos de 2 s
-    await expect(page.locator(`${layer}:not([data-phase='done'])`)).toHaveCount(0, { timeout: 2000 })
+    // "some": a abertura termina (clarão dissolvendo) em menos de 3 s (o carregador espera a rua, em cache aqui)
+    await expect(page.locator(`${layer}:not([data-phase='done'])`)).toHaveCount(0, { timeout: 3000 })
     await expect(l).toHaveCount(0, { timeout: 1500 })
     await expect(page.locator('h1')).toBeVisible()
   })

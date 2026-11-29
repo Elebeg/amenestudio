@@ -14,14 +14,12 @@ function setup(mode: 'full' | 'short' | 'reduced', ready = true) {
   const ticks: Array<[number, IntroPhase]> = []
   const timers: Array<{ cb: () => void; cleared: boolean }> = []
   const onFailsafe = vi.fn()
-  const onFallback = vi.fn()
   const clock = startIntroClock({
     mode,
     frozen: null,
     ticker: tk.ticker,
     isReady: () => ready,
     onTick: (t, p) => ticks.push([t, p]),
-    onFallback,
     onFailsafe,
     setTimer: (cb) => {
       const h = { cb, cleared: false }
@@ -32,7 +30,7 @@ function setup(mode: 'full' | 'short' | 'reduced', ready = true) {
       ;(h as { cleared: boolean }).cleared = true
     },
   })
-  return { tk, ticks, timers, clock, onFailsafe, onFallback }
+  return { tk, ticks, timers, clock, onFailsafe }
 }
 
 describe('startIntroClock', () => {
@@ -65,16 +63,14 @@ describe('startIntroClock', () => {
   })
 
   it('segura no carregador até a rua chegar e segue sozinho depois de 6 s', () => {
-    const { tk, ticks, onFallback } = setup('full', false)
+    const { tk, ticks } = setup('full', false)
     for (let i = 0; i < 10; i++) tk.frame(100) // passaria de 0,6
     const t0 = ticks.at(-1)![0]
     expect(ticks.at(-1)![1]).toBe('black') // o carregador continua
     expect(t0).toBeLessThan(0.6)
     for (let i = 0; i < 20; i++) tk.frame(100)
     expect(ticks.at(-1)![0]).toBeCloseTo(t0) // segurando
-    expect(onFallback).not.toHaveBeenCalled()
     for (let i = 0; i < 40; i++) tk.frame(100)
-    expect(onFallback).toHaveBeenCalledTimes(1)
     expect(ticks.at(-1)![1]).not.toBe('black')
   })
 
