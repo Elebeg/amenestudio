@@ -146,6 +146,65 @@
   order: 0;
 }
 
+/* ---------- sobre o escuro (o rodapé) ---------- */
+
+.escuro .campo label {
+  color: rgb(239 235 229 / 0.74);
+}
+.escuro .campo input,
+.escuro .campo select {
+  border-color: var(--fio);
+  background-color: rgb(239 235 229 / 0.06);
+  color: var(--off);
+}
+.escuro .campo select option {
+  color: var(--tinta);
+  background: var(--papel);
+}
+.escuro .campo input::placeholder {
+  color: rgb(239 235 229 / 0.5);
+}
+.escuro .campo input:hover,
+.escuro .campo select:hover {
+  border-color: var(--fio-forte);
+}
+.escuro .campo input:focus,
+.escuro .campo select:focus {
+  background-color: rgb(239 235 229 / 0.1);
+  border-color: var(--luz);
+}
+.escuro .campo [aria-invalid='true'] {
+  border-color: #e58a63;
+}
+.escuro .erro {
+  color: #f0a585;
+}
+.escuro .enviar {
+  background: var(--off);
+  color: var(--tinta);
+}
+.escuro .enviar:hover:not(:disabled) {
+  background: var(--luz);
+}
+.escuro .enviar:disabled {
+  background: transparent;
+  color: rgb(239 235 229 / 0.62);
+  border-color: var(--fio-forte);
+}
+.escuro .instagram {
+  border-color: var(--fio-forte);
+  color: var(--off);
+}
+.escuro .instagram:hover {
+  border-color: var(--off);
+}
+.escuro .handle {
+  color: var(--luz);
+}
+.escuro .aviso {
+  color: rgb(239 235 229 / 0.74);
+}
+
 @media (min-width: 640px) {
   .form {
     grid-template-columns: 1fr 1fr;

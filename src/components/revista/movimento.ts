@@ -50,6 +50,15 @@ export function registraMovimento() {
 export const movimentoReduzido = () =>
   typeof window !== 'undefined' && window.matchMedia('(prefers-reduced-motion: reduce)').matches
 
+/**
+ * O tipo de entrada que vale nesta tela. Abaixo da QUEBRA (celular), o parágrafo entra como `bloco` (sobe e
+ * acende, sem dividir em linhas): o SplitText por linha é o que mais pesa nos quadros de entrada num aparelho fraco,
+ * e o celular pede o mais leve possível. Títulos e itálicos continuam por letra/palavra.
+ */
+export function entradaNaTela(tipo: Entrada, largura = typeof window === 'undefined' ? QUEBRA : window.innerWidth): Entrada {
+  return tipo === 'p' && largura < QUEBRA ? 'bloco' : tipo
+}
+
 /** limite do escalonamento total de um título: um título comprido não fica entrando por segundos */
 export const ESCALONA_MAX = 0.9
 /** acima disso (letras, sem espaços), título e itálico entram por palavra: menos camadas para o navegador */
@@ -198,8 +207,9 @@ export const divididasAgora = () => divididas.size
  * Quem chama à mão deve esperar `document.fonts.ready` antes (o useEntradas já espera): dividir com a fonte reserva
  * dá linhas erradas. Não sobrescreva o onComplete da linha devolvida (é ele que reverte); encadeie com `tl.add`.
  */
-export function entra(el: Element, tipo: Entrada, opts: { atraso?: number } = {}): gsap.core.Timeline {
+export function entra(el: Element, tipoPedido: Entrada, opts: { atraso?: number } = {}): gsap.core.Timeline {
   registraMovimento()
+  const tipo = entradaNaTela(tipoPedido)
   const atraso = opts.atraso ?? ATRASO
   const tl = gsap.timeline({ delay: atraso })
   const alvo = el as Alvo

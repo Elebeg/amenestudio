@@ -1,5 +1,5 @@
 import { afterEach, describe, expect, it, vi } from 'vitest'
-import { ATRASO, CURVAS, DUR, ENTRADAS, ESCALONA, ESCALONA_MAX, escalonamento, jaPassou } from '@/components/revista/movimento'
+import { ATRASO, CURVAS, DUR, ENTRADAS, ESCALONA, ESCALONA_MAX, entradaNaTela, escalonamento, jaPassou } from '@/components/revista/movimento'
 import { precarregaNoTempoLivre } from '@/components/revista/precarga'
 
 describe('movimento: tempos da casa', () => {
@@ -23,6 +23,17 @@ describe('movimento: tempos da casa', () => {
     expect(escalonamento(5, 0.05)).toEqual({ each: 0.05 })
     expect(escalonamento(18, 0.05)).toEqual({ each: 0.05 }) // 0,9 exato ainda cabe
     expect(escalonamento(60, 0.05)).toEqual({ amount: 0.9 })
+  })
+})
+
+describe('entradaNaTela: o celular pede o mais leve', () => {
+  it('abaixo de 992 px o parágrafo entra como bloco (sem dividir em linhas)', () => {
+    expect(entradaNaTela('p', 390)).toBe('bloco')
+    expect(entradaNaTela('p', 991)).toBe('bloco')
+  })
+  it('no computador o parágrafo continua por linha', () => expect(entradaNaTela('p', 992)).toBe('p'))
+  it('títulos, itálicos e as outras entradas não mudam no celular', () => {
+    for (const t of ['h', 'italico', 'bloco', 'fio', 'foto'] as const) expect(entradaNaTela(t, 390)).toBe(t)
   })
 })
 

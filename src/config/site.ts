@@ -12,6 +12,8 @@ export type SiteConfig = {
   principios: { titulo: string; itens: { titulo: string; texto: string; foto: string; alt: string }[]; placeholder: boolean }
   processo: { intro: string; etapas: { titulo: string; descricao: string }[]; placeholder: boolean }
   estudio: { titulo: string; texto: string[]; cidade: string; placeholder: boolean }
+  /** perguntas frequentes (cena 6): uma sanfona, um item aberto por vez */
+  perguntas: { titulo: string; itens: { pergunta: string; resposta: string }[]; placeholder: boolean }
 }
 
 type SiteEnv = { NEXT_PUBLIC_SITE_URL?: string; VERCEL_PROJECT_PRODUCTION_URL?: string }
@@ -104,6 +106,37 @@ export const site: SiteConfig = {
       'Partimos dos materiais naturais e da luz de cada ambiente para desenhar casas serenas, feitas para durar e para envelhecer bem.',
     ],
     cidade: 'Santa Catarina',
+    placeholder: true,
+  },
+  perguntas: {
+    titulo: 'Perguntas frequentes',
+    itens: [
+      {
+        pergunta: 'Como começa o atendimento?',
+        resposta:
+          'Com uma conversa sem compromisso, por WhatsApp ou pessoalmente. Entendemos o imóvel, a rotina e o que você imagina, e depois enviamos uma proposta com escopo, etapas e prazos.',
+      },
+      {
+        pergunta: 'Quanto tempo leva um projeto?',
+        resposta:
+          'Depende do tamanho e do escopo. Um apartamento completo costuma levar de dois a quatro meses do briefing ao projeto executivo; ambientes isolados, menos. O cronograma fica claro já na proposta.',
+      },
+      {
+        pergunta: 'Vocês atendem fora de Santa Catarina?',
+        resposta:
+          'Atendemos em Santa Catarina com visitas à obra. Para outras regiões, fazemos projetos a distância, com reuniões on-line e visitas pontuais combinadas à parte.',
+      },
+      {
+        pergunta: 'Como são cobrados os honorários?',
+        resposta:
+          'Por projeto, a partir da área e do escopo (arquitetura, interiores ou os dois), e divididos pelas etapas. Tudo é detalhado na proposta antes de começar.',
+      },
+      {
+        pergunta: 'O estúdio acompanha a obra?',
+        resposta:
+          'Sim. O acompanhamento é uma etapa do processo: visitamos a obra, conversamos com os fornecedores e ajustamos o que for preciso para o desenho chegar inteiro ao resultado.',
+      },
+    ],
     placeholder: true,
   },
 }

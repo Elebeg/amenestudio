@@ -24,7 +24,8 @@ function validar(valores: Valores) {
   return { data: r.success ? r.data : null, erros }
 }
 
-export function LeadForm() {
+/** `tom="escuro"`: sobre a noite do rodapé (campos e botões claros sobre o escuro) */
+export function LeadForm({ tom = 'claro' }: { tom?: 'claro' | 'escuro' } = {}) {
   const [valores, setValores] = useState<Valores>({ nome: '', tipo: '', cidade: '', metragem: '' })
   const [erros, setErros] = useState<Erros>({})
   const numero = site.whatsapp.number
@@ -84,7 +85,7 @@ export function LeadForm() {
   )
 
   return (
-    <form onSubmit={onSubmit} noValidate className={s.form}>
+    <form onSubmit={onSubmit} noValidate className={tom === 'escuro' ? `${s.form} ${s.escuro}` : s.form}>
       <div className={s.campo}>
         <label htmlFor="lead-nome">Nome</label>
         <input type="text" autoComplete="name" {...campoProps('nome')} />

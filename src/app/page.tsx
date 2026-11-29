@@ -6,9 +6,9 @@ import { Semicirculo } from '@/components/revista/cenas/Semicirculo'
 import { Principios } from '@/components/revista/cenas/Principios'
 import { Processo } from '@/components/revista/cenas/Processo'
 import { Ambientes } from '@/components/revista/cenas/Ambientes'
-import { Estudio } from '@/components/sections/Estudio'
-import { Contato } from '@/components/sections/Contato'
-import { Revela } from '@/components/motion/Revela'
+import { Estudio } from '@/components/revista/cenas/Estudio'
+import { Perguntas } from '@/components/revista/cenas/Perguntas'
+import { Contato } from '@/components/revista/cenas/Contato'
 import { RefreshNaVoltaDaRua } from '@/components/revista/useRefreshNaVoltaDaRua'
 
 export const metadata: Metadata = {
@@ -38,9 +38,12 @@ export default function Home() {
       <Processo />
       {/* cena 4 · os ambientes do Apartamento Pedra em abas; o estúdio sobe por cima em arco */}
       <Ambientes />
+      {/* cena 5 · o estúdio: duas janelas que se fundem e crescem até a foto tomar a tela, e "Amene" */}
       <Estudio />
+      {/* cena 6 · perguntas frequentes em sanfona */}
+      <Perguntas />
+      {/* cena 7 · o convite que se recolhe numa moldura enquanto o rodapé escuro (layout, #contato) sobe */}
       <Contato />
-      <Revela />
     </main>
   )
 }

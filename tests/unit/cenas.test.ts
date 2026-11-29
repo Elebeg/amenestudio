@@ -3,6 +3,9 @@ import { site } from '@/config/site'
 import { getPhoto } from '@/content/projetos'
 import { AUTO_S, escolheDoSrcSet, passo } from '@/components/revista/cenas/troca'
 import { ARCO, caminhoArco } from '@/components/revista/cenas/arco'
+import { JANELAS, cobre, fonteQueOcupa } from '@/components/revista/cenas/janelas'
+import { teclaDaSanfona } from '@/components/revista/cenas/sanfona'
+import { FECHO, escalaVista } from '@/components/revista/cenas/fecho'
 import {
   PONTA_INICIO,
   comprimentoEm,
@@ -112,5 +115,54 @@ describe('abas dos ambientes', () => {
     // tela mais quadrada que a típica: o sizes pede 52vw (0,8 < 0,52 × 1,7), e a pré-carga também (não o maior dos dois)
     expect(tamanhoCobre(0.8, 52, 100, 992)).toBe('(min-width: 992px) 52vw, 80vh')
     expect(pxCobre(0.8, 52, 100, 992, 1000, 1000)).toBe(520)
+  })
+})
+
+describe('cena 5 · janelas do estúdio', () => {
+  it('a imagem cobre a janela o tempo todo da subida (andando ao contrário pela metade)', () => {
+    const { DESNIVEL, AMPLIA, AMPLIA_MEIO } = JANELAS
+    // ao longo da subida, a escala vai de AMPLIA a AMPLIA_MEIO e o desvio de DESNIVEL/2 a 0, juntos
+    for (let t = 0; t <= 1.0001; t += 0.05) {
+      const escala = AMPLIA + (AMPLIA_MEIO - AMPLIA) * t
+      const desvio = (DESNIVEL / 2 / 100) * (1 - t)
+      expect(cobre(escala, desvio), `t=${t.toFixed(2)}`).toBe(true)
+    }
+    expect(cobre(1.1, 0.1)).toBe(false)
+  })
+  it('a moldura no fim cobre a tela com sobra: 1,9 × (56vw × 60svh) passa de 100vw × 110svh', () => {
+    expect(JANELAS.CRESCE * 56).toBeGreaterThan(100)
+    expect(JANELAS.CRESCE * 60).toBeGreaterThan(110)
+  })
+  it('fases em ordem e marcos depois da fusão', () => {
+    expect(JANELAS.FIM_SUBIDA).toBeLessThan(JANELAS.FIM_FUNDE)
+    expect(JANELAS.FIM_FUNDE).toBeLessThan(1)
+    expect(JANELAS.MARCO_NOME).toBeLessThan(JANELAS.MARCO_PE)
+    expect(JANELAS.MARCO_PE).toBeLessThan(JANELAS.ROLAGEM)
+  })
+  it('fonteQueOcupa: escala a fonte na razão da largura', () => {
+    expect(fonteQueOcupa(100, 400, 1200)).toBe(300)
+    expect(fonteQueOcupa(100, 0, 1200)).toBe(100)
+  })
+})
+
+describe('cena 6 · sanfona', () => {
+  it('↑ ↓ dão a volta; Home e End vão às pontas; outras teclas não fazem nada', () => {
+    expect(teclaDaSanfona('ArrowDown', 4, 5)).toBe(0)
+    expect(teclaDaSanfona('ArrowUp', 0, 5)).toBe(4)
+    expect(teclaDaSanfona('ArrowDown', 1, 5)).toBe(2)
+    expect(teclaDaSanfona('Home', 3, 5)).toBe(0)
+    expect(teclaDaSanfona('End', 0, 5)).toBe(4)
+    expect(teclaDaSanfona('Enter', 0, 5)).toBeNull()
+    expect(teclaDaSanfona('ArrowDown', 0, 0)).toBeNull()
+  })
+})
+
+describe('cena 7 · fecho', () => {
+  it('a foto fica parada e sem deformar enquanto o recorte encolhe', () => {
+    for (const { sx, sy } of [FECHO.desk, FECHO.cel]) {
+      expect(escalaVista(sx, 1 / sx)).toBeCloseTo(1, 10)
+      expect(escalaVista(sy, 1 / sy)).toBeCloseTo(1, 10)
+      expect(sx).toBeLessThan(sy) // mais estreita do que baixa, como uma moldura
+    }
   })
 })

@@ -52,8 +52,15 @@
   /* altura do cabeçalho fixo (as pílulas do Header): âncoras param abaixo dele */
   --header-h: 5.25rem;
   /* a subida de uma cena em arco por cima da tela presa da anterior: uma tela mais o arco (semicírculo de 50vw).
-     A cena presa usa na altura; a seção em arco, na margem negativa (ambientes.module.css, home.module.css) */
+     A cena presa usa na altura; a seção em arco, na margem negativa (ambientes.module.css, estudio.module.css) */
   --arco-subida: calc(100svh + 50vw);
+
+  /* o movimento da página em CSS (transições de hover/sanfona): as mesmas durações e curvas de movimento.ts */
+  --dur-curta: 0.45s;
+  --dur-media: 0.85s;
+  --dur-longa: 1.3s;
+  --curva-out: cubic-bezier(0.25, 1, 0.5, 1);
+  --curva-io: cubic-bezier(0.76, 0, 0.24, 1);
 }
 
 *,

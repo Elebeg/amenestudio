@@ -22,10 +22,12 @@ test('a home volta inteira depois de entrar por um projeto e clicar no logo (rev
   await expect(page).toHaveURL(/\/$/)
   await expect(page.locator('main #casa')).toBeVisible()
 
-  // os blocos com entrada única (data-revela) aparecem ao rolar até eles: um gatilho preso ao <main> antigo os
-  // deixaria invisíveis
+  // as entradas aparecem ao rolar até elas: um gatilho preso ao <main> antigo as deixaria invisíveis (o título das
+  // perguntas, no <main> novo, e o do contato, no rodapé, que é do layout e continua montado)
+  await page.locator('#perguntas').scrollIntoViewIfNeeded()
+  await expect.poll(() => page.locator('#perguntas h2').evaluate((el) => getComputedStyle(el).opacity), { timeout: 10_000 }).toBe('1')
   await page.locator('#contato').scrollIntoViewIfNeeded()
-  await expect.poll(() => page.locator('#contato h2').evaluate((el) => getComputedStyle(el.closest('[data-revela]') ?? el).opacity), { timeout: 10_000 }).toBe('1')
+  await expect.poll(() => page.locator('#contato h2').evaluate((el) => getComputedStyle(el).opacity), { timeout: 10_000 }).toBe('1')
   // a página do projeto continua no DOM, escondida pelo <Activity> do Next: só um <main> visível
   await expect(page.locator('main:visible')).toHaveCount(1)
 })

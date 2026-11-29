@@ -1,0 +1,178 @@
+/*
+ * Cena 6 · Perguntas frequentes. Página clara e centrada: o rótulo, o fio descendo, o título e a lista de perguntas
+ * em Instrument Serif, cada uma com o + no alto à direita. Aberta: a resposta abaixo, e um fio fino fechando o item.
+ * A altura abre por grid-template-rows (0fr → 1fr); o + gira 45° e vira ×; tudo nas durações e curvas da casa.
+ */
+
+.cena {
+  position: relative;
+  z-index: 2;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  padding: clamp(64px, 10svh, 120px) var(--lado) clamp(96px, 16svh, 180px);
+  background: var(--off);
+  color: var(--tinta);
+  text-align: center;
+}
+
+.rotulo {
+  margin: 0;
+  font-size: 12px;
+  font-weight: 500;
+  letter-spacing: 0.16em;
+  line-height: 1.6;
+  text-transform: uppercase;
+  color: var(--tinta-70);
+}
+
+.fio {
+  display: block;
+  width: 1px;
+  height: clamp(64px, 14svh, 150px);
+  margin: 28px 0;
+  background: var(--tinta-12);
+}
+
+.titulo {
+  margin: 0 0 clamp(36px, 6svh, 64px);
+  font-family: var(--ff-titulo);
+  font-size: clamp(22px, 2.2vw, 30px);
+  font-style: italic;
+  letter-spacing: 0;
+  color: var(--freijo-escuro);
+}
+
+.lista {
+  width: min(100%, 860px);
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+
+.item {
+  transition: opacity var(--dur-media) var(--curva-out);
+}
+
+/* com o mouse sobre uma pergunta, as outras (fechadas) apagam */
+@media (hover: hover) {
+  .lista:has(.botao:hover) .item:not(:has(.botao:hover)):not([data-aberto]) {
+    opacity: 0.32;
+  }
+}
+
+.pergunta {
+  margin: 0;
+  font: inherit;
+  letter-spacing: 0;
+}
+
+.botao {
+  display: inline-block;
+  min-height: 44px;
+  padding: 6px 4px;
+  border: 0;
+  background: none;
+  color: inherit;
+  font-family: var(--ff-titulo);
+  font-size: clamp(30px, 4.4vw, 64px);
+  line-height: 1.04;
+  letter-spacing: -0.01em;
+  text-wrap: balance;
+  cursor: pointer;
+}
+
+/* o +: dois traços de 1 px; aberto, gira 45° e vira × */
+.icone {
+  position: relative;
+  display: inline-block;
+  width: 18px;
+  height: 18px;
+  margin-left: 0.3em;
+  vertical-align: 0.55em;
+  transition: transform var(--dur-media) var(--curva-io);
+}
+
+.icone::before,
+.icone::after {
+  content: '';
+  position: absolute;
+  left: 50%;
+  top: 50%;
+  width: 100%;
+  height: 1px;
+  background: currentColor;
+  transform: translate(-50%, -50%);
+}
+
+.icone::after {
+  transform: translate(-50%, -50%) rotate(90deg);
+}
+
+.item[data-aberto] .icone {
+  transform: rotate(45deg);
+}
+
+.conteudo {
+  display: grid;
+  grid-template-rows: 0fr;
+  transition: grid-template-rows var(--dur-media) var(--curva-out);
+}
+
+.item[data-aberto] .conteudo {
+  grid-template-rows: 1fr;
+}
+
+.dentro {
+  min-height: 0;
+  overflow: hidden;
+}
+
+.dentro p {
+  max-width: 54ch;
+  margin: 0 auto;
+  padding: 14px 0 30px;
+  border-bottom: 1px solid var(--tinta-12);
+  font-size: 16px;
+  line-height: 1.65;
+  color: var(--tinta-70);
+  opacity: 0;
+  transform: translateY(24px);
+  transition:
+    opacity var(--dur-curta) var(--curva-out),
+    transform var(--dur-media) var(--curva-out);
+}
+
+.item[data-aberto] .dentro p {
+  opacity: 1;
+  transform: none;
+  transition-delay: 0.09s;
+}
+
+.item[data-aberto] + .item {
+  margin-top: 18px;
+}
+
+@media (max-width: 991.98px) {
+  .botao {
+    font-size: clamp(28px, 8vw, 40px);
+  }
+
+  .icone {
+    width: 14px;
+    height: 14px;
+  }
+
+  .dentro p {
+    font-size: 15.5px;
+  }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .item,
+  .icone,
+  .conteudo,
+  .dentro p {
+    transition: none;
+  }
+}

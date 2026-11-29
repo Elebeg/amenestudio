@@ -4,12 +4,14 @@ import { ScrollTrigger } from 'gsap/ScrollTrigger'
 import {
   ATRASO,
   ESCALONA,
+  agendaEntrada,
   ehEntrada,
-  entra,
+  encerraAgenda,
   estadoInicial,
   jaPassou,
   mostraSeco,
   movimentoReduzido,
+  novaAgenda,
   registraMovimento,
   SOB_JS,
   type Entrada,
@@ -57,7 +59,8 @@ export function useEntradas(raiz: RefObject<HTMLElement | null>): void {
     if (!el || movimentoReduzido()) return
     registraMovimento()
     let vivo = true
-    const linhas = new Set<gsap.core.Timeline>()
+    // cada peça divide o texto no seu momento do escalonamento (não todas no quadro do marco)
+    const agenda = novaAgenda()
     const esperando = new Set<HTMLElement>() // peças ainda sem entrar
     const naTela = new Set<HTMLElement>()
     const relogios = new Map<HTMLElement, number>()
@@ -126,9 +129,7 @@ export function useEntradas(raiz: RefObject<HTMLElement | null>): void {
                 esperando.delete(p)
                 const proprio = parseFloat(p.dataset.atraso ?? '')
                 const atraso = (Number.isFinite(proprio) ? proprio : ATRASO) + i * ESCALONA
-                const tl = entra(p, p.dataset.entrada as Entrada, { atraso })
-                linhas.add(tl)
-                tl.then(() => linhas.delete(tl))
+                agendaEntrada(p, p.dataset.entrada as Entrada, atraso, ctx, agenda)
               })
             })
           }
@@ -157,9 +158,8 @@ export function useEntradas(raiz: RefObject<HTMLElement | null>): void {
       window.removeEventListener('pagehide', secaAsDaTela)
       olho?.disconnect()
       relogios.forEach((t) => window.clearTimeout(t))
-      // matar uma linha no meio dispara o onInterrupt de entra(), que reverte a divisão do texto
-      linhas.forEach((tl) => tl.kill())
-      linhas.clear()
+      // esperas canceladas; matar uma linha no meio dispara o onInterrupt de entra(), que reverte a divisão do texto
+      encerraAgenda(agenda)
       ctx.revert()
       // as que ainda esperavam voltam à revelação de reserva do CSS (se a cena remontar, o JS as assume de novo)
       esperando.forEach((p) => p.removeAttribute(SOB_JS))

@@ -10,11 +10,13 @@ import {
   CURVAS,
   ESCALONA,
   QUEBRA,
+  agendaEntrada,
   ehEntrada,
-  entra,
+  encerraAgenda,
   estadoInicial,
   mostraSeco,
   movimentoReduzido,
+  novaAgenda,
   registraMovimento,
 } from '../movimento'
 import { fontesProntas } from '../useEntradas'
@@ -60,7 +62,7 @@ export function Semicirculo() {
     }
     registraMovimento()
     let vivo = true
-    const linhas = new Set<gsap.core.Timeline>()
+    const agenda = novaAgenda()
     const ctx = gsap.context(() => {}, el)
     const mm = gsap.matchMedia()
     pecas.forEach((p) => ehEntrada(p.dataset.entrada) && estadoInicial(p, p.dataset.entrada))
@@ -72,9 +74,8 @@ export function Semicirculo() {
       ctx.add(() => {
         pecas.forEach((p, i) => {
           if (seco || !ehEntrada(p.dataset.entrada)) return mostraSeco(p)
-          const tl = entra(p, p.dataset.entrada, { atraso: ATRASO + i * ESCALONA })
-          linhas.add(tl)
-          tl.then(() => linhas.delete(tl))
+          // cada peça divide o texto no seu momento do escalonamento (não todas no quadro do marco)
+          agendaEntrada(p, p.dataset.entrada, ATRASO + i * ESCALONA, ctx, agenda)
         })
       })
     }
@@ -139,9 +140,8 @@ export function Semicirculo() {
 
     return () => {
       vivo = false
-      // matar uma linha no meio dispara o onInterrupt de entra(), que reverte a divisão do texto
-      linhas.forEach((tl) => tl.kill())
-      linhas.clear()
+      // esperas canceladas; matar uma linha no meio dispara o onInterrupt de entra(), que reverte a divisão do texto
+      encerraAgenda(agenda)
       mm.revert()
       ctx.revert()
     }

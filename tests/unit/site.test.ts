@@ -29,6 +29,15 @@ describe('textos institucionais (placeholder)', () => {
     expect(site.estudio.cidade.length).toBeGreaterThan(0)
     expect(site.estudio.placeholder).toBe(true)
   })
+  it('perguntas frequentes: de 4 a 6, com pergunta e resposta, provisórias', () => {
+    expect(site.perguntas.itens.length).toBeGreaterThanOrEqual(4)
+    expect(site.perguntas.itens.length).toBeLessThanOrEqual(6)
+    for (const it of site.perguntas.itens) {
+      expect(it.pergunta.endsWith('?')).toBe(true)
+      expect(it.resposta.length).toBeGreaterThan(40)
+    }
+    expect(site.perguntas.placeholder).toBe(true)
+  })
 })
 
 describe('resolveSiteUrl', () => {

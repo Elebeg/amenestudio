@@ -1,96 +1,179 @@
-/* O rodapé do Arbo (rodape.css) com a paleta Amene: a marca em freijó vai de ponta a ponta e o fim corta as letras. */
+/*
+ * O rodapé escuro: a noite da rua (--ardosia) com o texto claro. Em cima, o contato (o chamado à esquerda, o
+ * formulário à direita); no meio, as colunas de links; embaixo, a nota legal e "Voltar ao topo"; e o nome "Amene" em
+ * freijó de ponta a ponta, cortado pelo fim da página. Na home, logo depois do convite (cena 7), ele começa por baixo
+ * da seção do convite (margem negativa, z-index menor; html[data-fecho] é ligado pela cena enquanto ela está ativa)
+ * e sobe enquanto ela se recolhe numa moldura.
+ */
 
 .rodape {
-  padding: clamp(56px, 7vw, 96px) var(--lado) 0;
+  position: relative;
+  z-index: 1;
   overflow: hidden;
-  border-top: 1px solid var(--tinta-12);
-  background: var(--off);
-  color: var(--tinta);
+  padding: clamp(64px, 9svh, 112px) var(--lado) 0;
+  background: var(--ardosia);
+  color: var(--off);
 }
 
-.rodape > * {
+@media (prefers-reduced-motion: no-preference) {
+  :global(html[data-js][data-fecho]) .rodape {
+    margin-top: -26svh;
+    padding-top: calc(26svh + clamp(40px, 7svh, 88px));
+  }
+}
+
+.corpo {
   max-width: var(--largura);
   margin-inline: auto;
+  transform-origin: 50% 20%;
 }
 
-.topo {
-  display: flex;
-  justify-content: space-between;
-  gap: 48px;
+.contato {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) minmax(0, 1.15fr);
+  gap: clamp(36px, 6vw, 96px);
+  align-items: start;
+  /* a âncora #contato para logo abaixo do topo fixo */
+  scroll-margin-top: calc(var(--header-h) + 12px);
 }
 
-.marca {
-  max-width: 340px;
+.selo {
+  margin: 0 0 18px;
+  font-size: 12px;
+  font-weight: 500;
+  letter-spacing: 0.14em;
+  line-height: 1.4;
+  text-transform: uppercase;
+  color: rgb(239 235 229 / 0.62);
 }
-.marca p,
-.marca address {
-  margin: 16px 0 0;
+
+.titulo {
+  margin: 0;
+  font-family: var(--ff-titulo);
+  font-size: clamp(44px, 5.4vw, 80px);
+  line-height: 0.95;
+  letter-spacing: -0.01em;
+  text-wrap: balance;
+}
+
+.lede {
+  max-width: 40ch;
+  margin: 24px 0 0;
+  font-size: 16px;
+  line-height: 1.65;
+  color: rgb(239 235 229 / 0.74);
+}
+
+.endereco {
+  margin-top: 24px;
   font-size: 15px;
   font-style: normal;
   line-height: 1.6;
-  color: var(--tinta-55);
-}
-.marca .logo {
-  margin: 0;
-  font-family: var(--ff-titulo);
-  font-size: 40px;
-  line-height: 1;
-  color: var(--freijo-escuro);
+  color: rgb(239 235 229 / 0.74);
 }
 
 .colunas {
   display: grid;
   grid-template-columns: repeat(3, auto);
-  gap: clamp(36px, 6vw, 80px);
-}
-
-.selo {
-  margin: 0 0 16px;
-  font-size: 12px;
-  font-weight: 500;
-  letter-spacing: 0.14em;
-  text-transform: uppercase;
-  color: var(--tinta-55);
+  justify-content: start;
+  gap: clamp(36px, 8vw, 120px);
+  margin-top: clamp(64px, 10svh, 112px);
+  padding-top: 32px;
+  border-top: 1px solid var(--fio);
 }
 
 .colunas a {
   display: block;
-  margin-top: 11px;
+  /* alvo de toque de 44 px sem mudar o desenho */
+  padding-block: 11px;
+  margin-block: -6px;
   font-size: 14.5px;
-  color: var(--tinta-70);
+  color: rgb(239 235 229 / 0.74);
   text-decoration: none;
   transition: color 0.25s;
 }
+
 .colunas a:hover,
-.colunas a:focus-visible {
-  color: var(--freijo-escuro);
+.colunas a:focus-visible,
+.topo:hover,
+.topo:focus-visible {
+  color: var(--luz);
 }
 
 .pe {
   display: flex;
   justify-content: space-between;
+  align-items: flex-end;
   gap: 32px;
-  margin-top: clamp(40px, 6vw, 72px);
+  margin-top: clamp(40px, 6svh, 72px);
   padding-top: 22px;
-  border-top: 1px solid var(--tinta-12);
+  border-top: 1px solid var(--fio);
+}
+
+.legal p {
+  max-width: 62ch;
+  margin: 0 0 4px;
   font-size: 12.5px;
   line-height: 1.55;
-  color: var(--tinta-55);
+  color: rgb(239 235 229 / 0.62);
 }
-.pe p {
-  margin: 0;
+
+.topo {
+  display: inline-flex;
+  align-items: center;
+  gap: 14px;
+  min-height: 44px;
+  flex: none;
+  font-size: 12px;
+  font-weight: 500;
+  letter-spacing: 0.16em;
+  text-transform: uppercase;
+  color: var(--off);
+  text-decoration: none;
+  transition: color 0.25s;
 }
-.pe p:first-child {
-  white-space: nowrap;
+
+/* a seta para cima: um fio com a ponta */
+.seta {
+  position: relative;
+  width: 1px;
+  height: 30px;
+  background: currentColor;
+  transition: transform var(--dur-media) var(--curva-out);
 }
-.pe p:last-child {
-  max-width: 560px;
-  text-align: right;
+
+.seta::before,
+.seta::after {
+  content: '';
+  position: absolute;
+  top: 0;
+  left: 0;
+  width: 7px;
+  height: 1px;
+  background: currentColor;
+  transform-origin: 0 50%;
+}
+
+.seta::before {
+  transform: rotate(135deg);
+}
+
+.seta::after {
+  transform: rotate(45deg);
+}
+
+@media (hover: hover) {
+  .topo:hover .seta {
+    transform: translateY(-4px);
+  }
+}
+
+.rodape :focus-visible {
+  outline-color: var(--luz);
 }
 
 /* a marca de ponta a ponta: o fim da página corta a parte de baixo das letras */
 .nome {
-  max-width: none;
   height: 0.6em;
   margin: clamp(32px, 4vw, 56px) calc(var(--lado) * -1) 0;
   font-family: var(--ff-titulo);
@@ -104,20 +187,16 @@
 }
 
 @media (max-width: 860px) {
-  .topo {
-    flex-direction: column;
+  .contato {
+    grid-template-columns: 1fr;
   }
+
   .colunas {
     grid-template-columns: 1fr 1fr;
   }
+
   .pe {
     flex-direction: column;
-    gap: 12px;
-  }
-  .pe p:first-child {
-    white-space: normal;
-  }
-  .pe p:last-child {
-    text-align: left;
+    align-items: flex-start;
   }
 }

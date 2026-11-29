@@ -1,15 +1,18 @@
 import { test, expect } from './fixtures'
 
-const IDS = ['casa', 'manifesto', 'principios', 'processo', 'ambientes', 'estudio', 'contato']
+const IDS = ['casa', 'manifesto', 'principios', 'processo', 'ambientes', 'estudio', 'perguntas']
 
 test.describe('home: seções institucionais', () => {
-  test('as 7 seções existem na ordem e cada uma tem um h2', async ({ page }) => {
+  test('as 7 seções existem na ordem, cada uma com um h2, e o contato (#contato) fica no rodapé', async ({ page }) => {
     await page.goto('/')
     const ids = await page.locator('main > section[id]').evaluateAll((els) => els.map((e) => e.id))
     expect(ids).toEqual(IDS)
     for (const id of IDS) {
       await expect(page.locator(`#${id} h2`), `#${id} sem h2`).toHaveCount(1)
     }
+    await expect(page.locator('footer #contato h2')).toHaveCount(1)
+    // o convite (cena 7) fecha o <main>, logo antes do rodapé
+    await expect(page.locator('main > section[data-fecho] h2')).toHaveCount(1)
     await expect(page.locator('main')).toHaveCount(1)
     await expect(page.locator('h1')).toHaveCount(1)
   })
@@ -40,7 +43,7 @@ test.describe('home: seções institucionais', () => {
     await page.addInitScript(() => sessionStorage.setItem('amene:intro-seen', '1'))
     await page.goto('/')
     await page.locator('[data-intro-root]').waitFor({ state: 'detached', timeout: 20_000 })
-    const blocos = page.locator('main [data-revela]')
+    const blocos = page.locator('main [data-entrada], footer [data-r]')
     expect(await blocos.count()).toBeGreaterThanOrEqual(3)
     const ops = await blocos.evaluateAll((els) => els.map((e) => getComputedStyle(e).opacity))
     for (const o of ops) expect(o).toBe('1')
@@ -49,7 +52,7 @@ test.describe('home: seções institucionais', () => {
 
   test('entradas dos blocos: escondidos abaixo da tela, aparecem uma vez ao chegar neles', async ({ page }) => {
     await page.goto('/')
-    const titulo = page.locator('#contato [data-revela]').first()
+    const titulo = page.locator('#perguntas h2[data-entrada]')
     await expect.poll(() => titulo.evaluate((e) => getComputedStyle(e).opacity)).toBe('0')
     await titulo.scrollIntoViewIfNeeded()
     await expect.poll(() => titulo.evaluate((e) => getComputedStyle(e).opacity), { timeout: 5_000 }).toBe('1')
