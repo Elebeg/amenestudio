@@ -72,7 +72,7 @@ test.describe('cabeçalhos de cache', () => {
     expect(photo.status()).toBe(200)
     expect(photo.headers()['cache-control'] ?? '').toContain('max-age=86400')
 
-    const texture = await request.get('/textures/stone.webp')
+    const texture = await request.get('/textures/stone-muted.webp')
     expect(texture.headers()['cache-control'] ?? '').toContain('max-age=86400')
   })
 

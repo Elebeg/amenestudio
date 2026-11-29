@@ -7,7 +7,8 @@
 //   entrada/perto-pedra.png          close-up da varanda do Pedra (opcional) -> perto-predio-{2560,1280}
 //   entrada/frente-<id>.(png|jpg)    frente nítida de cada construção (obrigatória; ids em dados.json).
 // Saídas em public/rua/: vista-geral-{2560,1280}.{avif,webp}, vista-geral-acesa-{2560,1280}.webp,
-//   frente-<id>-{2560,1280}.{avif,webp}, frente-<id>-acesa-{2560,1280}.webp, mascara-<id>.png (sem antisserrilhado),
+//   frente-<id>-{2560,1280}.{avif,webp}, frente-<id>-acesa-{2560,1280}.webp e ids.bin (o mapa de ids que o navegador lê).
+// Saídas de conferência em scripts/rua/out/ (não publicadas, fora do git): mascara-<id>.png (sem antisserrilhado) e
 //   ids.png (R = índice + 1). As dimensões e o contorno vêm de src/content/rua/dados.json.
 import sharp from 'sharp'
 import { readFile, writeFile, mkdir, access } from 'node:fs/promises'
@@ -18,6 +19,7 @@ import { rasteriza, mapaDeIds, mapaDeIdsBin } from './mascaras.mjs'
 const raiz = path.resolve(path.dirname(fileURLToPath(import.meta.url)), '..', '..')
 const ENTRADA = path.join(raiz, 'entrada')
 const SAIDA = path.join(raiz, 'public', 'rua')
+const CONFERENCIA = path.join(raiz, 'scripts', 'rua', 'out')
 const dados = JSON.parse(await readFile(path.join(raiz, 'src/content/rua/dados.json'), 'utf8'))
 
 const existe = (p) => access(p).then(() => true, () => false)
@@ -57,8 +59,8 @@ async function acende(buffer) {
   return sharp(out, { raw: { width: info.width, height: info.height, channels: 3 } })
 }
 
-async function grava(nome, img, formato) {
-  const arq = path.join(SAIDA, nome)
+async function grava(nome, img, formato, pasta = SAIDA) {
+  const arq = path.join(pasta, nome)
   const buf = await (formato === 'avif' ? img.avif({ quality: 52, effort: 6 }) : formato === 'png' ? img.png() : img.webp({ quality: 82 })).toBuffer()
   await writeFile(arq, buf)
   console.log(`  ${nome}  ${(buf.length / 1024).toFixed(0)} KB`)
@@ -78,6 +80,7 @@ async function variantes(prefixo, bufferBase, larguraAlvo, comAcesa) {
 }
 
 await mkdir(SAIDA, { recursive: true })
+await mkdir(CONFERENCIA, { recursive: true })
 
 // vista geral real
 const geral = await arquivoDe('rua-geral')
@@ -115,10 +118,10 @@ const { width: W, height: H } = dados.vistaGeral
 console.log('máscaras')
 for (const c of dados.construcoes) {
   const m = rasteriza(c.mascara.poligono, W, H)
-  await grava(`mascara-${c.id}.png`, sharp(Buffer.from(m), { raw: { width: W, height: H, channels: 1 } }), 'png')
+  await grava(`mascara-${c.id}.png`, sharp(Buffer.from(m), { raw: { width: W, height: H, channels: 1 } }), 'png', CONFERENCIA)
 }
 const ids = mapaDeIds(dados.construcoes.map((c) => c.mascara.poligono), W, H)
-await grava('ids.png', sharp(Buffer.from(ids), { raw: { width: W, height: H, channels: 3 } }), 'png')
+await grava('ids.png', sharp(Buffer.from(ids), { raw: { width: W, height: H, channels: 3 } }), 'png', CONFERENCIA)
 // o que o navegador lê: um canal, metade da resolução, sem decodificar imagem (npm run rua:ids refaz só este)
 await writeFile(path.join(SAIDA, 'ids.bin'), mapaDeIdsBin(dados.construcoes.map((c) => c.mascara.poligono), W, H, 2))
 

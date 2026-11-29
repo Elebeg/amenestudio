@@ -199,7 +199,7 @@ function createMaterials() {
     pedra: S({
       name: 'pedra',
       // RepeatWrapping: o espelhamento criava simetrias ("olhos") muito visíveis na pedra
-      // a pedra com a saturação reduzida, já pronta no arquivo (scripts/stone-muted.mjs): nada de canvas na abertura
+      // a pedra com a saturação reduzida, já pronta no arquivo (scripts/crop-textures.mjs): nada de canvas na abertura
       map: photo('/textures/stone-muted.webp', stoneTile, stoneTile * (1215 / 1024), true, THREE.RepeatWrapping),
       bumpMap: photo('/textures/stone-bump.webp', stoneTile, stoneTile * (1215 / 1024), false, THREE.RepeatWrapping),
       bumpScale: 0.9,
