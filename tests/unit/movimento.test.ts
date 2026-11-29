@@ -1,5 +1,5 @@
 import { afterEach, describe, expect, it, vi } from 'vitest'
-import { ATRASO, CURVAS, DUR, ENTRADAS, ESCALONA } from '@/components/revista/movimento'
+import { ATRASO, CURVAS, DUR, ENTRADAS, ESCALONA, ESCALONA_MAX, escalonamento, jaPassou } from '@/components/revista/movimento'
 import { precarregaNoTempoLivre } from '@/components/revista/precarga'
 
 describe('movimento: tempos da casa', () => {
@@ -17,6 +17,21 @@ describe('movimento: tempos da casa', () => {
   it('as seis entradas', () => {
     expect([...ENTRADAS]).toEqual(['h', 'italico', 'p', 'bloco', 'fio', 'foto'])
   })
+
+  it('escalonamento: each por pedaço, total limitado a ESCALONA_MAX', () => {
+    expect(ESCALONA_MAX).toBe(0.9)
+    expect(escalonamento(5, 0.05)).toEqual({ each: 0.05 })
+    expect(escalonamento(18, 0.05)).toEqual({ each: 0.05 }) // 0,9 exato ainda cabe
+    expect(escalonamento(60, 0.05)).toEqual({ amount: 0.9 })
+  })
+})
+
+describe('jaPassou: gatilho já ultrapassado ao ser criado', () => {
+  const st = (progress: number, start: number, scroll: number) => ({ progress, start, scroll: () => scroll })
+  it('antes do marco: espera', () => expect(jaPassou(st(0, 800, 100))).toBe(false))
+  it('rolagem restaurada além do marco: revela', () => expect(jaPassou(st(0, 800, 800))).toBe(true))
+  it('no meio do gatilho: revela', () => expect(jaPassou(st(0.4, 800, 900))).toBe(true))
+  it('peça inteira para trás: revela', () => expect(jaPassou(st(1, 800, 5000))).toBe(true))
 })
 
 /** Image e requestIdleCallback falsos: o teste dispara o tempo livre e as decodificações à mão. */
@@ -26,6 +41,7 @@ function ambiente() {
   const criadas: Array<{ src: string; resolve: () => void; reject: (e: unknown) => void }> = []
   class FakeImage {
     decoding = ''
+    fetchPriority = ''
     private _src = ''
     private ok!: () => void
     private falha!: (e: unknown) => void
@@ -67,7 +83,10 @@ function ambiente() {
 }
 
 describe('precarregaNoTempoLivre', () => {
-  afterEach(() => vi.unstubAllGlobals())
+  afterEach(() => {
+    vi.useRealTimers()
+    vi.unstubAllGlobals()
+  })
 
   it('baixa e decodifica uma por vez, na ordem, só no tempo livre', async () => {
     const amb = ambiente()
@@ -86,6 +105,47 @@ describe('precarregaNoTempoLivre', () => {
     amb.criadas[2].resolve()
     await amb.assenta()
     expect(await amb.tempoLivre()).toBe(false) // fila vazia: nada agendado
+  })
+
+  it('pede baixa prioridade e decodificação assíncrona', async () => {
+    const amb = ambiente()
+    const vistas: Array<{ decoding: string; fetchPriority: string }> = []
+    const Base = globalThis.Image as unknown as new () => { decoding: string; fetchPriority: string }
+    vi.stubGlobal(
+      'Image',
+      class extends Base {
+        constructor() {
+          super()
+          vistas.push(this)
+        }
+      },
+    )
+    precarregaNoTempoLivre(['a.webp'])
+    await amb.tempoLivre()
+    expect(vistas[0]).toMatchObject({ decoding: 'async', fetchPriority: 'low' })
+  })
+
+  it('sem img.decode espera o load', async () => {
+    const amb = ambiente()
+    const imgs: Array<{ src: string; onload: null | (() => void) }> = []
+    vi.stubGlobal(
+      'Image',
+      class {
+        src = ''
+        onload: null | (() => void) = null
+        onerror: null | (() => void) = null
+        constructor() {
+          imgs.push(this)
+        }
+      },
+    )
+    precarregaNoTempoLivre(['a.webp', 'b.webp'])
+    await amb.tempoLivre()
+    expect(amb.ociosos).toHaveLength(0)
+    imgs[0].onload?.()
+    await amb.assenta()
+    await amb.tempoLivre()
+    expect(imgs.map((i) => i.src)).toEqual(['a.webp', 'b.webp'])
   })
 
   it('ignora repetidas e vazias', async () => {
@@ -127,7 +187,6 @@ describe('precarregaNoTempoLivre', () => {
     expect(amb.criadas).toHaveLength(0)
     vi.runOnlyPendingTimers()
     expect(amb.criadas.map((c) => c.src)).toEqual(['a.webp'])
-    vi.useRealTimers()
   })
 
   it('com economia de dados não baixa nada', async () => {

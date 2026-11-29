@@ -26,6 +26,9 @@ const sans = Inter({
   display: "swap",
 });
 
+const SCRIPT_JS =
+  "(function(){var d=document.documentElement;d.setAttribute('data-js','');setTimeout(function(){if(!window.__ameneEntradas)d.removeAttribute('data-js')},6000)})()";
+
 export const metadata: Metadata = {
   metadataBase: new URL(site.url),
   title: { default: `${site.name} · Arquitetura e interiores`, template: "%s · Amene" },
@@ -42,7 +45,13 @@ export const metadata: Metadata = {
 
 export default function RootLayout({ children }: LayoutProps<"/">) {
   return (
-    <html lang="pt-BR" className={`${serif.variable} ${sans.variable}`}>
+    // suppressHydrationWarning: o script abaixo liga data-js no <html> antes da hidratação
+    <html lang="pt-BR" className={`${serif.variable} ${sans.variable}`} suppressHydrationWarning>
+      <head>
+        {/* entradas da página: com JS, as peças [data-entrada] nascem escondidas pelo CSS (sem piscar na hidratação);
+            se o módulo das entradas não carregar em 6 s, o atributo sai e tudo aparece */}
+        <script dangerouslySetInnerHTML={{ __html: SCRIPT_JS }} />
+      </head>
       <body>
         <script
           type="application/ld+json"

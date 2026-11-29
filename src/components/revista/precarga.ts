@@ -25,6 +25,14 @@ const economiaDeDados = () => {
   return Boolean(n?.connection?.saveData)
 }
 
+/** decode() onde existe; senão, espera o load/error (navegadores antigos) */
+function decodifica(img: HTMLImageElement): Promise<void> {
+  if (typeof img.decode === 'function') return img.decode()
+  return new Promise((ok) => {
+    img.onload = img.onerror = () => ok()
+  })
+}
+
 /**
  * Baixa e decodifica `urls` uma por vez, cada uma num tempo livre (`requestIdleCallback`, ou `setTimeout` onde não
  * existe). Uma falha não para a fila. Com economia de dados ligada, não faz nada. Devolve o cancelador: ele tira o
@@ -46,9 +54,10 @@ export function precarregaNoTempoLivre(urls: string[]): () => void {
       if (!url) return
       const img = new Image()
       img.decoding = 'async'
+      // baixa prioridade: nunca disputa banda com o que a tela pede agora
+      ;(img as HTMLImageElement & { fetchPriority?: string }).fetchPriority = 'low'
       img.src = url
-      img
-        .decode()
+      decodifica(img)
         .catch(() => {})
         .then(() => {
           if (fila.length) proxima()

@@ -177,3 +177,11 @@ figure {
     overflow: hidden;
   }
 }
+
+/* entradas da página (src/components/revista): com JS e com movimento, a peça espera escondida até entrar; sem JS,
+   ou se o módulo das entradas não carregar (o script do <head> tira o data-js), tudo fica visível */
+@media (prefers-reduced-motion: no-preference) {
+  html[data-js] [data-entrada]:not([data-entrou]) {
+    opacity: 0;
+  }
+}
