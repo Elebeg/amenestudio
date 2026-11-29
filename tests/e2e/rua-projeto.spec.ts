@@ -163,17 +163,38 @@ test.describe('explorador: projeto e galeria', () => {
       })
     expect((await pintura()).z).toBe('')
     // a âncora atravessa a rua até o fim: o estado salta para a última construção, cuja frente só então começa a
-    // chegar (até lá o repouso mostra o recorte da vista geral, com a rua já fora da tela). "Limpa" é: pintura
-    // oculta ou fora da tela. Sob carga isso leva alguns segundos (no máximo 5 s) e, depois, não pode mudar.
-    const limpa = async () => {
+    // chegar (até lá o repouso mostra o recorte da vista geral, com a rua já fora da tela). Sob carga isso leva
+    // alguns segundos (no máximo 5 s): espera a pintura oculta ou fora da tela e, depois, não pode mudar.
+    const foraOuOculta = async () => {
       const p = await pintura()
       return p.vis === 'hidden' || p.fora
     }
-    await expect.poll(limpa, { timeout: 5_000 }).toBe(true)
+    await expect.poll(foraOuOculta, { timeout: 5_000 }).toBe(true)
     await page.waitForTimeout(500)
-    expect(await limpa()).toBe(true)
+    expect(await foraOuOculta()).toBe(true)
     await expect(page.locator('[data-projeto]')).toBeHidden()
     await expect(page.locator('[data-galeria]')).toBeHidden()
+  }
+
+  /**
+   * "Fora da tela" não basta (passaria sem checar nada): com a rua de volta à vista, a pintura precisa estar oculta
+   * ou transparente de verdade, sem restos da entrada por cima. Rola a rua para a vista, então vai por último.
+   */
+  async function pinturaSemRestos(page: Page) {
+    await page.evaluate(() => document.querySelector('#casa')!.scrollIntoView({ behavior: 'instant' }))
+    await expect
+      .poll(
+        () =>
+          page
+            .locator('section[data-rua] canvas')
+            .first()
+            .evaluate((c: HTMLCanvasElement) => {
+              const cs = getComputedStyle(c)
+              return cs.visibility === 'hidden' || Number(cs.opacity) === 0
+            }),
+        { timeout: 5_000 },
+      )
+      .toBe(true)
   }
 
   for (const como of ['voltar do navegador', 'âncora da nav'] as const) {
@@ -201,6 +222,7 @@ test.describe('explorador: projeto e galeria', () => {
         await expect
           .poll(() => page.evaluate(() => document.querySelector('#processo')!.getBoundingClientRect().top))
           .toBeLessThan(200)
+      await pinturaSemRestos(page)
     })
   }
 

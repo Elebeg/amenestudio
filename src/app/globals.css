@@ -15,7 +15,7 @@
   --salvia: #8a9a86;
   --tinta: #1c1916;
   --tinta-70: rgba(28, 25, 22, 0.72);
-  --tinta-55: rgba(28, 25, 22, 0.68);
+  --tinta-55: rgba(28, 25, 22, 0.62);
   --tinta-12: rgba(28, 25, 22, 0.12);
   /* superfície clara um tom acima do fundo (campos, cartões) */
   --papel: #f7f4ef;
@@ -161,7 +161,8 @@ figure {
 }
 
 /* Fallback de entrada para navegadores sem View Transitions: CSS puro, sem flash. */
-@keyframes page-enter-in { from { opacity: 0; transform: translateY(16px); } }
+/* só desliza (sem partir de opacidade 0): a capa já conta como candidata a LCP no primeiro quadro */
+@keyframes page-enter-in { from { transform: translateY(16px); } }
 @supports not (view-transition-name: none) {
   .page-enter { animation: page-enter-in 0.8s ease-out both; }
 }

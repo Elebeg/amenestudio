@@ -23,6 +23,10 @@ async function entraNoPedra(page: Page) {
   await expect(rua(page)).toHaveAttribute('data-explorador-ocupado', 'false', { timeout: 90_000 })
 }
 
+// WebGL por software (SwiftShader) é pesado: com vários workers a entrada passa dos 90 s. Os testes deste arquivo
+// rodam um após o outro (serial); em máquina carregada, rode o arquivo com --workers=1.
+test.describe.configure({ mode: 'serial' })
+
 test.describe('explorador: maquete 3D', () => {
   test.use({ reducedMotion: 'no-preference' })
   // um canvas por vez: WebGL por software é pesado
