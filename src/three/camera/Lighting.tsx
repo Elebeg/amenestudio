@@ -1,6 +1,6 @@
 'use client'
 
-import { useEffect, useMemo, useRef, useState } from 'react'
+import { useEffect, useMemo, useRef, useState, type RefObject } from 'react'
 import * as THREE from 'three'
 import { useFrame, useThree } from '@react-three/fiber'
 import { EffectComposer, N8AO, ToneMapping } from '@react-three/postprocessing'
@@ -37,6 +37,8 @@ type Props = {
   quality: 'high' | 'low'
   /** Fundo fixo (o explorador da rua usa a noite azul), no lugar do fundo de cada clima. */
   fundo?: string
+  /** o compositor do pós-processamento (a maquete pré-compila os shaders dele) */
+  compositorRef?: RefObject<unknown>
 }
 
 /**
@@ -48,7 +50,7 @@ type Props = {
  * A troca é um cross-fade de ~1 s (instantâneo com reduced-motion). As luzes pontuais só
  * existem enquanto a noite está visível: assim os shaders da manhã não pagam por elas.
  */
-export function Lighting({ lighting, reducedMotion, quality, fundo }: Props) {
+export function Lighting({ lighting, reducedMotion, quality, fundo, compositorRef }: Props) {
   const get = useThree((s) => s.get)
   const invalidate = useThree((s) => s.invalidate)
   const hemi = useRef<THREE.HemisphereLight>(null)
@@ -147,8 +149,8 @@ export function Lighting({ lighting, reducedMotion, quality, fundo }: Props) {
         ))}
       {/* low: sem pós-processamento (o renderer aplica o tone mapping ACES do Canvas) */}
       {quality === 'high' && (
-        <EffectComposer multisampling={4}>
-          <N8AO ref={ao as never} aoRadius={0.6} intensity={MANHA.ao} distanceFalloff={0.6} quality="medium" />
+        <EffectComposer ref={compositorRef as never} multisampling={4}>
+          <N8AO ref={ao as never} aoRadius={0.6} intensity={MANHA.ao} distanceFalloff={0.6} quality="medium" halfRes />
           <ToneMapping mode={ToneMappingMode.ACES_FILMIC} />
         </EffectComposer>
       )}

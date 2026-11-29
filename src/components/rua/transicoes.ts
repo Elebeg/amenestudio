@@ -164,9 +164,20 @@ export type PonteMaquete = {
   aoFalhar(f: (() => void) | null): void
 }
 
-export function criaPonte(pode3d: boolean, montar: () => void) {
+/** `pode3d` pode ser uma função: a sonda de WebGL (um contexto novo, ~80 ms num aparelho comum) só roda na primeira
+ * pergunta, fora da carga */
+export function criaPonte(pode3d: boolean | (() => boolean), montar: () => void) {
   let api: PoseApi | null = null
-  let falhou = !pode3d
+  let sondado = typeof pode3d === 'boolean'
+  let falhouJa = typeof pode3d === 'boolean' ? !pode3d : false
+  const fn = typeof pode3d === 'function' ? pode3d : null
+  const falhouAgora = () => {
+    if (!sondado && fn) {
+      sondado = true
+      falhouJa = falhouJa || !fn()
+    }
+    return falhouJa
+  }
   let pedido = false
   const esperando = new Set<(a: PoseApi | null) => void>()
   let chegou: (() => void) | null = null
@@ -177,16 +188,16 @@ export function criaPonte(pode3d: boolean, montar: () => void) {
   }
   const ponte: PonteMaquete & { pronta(a: PoseApi): void; falha(): void } = {
     get pode3d() {
-      return !falhou
+      return !falhouAgora()
     },
     pede() {
-      if (pedido || falhou) return
+      if (pedido || falhouAgora()) return
       pedido = true
       montar()
     },
-    api: () => (falhou ? null : api),
+    api: () => (falhouAgora() ? null : api),
     espera(ms) {
-      if (falhou) return Promise.resolve(null)
+      if (falhouAgora()) return Promise.resolve(null)
       if (api) return Promise.resolve(api)
       return new Promise((res) => {
         esperando.add(res)
@@ -202,13 +213,14 @@ export function criaPonte(pode3d: boolean, montar: () => void) {
       caiu = f
     },
     pronta(a) {
-      if (falhou) return
+      if (falhouAgora()) return
       api = a
       avisa()
       chegou?.()
     },
     falha() {
-      falhou = true
+      sondado = true
+      falhouJa = true
       api = null
       avisa()
       caiu?.()
@@ -339,7 +351,9 @@ export function criaExplorador(refs: ExploradorRefs, op: Opcoes) {
   const ctl = new AbortController()
   const sinal = { signal: ctl.signal }
 
-  const notifica = () =>
+  const notifica = () => {
+    // o cursor de espera (rua.module.css) responde já, sem esperar o React aplicar o estado
+    refs.raiz.dataset.exploradorOcupado = st.ocupado ? 'true' : 'false'
     op.aoMudar({
       estado: st.estado,
       ocupado: st.ocupado,
@@ -348,6 +362,7 @@ export function criaExplorador(refs: ExploradorRefs, op: Opcoes) {
       foto,
       modo: modo3d ? '3d' : 'imagem',
     })
+  }
   const W = () => motor.vp().w
   const H = () => motor.vp().h
   const vp = () => motor.vp()
@@ -506,7 +521,8 @@ export function criaExplorador(refs: ExploradorRefs, op: Opcoes) {
     borra: number
   }
   function pintaZoom(f: Fonte, pt: Perto | null, q1: Quadro, z: Z) {
-    const d = motor.pintor.mede()
+    // no meio do zoom, menos pixels (o canvas é esticado pelo CSS); parado na varanda ou na fachada, resolução cheia
+    const d = motor.pintor.mede(z.u > 0 && z.u < 1)
     const qf = interpola(f.q0, q1, z.u, vp())
     ctx.setTransform(1, 0, 0, 1, 0, 0)
     ctx.globalAlpha = 1

@@ -15,6 +15,20 @@ import s from './rua.module.css'
 
 const CORTE = corteFixo as CorteFixo
 
+// O chunk da maquete (three, R3F, pós) chega no tempo livre quando a rua para numa construção com projeto: o primeiro
+// "Entrar no projeto" já não espera a rede nem a avaliação do módulo. Na carga inicial ele continua fora.
+let maquetePedida = false
+function precarregaMaquete(pode3d: () => boolean) {
+  if (maquetePedida) return
+  maquetePedida = true
+  // a sonda de WebGL e o import, os dois no tempo livre (e nada se não houver 3D)
+  const vai = () => {
+    if (pode3d()) void import('@/three/camera/MaqueteScene').catch(() => (maquetePedida = false))
+  }
+  if ('requestIdleCallback' in window) requestIdleCallback(vai, { timeout: 2500 })
+  else setTimeout(vai, 600)
+}
+
 // a vista geral cobre a tela (2:1): em tela mais larga que 2:1 ela tem a largura da tela, senão o dobro da altura
 const TAMANHOS = '(min-aspect-ratio: 2/1) 100vw, 200vh'
 
@@ -66,13 +80,17 @@ export function Rua({ itens, geral, onEntrar }: Props) {
 
   useEffect(() => {
     const reduzido = matchMedia('(prefers-reduced-motion: reduce)').matches
-    // a maquete 3D: WebGL utilizável (tier ≠ none) e sem movimento reduzido; senão a imagem fixa do corte
-    const tier = detectTierInBrowser()
-    const quality = matchMedia('(pointer: coarse)').matches || tier === 'low' ? 'low' : 'high'
-    const pt = criaPonte(!reduzido && tier !== 'none', () => {
-      const vp = { w: palco.current!.clientWidth, h: palco.current!.clientHeight }
-      setCom3d({ inicial: poseCorte({ x: 0, y: 0, w: vp.w, h: vp.h }, vp), quality })
-    })
+    // a maquete 3D: WebGL utilizável (tier ≠ none) e sem movimento reduzido; senão a imagem fixa do corte. A sonda
+    // (um contexto WebGL) roda só na primeira pergunta da ponte, quando a rua para no Pedra: fora da carga
+    const pt = criaPonte(
+      () => !reduzido && detectTierInBrowser() !== 'none',
+      () => {
+        const tier = detectTierInBrowser()
+        const quality = matchMedia('(pointer: coarse)').matches || tier === 'low' ? 'low' : 'high'
+        const vp = { w: palco.current!.clientWidth, h: palco.current!.clientHeight }
+        setCom3d({ inicial: poseCorte({ x: 0, y: 0, w: vp.w, h: vp.h }, vp), quality })
+      },
+    )
     ponte.current = pt
     const m = criaMotor(
       {
@@ -98,7 +116,10 @@ export function Rua({ itens, geral, onEntrar }: Props) {
         aoMudar: (v) => {
           setVis(v)
           // a construção com projeto parou na tela: a imagem de perto já pode vir
-          if (v.foco !== null && !v.animando && itens[v.foco].entravel) explorador.current?.prepara(v.foco)
+          if (v.foco !== null && !v.animando && itens[v.foco].entravel) {
+            explorador.current?.prepara(v.foco)
+            precarregaMaquete(() => !!ponte.current?.pode3d)
+          }
         },
         aoEntrar: (i) => {
           const id = itens[i].id
