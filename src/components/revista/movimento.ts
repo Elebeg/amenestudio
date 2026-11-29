@@ -143,6 +143,12 @@ function tiraCorte(el: Alvo) {
   el.style.removeProperty('overflow')
 }
 
+const cssEsconde = (el: Element) =>
+  typeof document !== 'undefined' &&
+  document.documentElement.hasAttribute('data-js') &&
+  el.hasAttribute('data-entrada') &&
+  !el.hasAttribute('data-entrou')
+
 /**
  * Estado de espera, antes do marco: a peça fica invisível (só opacity, sem dividir nada; o texto segue na árvore de
  * acessibilidade). O fio nasce encolhido; a foto nasce com a imagem de dentro na diagonal, dentro da moldura.
@@ -152,6 +158,11 @@ export function estadoInicial(el: Element, tipo: Entrada): void {
   const alvo = el as Alvo
   // o JS assumiu a peça: o CSS desliga a revelação de reserva (animation: none), para ela não brigar com a entrada
   alvo.setAttribute(SOB_JS, '')
+  // Peça que o CSS já esconde (globals.css: html[data-js] [data-entrada]:not([data-entrou]) { opacity: 0 }): nada
+  // de gsap.set na montagem. Cada entrada parte do seu próprio início (fromTo), e a moldura da foto ganha o corte
+  // no momento de entrar. Só a peça fora dessa regra (o rodapé, com data-r; uma peça que já entrou e vai entrar de
+  // novo, como a troca do slider e das abas) recebe o estado inicial em linha.
+  if (cssEsconde(alvo)) return
   if (tipo === 'fio') gsap.set(alvo, inicioDe('fio'))
   else if (tipo === 'foto') {
     garanteCorte(alvo)

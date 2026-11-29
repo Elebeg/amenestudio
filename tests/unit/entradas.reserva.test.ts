@@ -59,4 +59,20 @@ describe('reserva só de CSS', () => {
     expect(SOB_JS).toBe('data-entrada-js')
     expect(p.hasAttribute(SOB_JS)).toBe(true)
   })
+
+  it('com o CSS escondendo (html[data-js], peça sem data-entrou), estadoInicial não escreve estilo em linha', () => {
+    vi.stubGlobal('matchMedia', (q: string) => ({ matches: false, media: q, addEventListener() {}, removeEventListener() {} }))
+    document.documentElement.setAttribute('data-js', '')
+    document.body.innerHTML = '<p data-entrada="p">texto</p><p data-r="p">rodapé</p><p data-entrada="p" data-entrou>de novo</p>'
+    const [p, r, de] = Array.from(document.querySelectorAll('p'))
+    estadoInicial(p, 'p')
+    estadoInicial(r, 'p')
+    estadoInicial(de, 'p')
+    expect(p.getAttribute('style')).toBeNull()
+    expect(p.hasAttribute(SOB_JS)).toBe(true)
+    // fora da regra do CSS: o estado inicial vem em linha, como antes
+    expect(r.style.opacity).toBe('0')
+    expect(de.style.opacity).toBe('0')
+    document.documentElement.removeAttribute('data-js')
+  })
 })
