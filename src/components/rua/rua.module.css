@@ -329,6 +329,13 @@
     color 0.25s var(--ease);
 }
 
+/* área de toque de 44 px de altura (a marca desenha 40): só o alvo cresce, o desenho não */
+.marca::before {
+  content: '';
+  position: absolute;
+  inset: min(0px, calc((100% - 44px) / 2)) 0;
+}
+
 .marca::after {
   content: '';
   position: absolute;
@@ -459,8 +466,16 @@
     margin: 0;
   }
 
+  /* 44 px de largura por marca para o dedo; o número fica no centro e o sublinhado mantém a medida de antes */
   .marca {
+    justify-content: center;
+    min-width: 44px;
     padding: 0 7px;
+  }
+
+  .marca::after {
+    left: calc(50% - 5.5px);
+    right: calc(50% - 5.5px);
   }
 
   .marca[aria-current] .marcaRotulo {

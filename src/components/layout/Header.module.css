@@ -212,6 +212,21 @@
   }
 }
 
+/* abaixo de 1020 px, "Menu" e "Contato" são alvos de toque: a área cresce até 44 px de altura
+   por um pseudo-elemento, sem mudar o desenho da pílula */
+@media (max-width: 1020px) {
+  .cta,
+  .menu {
+    position: relative;
+  }
+  .cta::before,
+  .menu::before {
+    content: '';
+    position: absolute;
+    inset: min(0px, calc((100% - 44px) / 2)) 0;
+  }
+}
+
 @media (prefers-reduced-motion: reduce) {
   .pilula,
   .cta,
