@@ -10,7 +10,12 @@
     "test": "vitest run",
     "test:e2e": "playwright test",
     "photos": "node scripts/optimize-photos.mjs",
-    "textures": "node scripts/crop-textures.mjs"
+    "textures": "node scripts/crop-textures.mjs",
+    "rua:prepara": "node scripts/rua/prepara.mjs",
+    "rua:ids": "node scripts/rua/ids.mjs",
+    "rua:conferencia": "node scripts/rua/conferencia.mjs",
+    "rua:maquete": "node scripts/rua/maquete-corte.mjs",
+    "check:publicar": "vitest run --config vitest.publicar.config.ts"
   },
   "dependencies": {
     "@gsap/react": "2.1.2",
@@ -23,6 +28,7 @@
     "next": "16.4.6",
     "react": "19.3.1",
     "react-dom": "19.3.1",
+    "sharp": "0.35.5",
     "three": "0.187.0",
     "zod": "4.6.7"
   },
@@ -34,7 +40,7 @@
     "@types/three": "0.187.0",
     "eslint": "^9",
     "eslint-config-next": "16.4.6",
-    "sharp": "0.35.5",
+    "jsdom": "31.0.1",
     "typescript": "^5",
     "vitest": "5.1.0"
   }

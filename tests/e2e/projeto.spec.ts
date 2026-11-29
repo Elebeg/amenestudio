@@ -1,4 +1,4 @@
-import { test, expect } from '@playwright/test'
+import { test, expect } from './fixtures'
 
 test('página do projeto: 200, h1 com o nome e um h2 por cômodo', async ({ page }) => {
   const res = await page.goto('/projetos/apartamento-pedra')
@@ -6,12 +6,11 @@ test('página do projeto: 200, h1 com o nome e um h2 por cômodo', async ({ page
   await expect(page.locator('main')).toHaveCount(1)
   await expect(page.locator('h1')).toHaveCount(1)
   await expect(page.locator('h1')).toHaveText('Apartamento Pedra')
-  // 8 cômodos no conteúdo
-  await expect(page.locator('main h2')).toHaveCount(8)
-  await expect(page.getByRole('link', { name: /contato|conversar/i }).first()).toHaveAttribute(
-    'href',
-    '/#contato',
-  )
+  // 7 cômodos no conteúdo (4 quartos)
+  await expect(page.locator('main h2')).toHaveCount(7)
+  // o chamado leva ao formulário do rodapé desta mesma página
+  await expect(page.getByRole('link', { name: 'Conversar sobre o seu projeto' })).toHaveAttribute('href', '#contato')
+  await expect(page.locator('footer #contato')).toHaveCount(1)
 })
 
 test('página do projeto: sem rolagem horizontal em 375px', async ({ page }) => {

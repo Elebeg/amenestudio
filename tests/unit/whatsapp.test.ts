@@ -1,5 +1,6 @@
 import { describe, it, expect } from 'vitest'
-import { buildLeadMessage, buildWhatsAppUrl, leadSchema } from '@/lib/whatsapp'
+import { buildLeadMessage, buildWhatsAppUrl } from '@/lib/whatsapp'
+import { leadSchema } from '@/lib/leadSchema'
 
 const lead = { nome: 'José & Maria #1 🏡', tipo: 'Outro', cidade: 'São José', metragem: 120 } as const
 

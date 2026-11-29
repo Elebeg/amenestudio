@@ -1,0 +1,276 @@
+/*
+ * Cena 5 · O estúdio. Base (celular, movimento reduzido, sem JS): uma foto só cobrindo a tela, com o nome no alto e
+ * o texto, a ficha e o botão embaixo, claros sobre o véu. Computador com JS e movimento: a seção é longa e a tela
+ * fica presa; a foto vem da moldura com as duas janelas (EstudioJanelas.tsx), que cresce até cobrir a tela.
+ * Logo depois dos ambientes (com JS e movimento), a seção sobe por cima deles em arco: margem negativa de
+ * --arco-subida (globals.css, a mesma que entra na altura dos ambientes) e a borda de cima em semicírculo. O
+ * overflow: clip corta as janelas e a foto pelo arco, sem criar contêiner de rolagem (o sticky continua valendo).
+ */
+
+.cena {
+  position: relative;
+  z-index: 2;
+  overflow: clip;
+  background: var(--off);
+  color: var(--off);
+}
+
+@media (prefers-reduced-motion: no-preference) {
+  :global(html[data-js]) :global([data-cena='ambientes']) + .cena {
+    margin-top: calc(-1 * var(--arco-subida));
+    border-radius: 50vw 50vw 0 0;
+  }
+}
+
+.tela {
+  position: relative;
+  display: flex;
+  flex-direction: column;
+  justify-content: space-between;
+  gap: 40px;
+  min-height: 125svh;
+  padding: calc(var(--header-h) + 3svh) var(--lado) calc(28px + env(safe-area-inset-bottom));
+  overflow: clip;
+}
+
+/* ---------- a foto ---------- */
+
+.fotoCel,
+.moldura {
+  position: absolute;
+  margin: 0;
+}
+
+.fotoCel {
+  inset: 0;
+  background: var(--pedra);
+}
+
+.fotoCel img,
+.img img {
+  display: block;
+  width: 100%;
+  height: 100%;
+  object-fit: cover;
+}
+
+/* a moldura só existe no computador com movimento (abaixo) */
+.moldura {
+  display: none;
+}
+
+.veu {
+  position: absolute;
+  inset: 0;
+  pointer-events: none;
+  background:
+    linear-gradient(rgb(15 22 32 / 0.42), rgb(15 22 32 / 0) 38%),
+    linear-gradient(rgb(15 22 32 / 0) 45%, rgb(15 22 32 / 0.62));
+}
+
+/* ---------- o texto ---------- */
+
+.textos {
+  position: relative;
+  z-index: 2;
+  display: contents;
+}
+
+.topo,
+.pe {
+  position: relative;
+  z-index: 2;
+}
+
+.nome {
+  margin: 0;
+  /* a medida exata vem do JS (ocupa a largura); este é o valor antes dela */
+  font-family: var(--ff-titulo);
+  font-size: 27vw;
+  font-weight: 400;
+  line-height: 0.78;
+  letter-spacing: -0.01em;
+  text-transform: uppercase;
+  text-align: center;
+  white-space: nowrap;
+}
+
+.sub {
+  margin: 1.4em auto 0;
+  max-width: 34ch;
+  font-family: var(--ff-titulo);
+  font-size: clamp(20px, 2vw, 30px);
+  font-style: italic;
+  line-height: 1.15;
+  text-align: center;
+}
+
+.pe {
+  display: grid;
+  gap: 22px;
+}
+
+.corpo p {
+  margin: 0 0 12px;
+  max-width: 46ch;
+  font-size: 15.5px;
+  line-height: 1.6;
+}
+
+.ficha {
+  display: grid;
+  margin: 0;
+}
+
+.ficha div {
+  display: grid;
+  grid-template-columns: 7.5em 1fr;
+  gap: 12px;
+  padding: 10px 0;
+  border-top: 1px solid var(--fio-forte);
+}
+
+.ficha dt {
+  font-size: 12px;
+  font-weight: 500;
+  letter-spacing: 0.14em;
+  text-transform: uppercase;
+  line-height: 1.6;
+  opacity: 0.82;
+}
+
+.ficha dd {
+  margin: 0;
+  font-size: 15px;
+}
+
+.botao {
+  justify-self: start;
+  display: inline-flex;
+  align-items: center;
+  min-height: 52px;
+  padding: 0 28px;
+  border: 1px solid var(--fio-forte);
+  border-radius: 999px;
+  color: var(--off);
+  font-size: 14px;
+  font-weight: 500;
+  text-decoration: none;
+  transition:
+    background-color 0.3s var(--ease),
+    color 0.3s var(--ease),
+    border-color 0.3s var(--ease);
+}
+
+@media (hover: hover) {
+  .botao:hover {
+    border-color: var(--off);
+    background: var(--off);
+    color: var(--tinta);
+  }
+}
+
+.botao:focus-visible {
+  outline-color: var(--off);
+}
+
+/* celular com movimento: o arco corta o alto da foto; o nome desce para dentro dele */
+@media (prefers-reduced-motion: no-preference) and (max-width: 991.98px) {
+  :global(html[data-js]) :global([data-cena='ambientes']) + .cena .tela {
+    padding-top: max(calc(var(--header-h) + 3svh), 26vw);
+  }
+}
+
+/* ---------- computador ---------- */
+
+@media (min-width: 992px) {
+  .tela {
+    min-height: 100svh;
+    padding-bottom: clamp(32px, 6svh, 64px);
+  }
+
+  .pe {
+    grid-template-columns: minmax(0, 1.25fr) minmax(0, 1fr) auto;
+    align-items: end;
+    gap: clamp(28px, 4vw, 64px);
+  }
+
+  .corpo p:last-child {
+    margin-bottom: 0;
+  }
+
+  .botao {
+    justify-self: end;
+  }
+}
+
+/* ---------- computador com JS e movimento: a tela presa e as janelas ---------- */
+
+@media (prefers-reduced-motion: no-preference) and (min-width: 992px) {
+  /* a subida e a fusão das janelas, a moldura crescendo (ROLAGEM, janelas.ts) e o tempo de ler com a tela presa */
+  :global(html[data-js]) .cena {
+    height: calc(100svh + 240svh);
+  }
+
+  :global(html[data-js]) .tela {
+    position: sticky;
+    top: 0;
+    height: 100svh;
+    min-height: 0;
+  }
+
+  :global(html[data-js]) .fotoCel {
+    display: none;
+  }
+
+  /* o tamanho final (CRESCE × as duas janelas juntas, 56vw × 60svh): cobre a tela com sobra; nasce em 1/1,9 */
+  :global(html[data-js]) .moldura {
+    display: block;
+    left: -3.2vw;
+    top: -7svh;
+    width: 106.4vw;
+    height: 114svh;
+    transform: scale(0.5263);
+    will-change: transform;
+  }
+
+  :global(html[data-js]) .veu {
+    opacity: 0;
+  }
+}
+
+.janela {
+  position: absolute;
+  top: 0;
+  width: 50%;
+  height: 100%;
+  overflow: hidden;
+  background: var(--pedra);
+}
+
+.esq {
+  left: 0;
+}
+
+.dir {
+  left: 50%;
+}
+
+/* a imagem de cada janela tem o tamanho da moldura inteira: as duas metades formam a mesma foto */
+.img {
+  position: absolute;
+  top: 0;
+  width: 200%;
+  height: 100%;
+}
+
+/* o desnível e a fresta iniciais vêm do JS (yPercent/xPercent: um translate de CSS viraria x/y em px no GSAP e
+   somaria com eles); antes da hidratação a moldura já nasce pequena, em 1/1,9 */
+
+.esq .img {
+  left: 0;
+}
+
+.dir .img {
+  left: -100%;
+}

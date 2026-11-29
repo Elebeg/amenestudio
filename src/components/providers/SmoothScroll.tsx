@@ -17,6 +17,13 @@ export { useLenis }
 export function SmoothScroll({ children }: { children: ReactNode }) {
   const lenisRef = useRef<LenisRef>(null)
 
+  // o Safari do iOS só aplica :active (o estado pressionado dos botões) se a página escuta touchstart
+  useEffect(() => {
+    const nada = () => {}
+    document.addEventListener('touchstart', nada, { passive: true })
+    return () => document.removeEventListener('touchstart', nada)
+  }, [])
+
   useEffect(() => {
     const mq = window.matchMedia('(prefers-reduced-motion: reduce)')
     let destroyed = false

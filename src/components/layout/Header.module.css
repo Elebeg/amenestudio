@@ -1,16 +1,239 @@
-.header { position: fixed; inset: 0 0 auto 0; z-index: 50; display: flex; align-items: center; justify-content: space-between; padding: 1rem 1.5rem; color: var(--fg, #1C1916); background: transparent; border-bottom: 1px solid transparent; transition: background-color 0.3s ease, border-color 0.3s ease; }
-.header[data-scrolled='true'] { background: var(--bg); border-bottom-color: var(--line); }
-@media (prefers-reduced-motion: reduce) { .header { transition: none; } }
-.logo { font-family: var(--font-display), serif; font-size: 1.5rem; letter-spacing: 0.3em; color: inherit; text-decoration: none; }
-.nav ul { display: flex; gap: 1.5rem; list-style: none; margin: 0; padding: 0; }
-.nav li { flex-shrink: 0; }
-.nav a { color: inherit; text-decoration: none; font-size: 0.875rem; letter-spacing: 0.08em; }
-.nav a:hover, .nav a:focus-visible { color: var(--accent, #B5651D); }
-@media (max-width: 640px) {
-  .header { flex-wrap: wrap; row-gap: 0.35rem; padding: 0.75rem 1rem; }
-  .logo { font-size: 1.25rem; }
-  .nav { width: 100%; min-width: 0; overflow-x: auto; scrollbar-width: none; }
-  .nav::-webkit-scrollbar { display: none; }
-  .nav ul { justify-content: space-between; gap: 0.5rem; }
-  .nav a { font-size: 0.75rem; letter-spacing: 0.04em; white-space: nowrap; display: inline-block; padding: 0.25rem 0; }
+/* As pílulas do Arbo (nav.css): vidro claro sobre a página, vidro escuro sobre a rua. */
+
+.header {
+  position: fixed;
+  inset: 12px 0 auto;
+  z-index: 50;
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 16px;
+  padding: 0 clamp(16px, 3.2vw, 48px);
+  /* o vão entre as pílulas deixa a rua livre: o hover nas construções passa por ele */
+  pointer-events: none;
+}
+
+.pilula {
+  position: relative;
+  height: 56px;
+  display: flex;
+  align-items: center;
+  border-radius: 999px;
+  color: var(--tinta);
+  background: rgba(247, 244, 239, 0.74);
+  backdrop-filter: blur(10px);
+  -webkit-backdrop-filter: blur(10px);
+  box-shadow: inset 0 0 0 1px rgba(28, 25, 22, 0.1);
+  pointer-events: auto;
+  transition:
+    background-color 0.4s var(--ease),
+    color 0.4s var(--ease),
+    box-shadow 0.4s var(--ease);
+}
+
+:global(html[data-sobre-rua]:not([data-sobre-arco])) .pilula {
+  color: var(--off);
+  background: rgba(12, 18, 26, 0.42);
+  box-shadow: inset 0 0 0 1px rgba(239, 235, 229, 0.2);
+}
+
+.marca {
+  gap: 16px;
+  padding: 0 24px;
+}
+
+.logo {
+  font-family: var(--ff-titulo);
+  font-size: 22px;
+  line-height: 1;
+  letter-spacing: 0.3em;
+  margin-right: -0.3em;
+  color: inherit;
+  text-decoration: none;
+}
+
+.local {
+  padding-left: 16px;
+  border-left: 1px solid currentColor;
+  border-left-color: color-mix(in srgb, currentColor 22%, transparent);
+  font-size: 12.5px;
+  line-height: 1.3;
+  white-space: nowrap;
+  opacity: 0.74;
+}
+
+.links {
+  padding: 0 9px 0 26px;
+}
+.links ul {
+  display: flex;
+  align-items: center;
+  gap: 22px;
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+.links a {
+  color: inherit;
+  text-decoration: none;
+  font-size: 14px;
+  font-weight: 500;
+}
+.item a {
+  opacity: 0.82;
+  transition: opacity 0.3s;
+}
+.item a:hover,
+.item a:focus-visible {
+  opacity: 1;
+}
+
+.cta {
+  display: inline-flex;
+  align-items: center;
+  height: 38px;
+  padding: 0 18px;
+  border-radius: 999px;
+  background: var(--tinta);
+  color: var(--off) !important;
+  transition:
+    background-color 0.3s var(--ease),
+    transform 0.3s var(--ease);
+}
+.cta:hover {
+  background: var(--freijo-escuro);
+  transform: scale(1.03);
+}
+:global(html[data-sobre-rua]:not([data-sobre-arco])) .cta {
+  background: var(--off);
+  color: var(--tinta) !important;
+}
+:global(html[data-sobre-rua]:not([data-sobre-arco])) .cta:hover {
+  background: #fff;
+}
+
+/* tablet: a navegação recolhe, fica o contato (como no Arbo) */
+/* "Menu" e o painel só existem abaixo de 1020 px */
+.menuItem,
+.painel {
+  display: none;
+}
+
+.menu {
+  height: 38px;
+  padding: 0 16px;
+  border: 0;
+  border-radius: 999px;
+  background: transparent;
+  color: inherit;
+  font: inherit;
+  font-size: 14px;
+  font-weight: 500;
+  cursor: pointer;
+  box-shadow: inset 0 0 0 1px color-mix(in srgb, currentColor 22%, transparent);
+}
+
+@media (max-width: 1020px) {
+  .item {
+    display: none;
+  }
+  .menuItem {
+    display: list-item;
+  }
+  .links {
+    padding: 0 9px;
+  }
+  .links ul {
+    gap: 8px;
+  }
+  /* o painel: um cartão de vidro sob a pílula, com os links grandes */
+  .painel:not([hidden]) {
+    display: block;
+    position: absolute;
+    top: calc(100% + 8px);
+    right: 0;
+    min-width: 220px;
+    padding: 10px;
+    border-radius: 22px;
+    background: rgba(247, 244, 239, 0.96);
+    color: var(--tinta);
+    box-shadow:
+      inset 0 0 0 1px rgba(28, 25, 22, 0.1),
+      0 12px 32px rgba(7, 11, 17, 0.18);
+  }
+  :global(html[data-sobre-rua]:not([data-sobre-arco])) .painel:not([hidden]) {
+    background: var(--vidro);
+    color: var(--off);
+    box-shadow: inset 0 0 0 1px rgba(239, 235, 229, 0.2);
+  }
+  .painel ul {
+    display: grid;
+    gap: 2px;
+  }
+  .painel a {
+    display: flex;
+    align-items: center;
+    min-height: 46px;
+    padding: 0 16px;
+    border-radius: 14px;
+    font-size: 16px;
+  }
+  .painel a:hover,
+  .painel a:focus-visible {
+    background: color-mix(in srgb, currentColor 8%, transparent);
+  }
+}
+
+@media (max-width: 760px) {
+  .header {
+    inset: 8px 0 auto;
+    padding: 0 10px;
+  }
+  .pilula {
+    height: 46px;
+  }
+  .marca {
+    padding: 0 18px;
+  }
+  .links {
+    padding: 0 6px;
+  }
+  .logo {
+    font-size: 18px;
+  }
+  .local {
+    display: none;
+  }
+  .cta,
+  .menu {
+    height: 34px;
+    padding: 0 14px;
+    font-size: 13px;
+  }
+}
+
+/* abaixo de 1020 px, "Menu" e "Contato" são alvos de toque: a área cresce até 44 px de altura
+   por um pseudo-elemento, sem mudar o desenho da pílula */
+@media (max-width: 1020px) {
+  .cta,
+  .menu {
+    position: relative;
+  }
+  .cta::before,
+  .menu::before {
+    content: '';
+    position: absolute;
+    inset: min(0px, calc((100% - 44px) / 2)) 0;
+  }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .pilula,
+  .cta,
+  .item a {
+    transition: none;
+  }
+  .cta:hover {
+    transform: none;
+  }
 }

@@ -21,3 +21,7 @@ next-env.d.ts
 test-results/
 playwright-report/
 /tmp-app/
+
+# entradas do cliente (imagens originais) e saídas de conferência da rua
+/entrada/
+/scripts/rua/out/

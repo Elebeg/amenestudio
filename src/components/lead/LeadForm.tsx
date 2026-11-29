@@ -3,7 +3,7 @@
 import { useState } from 'react'
 import { site } from '@/config/site'
 import { track } from '@/lib/analytics'
-import { TIPOS, buildWhatsAppUrl, leadSchema } from '@/lib/whatsapp'
+import { TIPOS, buildWhatsAppUrl } from '@/lib/whatsapp'
 import s from './LeadForm.module.css'
 
 type Campo = 'nome' | 'tipo' | 'cidade' | 'metragem'
@@ -12,7 +12,11 @@ type Erros = Partial<Record<Campo, string>>
 
 const CAMPOS: Campo[] = ['nome', 'tipo', 'cidade', 'metragem']
 
-function validar(valores: Valores) {
+// o zod chega só quando o formulário é usado (o primeiro foco já começa a buscá-lo): fora da carga da página
+const esquema = () => import('@/lib/leadSchema').then((m) => m.leadSchema)
+
+async function validar(valores: Valores) {
+  const leadSchema = await esquema()
   const r = leadSchema.safeParse(valores)
   const erros: Erros = {}
   if (!r.success) {
@@ -24,7 +28,8 @@ function validar(valores: Valores) {
   return { data: r.success ? r.data : null, erros }
 }
 
-export function LeadForm() {
+/** `tom="escuro"`: sobre a noite do rodapé (campos e botões claros sobre o escuro) */
+export function LeadForm({ tom = 'claro' }: { tom?: 'claro' | 'escuro' } = {}) {
   const [valores, setValores] = useState<Valores>({ nome: '', tipo: '', cidade: '', metragem: '' })
   const [erros, setErros] = useState<Erros>({})
   const numero = site.whatsapp.number
@@ -33,14 +38,14 @@ export function LeadForm() {
     setValores((v) => ({ ...v, [campo]: valor }))
     setErros((e) => ({ ...e, [campo]: undefined }))
   }
-  const onBlur = (campo: Campo) => {
-    const { erros: todos } = validar(valores)
+  const onBlur = async (campo: Campo) => {
+    const { erros: todos } = await validar(valores)
     setErros((e) => ({ ...e, [campo]: todos[campo] }))
   }
 
-  const onSubmit = (ev: React.FormEvent) => {
+  const onSubmit = async (ev: React.FormEvent) => {
     ev.preventDefault()
-    const { data, erros: todos } = validar(valores)
+    const { data, erros: todos } = await validar(valores)
     if (!data) {
       setErros(todos)
       const primeiro = CAMPOS.find((c) => todos[c])
@@ -84,7 +89,7 @@ export function LeadForm() {
   )
 
   return (
-    <form onSubmit={onSubmit} noValidate className={s.form}>
+    <form onSubmit={onSubmit} onFocus={() => void esquema()} noValidate className={tom === 'escuro' ? `${s.form} ${s.escuro}` : s.form}>
       <div className={s.campo}>
         <label htmlFor="lead-nome">Nome</label>
         <input type="text" autoComplete="name" {...campoProps('nome')} />

@@ -1,0 +1,178 @@
+/*
+ * Cena 1 · O semicírculo. Estado parado (sem JS, movimento reduzido): o arco claro no alto da seção, sobre a noite
+ * que continua a rua, com o manifesto dentro. Com JS e movimento (html[data-js]): a seção começa uma tela antes do
+ * fim da rua (margem negativa), o palco fica preso e o arco sobe por transform (Semicirculo.tsx).
+ * O semicírculo tem a largura da tela: a cúpula mede 50vw de altura nas duas versões (1600×800 e 400×200).
+ */
+
+.cena {
+  --cupula: 50vw;
+  /* onde o conteúdo começa, medido do topo do arco */
+  --conteudo-topo: 15vw;
+  /* quanto a cena dura presa: a subida e o tempo de leitura */
+  --curso: 150svh;
+
+  position: relative;
+  z-index: 1;
+  background: var(--ardosia);
+  color: var(--tinta);
+}
+
+.palco {
+  position: relative;
+}
+
+.arco {
+  position: relative;
+  min-height: calc(var(--cupula) + 24svh);
+  padding: var(--conteudo-topo) var(--lado) 16svh;
+}
+
+/* o corpo do arco, abaixo da cúpula (1 px por baixo dela, sem fresta) */
+.arco::before {
+  content: '';
+  position: absolute;
+  left: 0;
+  right: 0;
+  top: calc(var(--cupula) - 1px);
+  bottom: 0;
+  background: var(--off);
+}
+
+.cupula {
+  position: absolute;
+  top: 0;
+  left: 0;
+  display: block;
+  width: 100%;
+  height: auto;
+  overflow: visible;
+  /* camada própria: o word-spacing do título repinta só o texto, não a cúpula */
+  will-change: transform;
+}
+
+/* a cúpula: um semicírculo da largura da tela (raio 50vw) */
+.forma {
+  position: absolute;
+  top: 0;
+  left: 0;
+  width: 100%;
+  height: var(--cupula);
+  border-radius: var(--cupula) var(--cupula) 0 0;
+  background: var(--off);
+}
+
+.titulo {
+  font-family: var(--ff-titulo);
+  text-transform: uppercase;
+  letter-spacing: 0.04em;
+  fill: var(--tinta);
+}
+
+.cel {
+  display: none;
+}
+
+.conteudo {
+  position: relative;
+  z-index: 1;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  text-align: center;
+}
+
+.selo {
+  margin: 0;
+  font-size: 12px;
+  font-weight: 500;
+  letter-spacing: 0.18em;
+  text-transform: uppercase;
+  line-height: 1.4;
+  color: var(--tinta-70);
+}
+
+.fio {
+  display: block;
+  width: 1px;
+  height: clamp(56px, 13svh, 132px);
+  margin: clamp(20px, 3svh, 32px) 0;
+  background: var(--tinta-55);
+}
+
+.texto {
+  margin: 0;
+  max-width: 19em;
+  font-family: var(--ff-titulo);
+  font-size: clamp(28px, 3.1vw, 48px);
+  line-height: 1.16;
+  letter-spacing: -0.01em;
+  text-wrap: balance;
+}
+
+.texto em {
+  font-size: 1em;
+  color: var(--freijo-escuro);
+}
+
+@media (max-width: 991.98px) {
+  .cena {
+    --conteudo-topo: 30vw;
+  }
+
+  .desk {
+    display: none;
+  }
+
+  .cel {
+    display: block;
+  }
+
+  .texto {
+    max-width: 13em;
+    font-size: clamp(26px, 7.4vw, 34px);
+  }
+}
+
+/* com JS e com movimento: a cena presa sobre o fim da rua */
+@media (prefers-reduced-motion: no-preference) {
+  :global(html[data-js]) .cena {
+    height: calc(100svh + var(--curso));
+    margin-top: -100svh;
+    background: none;
+    /* a parte que cobre o fim da rua é transparente e não pega cliques; só o arco pega */
+    pointer-events: none;
+  }
+
+  /* a noite por baixo da rua que sai (aparece em volta da cúpula) */
+  :global(html[data-js]) .cena::before {
+    content: '';
+    position: absolute;
+    left: 0;
+    right: 0;
+    top: 100svh;
+    bottom: 0;
+    background: var(--ardosia);
+  }
+
+  :global(html[data-js]) .palco {
+    position: sticky;
+    top: 0;
+    height: 100svh;
+    overflow: hidden;
+  }
+
+  :global(html[data-js]) .arco {
+    position: absolute;
+    top: 0;
+    left: 0;
+    right: 0;
+    height: 140svh;
+    min-height: 0;
+    padding-bottom: 0;
+    pointer-events: auto;
+    /* antes do JS: escondido abaixo da tela (o scrub assume daqui) */
+    transform: translateY(100svh);
+    will-change: transform;
+  }
+}
