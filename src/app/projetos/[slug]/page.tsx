@@ -72,6 +72,7 @@ export default async function ProjetoPage({ params }: PageProps<'/projetos/[slug
               placeholder="blur"
               blurDataURL={cover.blurDataURL}
               preload
+              fetchPriority="high"
               className={styles.coverImg}
             />
           </ViewTransition>
