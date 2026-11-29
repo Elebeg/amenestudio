@@ -13,7 +13,7 @@ import sharp from 'sharp'
 import { readFile, writeFile, mkdir, access } from 'node:fs/promises'
 import path from 'node:path'
 import { fileURLToPath } from 'node:url'
-import { rasteriza, mapaDeIds } from './mascaras.mjs'
+import { rasteriza, mapaDeIds, mapaDeIdsBin } from './mascaras.mjs'
 
 const raiz = path.resolve(path.dirname(fileURLToPath(import.meta.url)), '..', '..')
 const ENTRADA = path.join(raiz, 'entrada')
@@ -119,5 +119,7 @@ for (const c of dados.construcoes) {
 }
 const ids = mapaDeIds(dados.construcoes.map((c) => c.mascara.poligono), W, H)
 await grava('ids.png', sharp(Buffer.from(ids), { raw: { width: W, height: H, channels: 3 } }), 'png')
+// o que o navegador lê: um canal, metade da resolução, sem decodificar imagem (npm run rua:ids refaz só este)
+await writeFile(path.join(SAIDA, 'ids.bin'), mapaDeIdsBin(dados.construcoes.map((c) => c.mascara.poligono), W, H, 2))
 
 console.log('\nPronto.')

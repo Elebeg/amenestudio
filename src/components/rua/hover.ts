@@ -1,16 +1,9 @@
-// Hit-test por máscara, como o fachada.js do Arbo: o mapa de ids (public/rua/ids.png, R = índice + 1, sem
-// antisserrilhado) é lido uma vez num canvas e vira um Uint8Array do tamanho da vista geral; achar a construção sob
+// Hit-test por máscara, como o fachada.js do Arbo: o mapa de ids (public/rua/ids.bin, um byte por pixel = índice + 1,
+// sem antisserrilhado, em metade da resolução da vista geral) é lido uma vez num Uint8Array; achar a construção sob
 // o cursor é um acesso direto a esse array, com o cursor levado às coordenadas da imagem pela inversa do quadro.
 import type { Ret } from './palco'
 
 export type MapaIds = { dados: Uint8Array; w: number; h: number }
-
-/** canal R de um RGBA (ImageData.data) → um byte por pixel */
-export function mapaDeIdsRGBA(rgba: ArrayLike<number>, w: number, h: number): Uint8Array {
-  const m = new Uint8Array(w * h)
-  for (let i = 0, j = 0; i < m.length; i++, j += 4) m[i] = rgba[j]
-  return m
-}
 
 /**
  * Valor do mapa no ponto (x, y) da imagem (0 = nenhuma construção). Com `tol` > 0, procura em anéis de até `tol`
@@ -42,19 +35,29 @@ export function frenteParaGeral(vg: Ret, ret: Ret, px: number, py: number): [num
   return [vg.x + ((px - ret.x) / ret.w) * vg.w, vg.y + ((py - ret.y) / ret.h) * vg.h]
 }
 
-/** carrega o mapa sem conversão de cor (o R tem de chegar intacto) */
-export async function carregaMapa(url: string): Promise<MapaIds> {
-  const blob = await fetch(url).then((r) => {
-    if (!r.ok) throw new Error(`${url}: ${r.status}`)
-    return r.blob()
-  })
-  const bmp = await createImageBitmap(blob, { colorSpaceConversion: 'none', premultiplyAlpha: 'none' })
-  const c = document.createElement('canvas')
-  c.width = bmp.width
-  c.height = bmp.height
-  const g = c.getContext('2d', { willReadFrequently: true })!
-  g.drawImage(bmp, 0, 0)
-  const d = g.getImageData(0, 0, bmp.width, bmp.height).data
-  bmp.close?.()
-  return { dados: mapaDeIdsRGBA(d, c.width, c.height), w: c.width, h: c.height }
+/**
+ * Lê o ids.bin (scripts/rua/mascaras.mjs, mapaDeIdsBin): cabeçalho de 4 bytes (largura e altura, Uint16 LE) e
+ * corridas de 3 bytes (valor, comprimento Uint16 LE).
+ */
+export function mapaDoBin(buf: ArrayBuffer): MapaIds {
+  const b = new Uint8Array(buf)
+  const v = new DataView(buf)
+  const w = v.getUint16(0, true)
+  const h = v.getUint16(2, true)
+  const dados = new Uint8Array(w * h)
+  let p = 0
+  for (let i = 4; i + 2 < b.length; i += 3) {
+    const n = b[i + 1] | (b[i + 2] << 8)
+    if (b[i]) dados.fill(b[i], p, p + n)
+    p += n
+  }
+  if (p !== w * h) throw new Error(`ids.bin: ${p} pixels para ${w}x${h}`)
+  return { dados, w, h }
+}
+
+/** carrega o mapa binário (scripts/rua/ids.mjs): sem decodificar imagem, sem canvas, sem getImageData */
+export async function carregaMapaBin(url: string): Promise<MapaIds> {
+  const r = await fetch(url)
+  if (!r.ok) throw new Error(`${url}: ${r.status}`)
+  return mapaDoBin(await r.arrayBuffer())
 }

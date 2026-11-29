@@ -39,7 +39,7 @@ import {
   type PasseioEstado,
   type PasseioEvento,
 } from './passeio'
-import { carregaMapa, frenteParaGeral, idEm, type MapaIds } from './hover'
+import { carregaMapaBin, frenteParaGeral, idEm, type MapaIds } from './hover'
 
 export type LenisMin = {
   stop(): void
@@ -607,7 +607,7 @@ export function criaMotor(refs: MotorRefs, op: MotorOpcoes) {
   const mapaP = new Promise<void>((ok) =>
     typeof requestIdleCallback === 'function' ? requestIdleCallback(() => ok(), { timeout: 1200 }) : setTimeout(ok, 300),
   )
-    .then(() => (vivo ? carregaMapa('/rua/ids.png') : Promise.reject(new Error('desmontado'))))
+    .then(() => (vivo ? carregaMapaBin('/rua/ids.bin') : Promise.reject(new Error('desmontado'))))
     .then((m) => {
       mapa = m
       if (vivo) raiz.dataset.hover = 'pronto'
@@ -621,7 +621,8 @@ export function criaMotor(refs: MotorRefs, op: MotorOpcoes) {
     const sx = clientX - r.left
     const sy = clientY - r.top
     const k = mapa.w / GW
-    const le = (gx: number, gy: number, tol: number) => idEm(mapa!.dados, mapa!.w, mapa!.h, gx * k, gy * k, tol)
+    // a tolerância vem em pixels da vista geral (2560) e vai para os do mapa (metade)
+    const le = (gx: number, gy: number, tol: number) => idEm(mapa!.dados, mapa!.w, mapa!.h, gx * k, gy * k, Math.max(1, Math.round(tol * k)))
     const f = estado.foco
     if (f === null) {
       const [gx, gy] = naImagem(t0(), sx, sy)

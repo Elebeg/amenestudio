@@ -12,6 +12,7 @@
     "photos": "node scripts/optimize-photos.mjs",
     "textures": "node scripts/crop-textures.mjs && node scripts/stone-muted.mjs",
     "rua:prepara": "node scripts/rua/prepara.mjs",
+    "rua:ids": "node scripts/rua/ids.mjs",
     "rua:conferencia": "node scripts/rua/conferencia.mjs",
     "rua:maquete": "node scripts/rua/maquete-corte.mjs"
   },

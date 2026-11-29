@@ -58,7 +58,7 @@ import {
   retNaTela,
   interpola,
 } from '@/components/rua/palco'
-import { mapaDeIdsRGBA, idEm, frenteParaGeral } from '@/components/rua/hover'
+import { mapaDoBin, idEm, frenteParaGeral } from '@/components/rua/hover'
 import { itensDaRua } from '@/components/rua/itens'
 import { RUA } from '@/content/rua'
 
@@ -257,16 +257,14 @@ describe('frente ↔ vista geral (o dissolve casa a construção no mesmo lugar)
 })
 
 describe('hover: mapa de ids', () => {
-  // 4x2: R = índice + 1
-  const rgba = new Uint8ClampedArray([
-    0, 0, 0, 255, 1, 0, 0, 255, 1, 0, 0, 255, 0, 0, 0, 255,
-    0, 0, 0, 255, 0, 0, 0, 255, 3, 0, 0, 255, 3, 0, 0, 255,
-  ])
-  const mapa = mapaDeIdsRGBA(rgba, 4, 2)
+  // 4x2 no formato do ids.bin: cabeçalho (4, 2) e corridas (valor, comprimento Uint16 LE)
+  const bin = new Uint8Array([4, 0, 2, 0, 0, 1, 0, 1, 2, 0, 0, 3, 0, 3, 2, 0])
+  const mapa = mapaDoBin(bin.buffer).dados
 
-  it('lê o canal R num Uint8Array do tamanho da imagem', () => {
+  it('mapaDoBin desfaz as corridas num Uint8Array do tamanho do mapa', () => {
     expect(mapa).toBeInstanceOf(Uint8Array)
     expect(Array.from(mapa)).toEqual([0, 1, 1, 0, 0, 0, 3, 3])
+    expect(() => mapaDoBin(new Uint8Array([4, 0, 2, 0, 0, 5, 0]).buffer)).toThrow()
   })
 
   it('idEm: acerta o pixel, tolera alguns pixels de folga e devolve 0 fora', () => {

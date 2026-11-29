@@ -27,43 +27,53 @@ export function FallingLetters({ mode, clock }: Props) {
   useLayoutEffect(() => {
     if (mode !== 'full' || !root.current) return
     const el = root.current
-    const letters = gsap.utils.toArray<HTMLElement>('[data-letter]', el)
-    const rule = el.querySelector<HTMLElement>('[data-rule]')
-    const caption = el.querySelector<HTMLElement>('[data-caption]')
-    const fs = parseFloat(getComputedStyle(letters[0]).fontSize) || 100
-    const mid = (letters.length - 1) / 2
-    const spreadX = (i: number) => (i - mid) * SPREAD * fs
-    const logoAt = phaseStart('full', 'logo') ?? 4
+    // a montagem da linha do tempo sai da tarefa da hidratação e vai para o primeiro quadro: o CSS já esconde as
+    // letras, a régua e a legenda no modo completo, e a linha do tempo é posicionada pelo relógio (o primeiro quadro
+    // desenhado é o mesmo)
+    let desfaz: (() => void) | null = null
+    const quadro = requestAnimationFrame(() => {
+      const letters = gsap.utils.toArray<HTMLElement>('[data-letter]', el)
+      const rule = el.querySelector<HTMLElement>('[data-rule]')
+      const caption = el.querySelector<HTMLElement>('[data-caption]')
+      const fs = parseFloat(getComputedStyle(letters[0]).fontSize) || 100
+      const mid = (letters.length - 1) / 2
+      const spreadX = (i: number) => (i - mid) * SPREAD * fs
+      const logoAt = phaseStart('full', 'logo') ?? 4
 
-    const tl = gsap.timeline({ paused: true })
-    gsap.set(letters, { opacity: 0, y: () => -1.2 * window.innerHeight, transformOrigin: '50% 100%' })
-    gsap.set(rule, { scaleX: 0, opacity: 0 })
-    gsap.set(caption, { opacity: 0, y: 8 })
+      const tl = gsap.timeline({ paused: true })
+      gsap.set(letters, { opacity: 0, y: () => -1.2 * window.innerHeight, transformOrigin: '50% 100%' })
+      gsap.set(rule, { scaleX: 0, opacity: 0 })
+      gsap.set(caption, { opacity: 0, y: 8 })
 
-    letterSchedule().forEach(({ at }, i) => {
-      const l = letters[i]
-      const tilt = (i % 2 ? 1 : -1) * (5 + ((i * 37) % 5))
-      gsap.set(l, { x: spreadX(i), rotation: tilt })
-      tl.to(l, { opacity: 1, duration: 0.22, ease: 'none' }, at)
-      tl.to(l, { y: 0, rotation: tilt * 0.2, duration: FALL, ease: 'power3.in' }, at)
-      // pouso: amassa de leve, sobe um pouco e assenta (o "bounce" suavizado)
-      tl.to(l, { scaleY: 0.93, scaleX: 1.03, duration: 0.07, ease: 'power1.out' }, at + FALL)
-      tl.to(l, { y: -0.06 * fs, scaleY: 1, scaleX: 1, rotation: 0, duration: 0.18, ease: 'power2.out' }, at + FALL + 0.07)
-      tl.to(l, { y: 0, duration: 0.3, ease: 'bounce.out' }, at + FALL + 0.25)
+      letterSchedule().forEach(({ at }, i) => {
+        const l = letters[i]
+        const tilt = (i % 2 ? 1 : -1) * (5 + ((i * 37) % 5))
+        gsap.set(l, { x: spreadX(i), rotation: tilt })
+        tl.to(l, { opacity: 1, duration: 0.22, ease: 'none' }, at)
+        tl.to(l, { y: 0, rotation: tilt * 0.2, duration: FALL, ease: 'power3.in' }, at)
+        // pouso: amassa de leve, sobe um pouco e assenta (o "bounce" suavizado)
+        tl.to(l, { scaleY: 0.93, scaleX: 1.03, duration: 0.07, ease: 'power1.out' }, at + FALL)
+        tl.to(l, { y: -0.06 * fs, scaleY: 1, scaleX: 1, rotation: 0, duration: 0.18, ease: 'power2.out' }, at + FALL + 0.07)
+        tl.to(l, { y: 0, duration: 0.3, ease: 'bounce.out' }, at + FALL + 0.25)
+      })
+      // encaixe no logo: as letras deslizam até o espaçamento do cabeçalho
+      tl.to(letters, { x: 0, duration: 1.0, ease: 'power3.inOut' }, logoAt)
+      tl.to(rule, { scaleX: 1, opacity: 1, duration: 0.8, ease: 'power2.out' }, logoAt + 0.45)
+      tl.to(caption, { opacity: 1, y: 0, duration: 0.7, ease: 'power2.out' }, logoAt + 0.6)
+
+      const tick = () => {
+        tl.time(Math.min(clock.current ?? 0, tl.duration()), false)
+      }
+      tick()
+      gsap.ticker.add(tick)
+      desfaz = () => {
+        gsap.ticker.remove(tick)
+        tl.kill()
+      }
     })
-    // encaixe no logo: as letras deslizam até o espaçamento do cabeçalho
-    tl.to(letters, { x: 0, duration: 1.0, ease: 'power3.inOut' }, logoAt)
-    tl.to(rule, { scaleX: 1, opacity: 1, duration: 0.8, ease: 'power2.out' }, logoAt + 0.45)
-    tl.to(caption, { opacity: 1, y: 0, duration: 0.7, ease: 'power2.out' }, logoAt + 0.6)
-
-    const tick = () => {
-      tl.time(Math.min(clock.current ?? 0, tl.duration()), false)
-    }
-    tick()
-    gsap.ticker.add(tick)
     return () => {
-      gsap.ticker.remove(tick)
-      tl.kill()
+      cancelAnimationFrame(quadro)
+      desfaz?.()
     }
   }, [mode, clock])
 

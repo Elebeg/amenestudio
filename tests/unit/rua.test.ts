@@ -1,9 +1,11 @@
+import { readFileSync } from 'node:fs'
 import { describe, it, expect } from 'vitest'
 import { RUA, getConstrucao, construcaoDoProjeto, provisorias } from '@/content/rua'
 import { ruaSchema } from '@/content/rua/schema'
 import dados from '@/content/rua/dados.json'
 import { getProject } from '@/content/projetos'
-import { rasteriza, mapaDeIds } from '../../scripts/rua/mascaras.mjs'
+import { rasteriza, mapaDeIds, mapaDeIdsBin } from '../../scripts/rua/mascaras.mjs'
+import { mapaDoBin, idEm } from '@/components/rua/hover'
 
 const { width: W, height: H } = RUA.vistaGeral
 
@@ -179,5 +181,30 @@ describe('rua: máscaras', () => {
     expect(ids[(2 * 10 + 2) * 3]).toBe(1)
     expect(ids[(7 * 10 + 7) * 3]).toBe(2)
     expect(ids[(4 * 10 + 9) * 3]).toBe(0)
+  })
+
+  it('ids.bin (metade da resolução, corridas): lido de volta, acerta as mesmas construções do mapa cheio longe das bordas', () => {
+    const W = RUA.vistaGeral.width
+    const H = RUA.vistaGeral.height
+    const polis = RUA.construcoes.map((c) => c.mascara.poligono)
+    const cheio = mapaDeIds(polis, W, H)
+    const bin = mapaDeIdsBin(polis, W, H, 2)
+    const m = mapaDoBin(bin.buffer.slice(bin.byteOffset, bin.byteOffset + bin.byteLength) as ArrayBuffer)
+    expect([m.w, m.h]).toEqual([W / 2, H / 2])
+    expect(bin.byteLength).toBeLessThan(64 * 1024)
+    const em = (x: number, y: number) => cheio[(y * W + x) * 3]
+    let conferidos = 0
+    for (let y = 4; y < H - 4; y += 7) {
+      for (let x = 4; x < W - 4; x += 7) {
+        const v = em(x, y)
+        // só onde a vizinhança de 3 px é uniforme (na borda a metade da resolução pode cair do outro lado)
+        if (em(x - 3, y) !== v || em(x + 3, y) !== v || em(x, y - 3) !== v || em(x, y + 3) !== v) continue
+        expect(idEm(m.dados, m.w, m.h, x / 2, y / 2, 0)).toBe(v)
+        conferidos++
+      }
+    }
+    expect(conferidos).toBeGreaterThan(10000)
+    // o arquivo publicado é este mesmo (npm run rua:ids)
+    expect(Buffer.from(readFileSync('public/rua/ids.bin')).equals(Buffer.from(bin))).toBe(true)
   })
 })
