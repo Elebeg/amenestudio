@@ -62,7 +62,7 @@ test.describe('home: seções institucionais', () => {
   test('projetos: o Pedra com "Ver na rua" e os 4 lugares "Em breve" sem link', async ({ page }) => {
     await page.goto('/')
     const projetos = page.locator('#projetos')
-    await expect(projetos.locator('[data-projeto="apartamento-pedra"]')).toHaveCount(1)
+    await expect(projetos.locator('[data-projeto-lista="apartamento-pedra"]')).toHaveCount(1)
     await expect(projetos.getByRole('link', { name: /Ver na rua/ })).toHaveCount(1)
     const lugares = projetos.locator('[data-em-breve]')
     await expect(lugares).toHaveCount(4)

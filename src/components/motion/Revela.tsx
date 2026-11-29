@@ -30,13 +30,15 @@ export function Revela() {
       gsap.utils.toArray<HTMLElement>('main [data-revela]').forEach((el) => {
         const o = leRevela(el.dataset.revela)
         gsap.from(el, {
-          autoAlpha: 0,
+          // só opacidade (sem visibility): o bloco segue no teclado e na árvore de acessibilidade; o foco que
+          // chega nele rola a página até ele, e a entrada acontece
+          opacity: 0,
           x: o.x ?? 0,
           y: o.y ?? 24,
           duration: o.dur ?? 0.8,
           delay: o.atraso ?? 0,
           ease: 'power2.out',
-          clearProps: 'transform,opacity,visibility',
+          clearProps: 'transform,opacity',
           scrollTrigger: { trigger: el, start: 'top bottom-=100', once: true },
         })
       })

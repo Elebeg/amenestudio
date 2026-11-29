@@ -33,7 +33,7 @@ export function ProjetosDestaque() {
           const p = getProject(it.projeto!.slug)!
           const capa = getPhoto(p.capa)
           return (
-            <li key={it.id} className={s.projeto} data-projeto={p.slug} data-revela="y:32">
+            <li key={it.id} className={s.projeto} data-projeto-lista={p.slug} data-revela="y:32">
               <figure className={s.projetoQuadro}>
                 <ViewTransition name={`projeto-${p.slug}`} share="morph" default="none">
                   <Image
