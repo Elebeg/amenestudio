@@ -3,7 +3,12 @@
     "src": "/rua/vista-geral-2560.avif",
     "width": 2560,
     "height": 1280,
-    "provisoria": false
+    "provisoria": false,
+    "srcWebp": "/rua/vista-geral-2560.webp",
+    "src1280": "/rua/vista-geral-1280.avif",
+    "src1280Webp": "/rua/vista-geral-1280.webp",
+    "acesa": "/rua/vista-geral-acesa-2560.webp",
+    "acesa1280": "/rua/vista-geral-acesa-1280.webp"
   },
   "construcoes": [
     {
@@ -28,7 +33,12 @@
           "y": 135,
           "w": 628,
           "h": 1124
-        }
+        },
+        "srcWebp": "/rua/frente-predio-2560.webp",
+        "src1280": "/rua/frente-predio-1280.avif",
+        "src1280Webp": "/rua/frente-predio-1280.webp",
+        "acesa": "/rua/frente-predio-acesa-2560.webp",
+        "acesa1280": "/rua/frente-predio-acesa-1280.webp"
       },
       "mascara": {
         "poligono": [
@@ -87,7 +97,10 @@
         "y": 0.356,
         "w": 0.1794,
         "h": 0.085,
-        "perto": "/rua/perto-predio-2560.avif"
+        "perto": "/rua/perto-predio-2560.avif",
+        "pertoWebp": "/rua/perto-predio-2560.webp",
+        "perto1280": "/rua/perto-predio-1280.avif",
+        "perto1280Webp": "/rua/perto-predio-1280.webp"
       },
       "provisoria": false
     },
@@ -112,7 +125,12 @@
           "y": 524,
           "w": 1539,
           "h": 602
-        }
+        },
+        "srcWebp": "/rua/frente-casa-terrea-2560.webp",
+        "src1280": "/rua/frente-casa-terrea-1280.avif",
+        "src1280Webp": "/rua/frente-casa-terrea-1280.webp",
+        "acesa": "/rua/frente-casa-terrea-acesa-2560.webp",
+        "acesa1280": "/rua/frente-casa-terrea-acesa-1280.webp"
       },
       "mascara": {
         "poligono": [
@@ -173,7 +191,12 @@
           "y": 311,
           "w": 1001,
           "h": 810
-        }
+        },
+        "srcWebp": "/rua/frente-sobrado-2560.webp",
+        "src1280": "/rua/frente-sobrado-1280.avif",
+        "src1280Webp": "/rua/frente-sobrado-1280.webp",
+        "acesa": "/rua/frente-sobrado-acesa-2560.webp",
+        "acesa1280": "/rua/frente-sobrado-acesa-1280.webp"
       },
       "mascara": {
         "poligono": [
@@ -218,7 +241,12 @@
           "y": 346,
           "w": 897,
           "h": 830
-        }
+        },
+        "srcWebp": "/rua/frente-comercial-2560.webp",
+        "src1280": "/rua/frente-comercial-1280.avif",
+        "src1280Webp": "/rua/frente-comercial-1280.webp",
+        "acesa": "/rua/frente-comercial-acesa-2560.webp",
+        "acesa1280": "/rua/frente-comercial-acesa-1280.webp"
       },
       "mascara": {
         "poligono": [
@@ -263,7 +291,12 @@
           "y": 380,
           "w": 1248,
           "h": 769
-        }
+        },
+        "srcWebp": "/rua/frente-pergolado-2560.webp",
+        "src1280": "/rua/frente-pergolado-1280.avif",
+        "src1280Webp": "/rua/frente-pergolado-1280.webp",
+        "acesa": "/rua/frente-pergolado-acesa-2560.webp",
+        "acesa1280": "/rua/frente-pergolado-acesa-1280.webp"
       },
       "mascara": {
         "poligono": [

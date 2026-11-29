@@ -11,4 +11,12 @@ export function construcaoDoProjeto(slug: string): Construcao | undefined {
   return RUA.construcoes.find((c) => c.status === 'projeto' && c.projetoSlug === slug)
 }
 
-export type { Construcao, ConstrucaoTipo, Rua } from './schema'
+/** Ids das imagens ainda provisórias ('vista-geral' e/ou ids de construções). Vazio = pronto para publicar em main. */
+export function provisorias(): string[] {
+  return [
+    ...(RUA.vistaGeral.provisoria ? ['vista-geral'] : []),
+    ...RUA.construcoes.filter((c) => c.provisoria).map((c) => c.id),
+  ]
+}
+
+export type { Construcao, ConstrucaoTipo, Rua, RetanguloFracao, RetanguloPx } from './schema'

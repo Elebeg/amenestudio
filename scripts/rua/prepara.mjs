@@ -1,11 +1,13 @@
 // Prepara as imagens da rua para public/rua/.
 //   npm run rua:prepara
+// ATENÇÃO: os originais ficam em entrada/ (ignorada pelo git, entregues pelo cliente). Faça backup deles ou
+// peça de novo ao cliente: sem eles esta pipeline não regenera public/rua/.
 // Entradas (pasta entrada/, ignorada pelo git):
 //   entrada/rua-geral.png            vista geral real (obrigatória). É menor que 2560 de largura: sobe com lanczos3.
 //   entrada/perto-pedra.png          close-up da varanda do Pedra (opcional) -> perto-predio-{2560,1280}
 //   entrada/frente-<id>.(png|jpg)    frente nítida de cada construção (obrigatória; ids em dados.json).
-// Saídas em public/rua/: vista-geral-{2560,1280}.{avif,webp}, vista-geral-acesa-2560.webp,
-//   frente-<id>-{2560,1280}.{avif,webp}, frente-<id>-acesa-2560.webp, mascara-<id>.png (sem antisserrilhado),
+// Saídas em public/rua/: vista-geral-{2560,1280}.{avif,webp}, vista-geral-acesa-{2560,1280}.webp,
+//   frente-<id>-{2560,1280}.{avif,webp}, frente-<id>-acesa-{2560,1280}.webp, mascara-<id>.png (sem antisserrilhado),
 //   ids.png (R = índice + 1). As dimensões e o contorno vêm de src/content/rua/dados.json.
 import sharp from 'sharp'
 import { readFile, writeFile, mkdir, access } from 'node:fs/promises'
@@ -69,7 +71,9 @@ async function variantes(prefixo, bufferBase, larguraAlvo, comAcesa) {
   }
   if (comAcesa) {
     const base2560 = await sharp(bufferBase).resize({ width: larguraAlvo, kernel: 'lanczos3' }).png().toBuffer()
-    await grava(`${prefixo}-acesa-2560.webp`, await acende(base2560), 'webp')
+    const acesa = await (await acende(base2560)).png().toBuffer()
+    await grava(`${prefixo}-acesa-2560.webp`, sharp(acesa), 'webp')
+    await grava(`${prefixo}-acesa-1280.webp`, sharp(acesa).resize({ width: 1280, kernel: 'lanczos3' }), 'webp')
   }
 }
 

@@ -1,5 +1,7 @@
 import { describe, it, expect } from 'vitest'
-import { RUA, getConstrucao, construcaoDoProjeto } from '@/content/rua'
+import { RUA, getConstrucao, construcaoDoProjeto, provisorias } from '@/content/rua'
+import { ruaSchema } from '@/content/rua/schema'
+import dados from '@/content/rua/dados.json'
 import { getProject } from '@/content/projetos'
 import { rasteriza, mapaDeIds } from '../../scripts/rua/mascaras.mjs'
 
@@ -72,16 +74,61 @@ describe('rua: dados', () => {
     }
   })
 
-  it('nenhuma imagem provisória restou; frente.ret fica dentro da frente', () => {
-    expect(RUA.vistaGeral.provisoria).toBe(false)
+  it('guarda de publicação: provisorias() lista exatamente as imagens marcadas provisórias', () => {
+    const marcadas = [
+      ...(RUA.vistaGeral.provisoria ? ['vista-geral'] : []),
+      ...RUA.construcoes.filter((c) => c.provisoria).map((c) => c.id),
+    ]
+    expect(provisorias()).toEqual(marcadas)
+  })
+
+  it('estado atual dos dados: todas as imagens são reais (nenhuma provisória)', () => {
+    expect(provisorias()).toEqual([])
     expect(RUA.vistaGeral.width / RUA.vistaGeral.height).toBeCloseTo(2, 1)
+  })
+
+  it('frente.ret existe e fica dentro da frente', () => {
     for (const c of RUA.construcoes) {
-      expect(c.provisoria).toBe(false)
       const f = c.frente!
       expect(f.ret).toBeDefined()
-      expect(f.ret!.x + f.ret!.w).toBeLessThanOrEqual(f.width)
-      expect(f.ret!.y + f.ret!.h).toBeLessThanOrEqual(f.height)
+      expect(f.ret.x).toBeGreaterThanOrEqual(0)
+      expect(f.ret.y).toBeGreaterThanOrEqual(0)
+      expect(f.ret.x + f.ret.w).toBeLessThanOrEqual(f.width)
+      expect(f.ret.y + f.ret.h).toBeLessThanOrEqual(f.height)
     }
+  })
+
+  it('janela: fração em [0,1], cabe na frente e cai dentro de frente.ret', () => {
+    for (const c of RUA.construcoes.filter((k) => k.janela)) {
+      const j = c.janela!
+      const f = c.frente!
+      for (const v of [j.x, j.y, j.w, j.h]) {
+        expect(v).toBeGreaterThanOrEqual(0)
+        expect(v).toBeLessThanOrEqual(1)
+      }
+      expect(j.x + j.w).toBeLessThanOrEqual(1)
+      expect(j.y + j.h).toBeLessThanOrEqual(1)
+      // em px da frente, dentro da construção
+      const px = { x: j.x * f.width, y: j.y * f.height, w: j.w * f.width, h: j.h * f.height }
+      expect(px.x).toBeGreaterThanOrEqual(f.ret.x)
+      expect(px.y).toBeGreaterThanOrEqual(f.ret.y)
+      expect(px.x + px.w).toBeLessThanOrEqual(f.ret.x + f.ret.w)
+      expect(px.y + px.h).toBeLessThanOrEqual(f.ret.y + f.ret.h)
+    }
+  })
+
+  it('schema rejeita janela fora de [0,1]', () => {
+    const base = structuredClone(dados) as typeof dados
+    const j = base.construcoes[0].janela as { x: number; w: number }
+    j.x = 0.9
+    j.w = 0.3
+    expect(ruaSchema.safeParse(base).success).toBe(false)
+  })
+
+  it('schema exige frente.ret quando há frente', () => {
+    const base = structuredClone(dados) as typeof dados
+    delete (base.construcoes[1].frente as { ret?: unknown }).ret
+    expect(ruaSchema.safeParse(base).success).toBe(false)
   })
 })
 
@@ -89,7 +136,16 @@ describe('rua: arquivos', () => {
   it('as imagens referenciadas existem em public/', async () => {
     const { existsSync } = await import('node:fs')
     const { join } = await import('node:path')
-    const srcs = [RUA.vistaGeral.src, ...RUA.construcoes.flatMap((c) => [c.frente?.src, c.janela?.perto])].filter(Boolean) as string[]
+    const vars = (i: { src: string; srcWebp: string; src1280: string; src1280Webp: string; acesa: string; acesa1280: string }) => [
+      i.src, i.srcWebp, i.src1280, i.src1280Webp, i.acesa, i.acesa1280,
+    ]
+    const srcs = [
+      ...vars(RUA.vistaGeral),
+      ...RUA.construcoes.flatMap((c) => [
+        ...vars(c.frente!),
+        c.janela?.perto, c.janela?.pertoWebp, c.janela?.perto1280, c.janela?.perto1280Webp,
+      ]),
+    ].filter(Boolean) as string[]
     for (const s of srcs) expect(existsSync(join(process.cwd(), 'public', s)), s).toBe(true)
   })
 })
