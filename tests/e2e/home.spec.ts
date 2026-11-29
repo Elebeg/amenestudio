@@ -1,6 +1,6 @@
 import { test, expect } from './fixtures'
 
-const IDS = ['casa', 'manifesto', 'projetos', 'processo', 'estudio', 'contato']
+const IDS = ['casa', 'manifesto', 'principios', 'processo', 'estudio', 'contato']
 
 test.describe('home: seções institucionais', () => {
   test('as 6 seções existem na ordem e cada uma tem um h2', async ({ page }) => {
@@ -59,15 +59,15 @@ test.describe('home: seções institucionais', () => {
     expect(await titulo.evaluate((e) => getComputedStyle(e).opacity)).toBe('1')
   })
 
-  test('projetos: o Pedra com "Ver na rua" e os 4 lugares "Em breve" sem link', async ({ page }) => {
+  test('princípios: três slides com foto do Pedra, "Ver na rua" e "Ver projeto completo"', async ({ page }) => {
     await page.goto('/')
-    const projetos = page.locator('#projetos')
-    await expect(projetos.locator('[data-projeto-lista="apartamento-pedra"]')).toHaveCount(1)
-    await expect(projetos.getByRole('link', { name: /Ver na rua/ })).toHaveCount(1)
-    const lugares = projetos.locator('[data-em-breve]')
-    await expect(lugares).toHaveCount(4)
-    await expect(lugares.locator('a, button')).toHaveCount(0)
-    for (const t of await lugares.allTextContents()) expect(t).toContain('Em breve')
+    const cena = page.locator('#principios')
+    await expect(cena.locator('[data-slide-cabeca]')).toHaveCount(3)
+    await expect(cena.locator('[data-slide-cabeca] img')).toHaveCount(3)
+    // só o atual fica fora do inert e da árvore de acessibilidade
+    await expect(cena.locator('[data-slide-cabeca]:not([inert])')).toHaveCount(1)
+    await expect(cena.getByRole('link', { name: /Ver na rua/ })).toHaveCount(1)
+    await expect(cena.getByRole('link', { name: 'Ver projeto completo' })).toHaveAttribute('href', '/projetos/apartamento-pedra')
   })
 
   test('rodapé: a nota legal "Imagens meramente ilustrativas" e o nome grande', async ({ page }) => {

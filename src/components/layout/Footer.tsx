@@ -5,10 +5,10 @@ import styles from './Footer.module.css'
 // âncoras da home como <a> (como no Header): a rua cuida delas com o explorador aberto (transicoes.ts)
 const RUA = [
   { href: '/#casa', label: 'Caminhar pela rua' },
-  { href: '/#projetos', label: 'Projetos' },
 ]
 const ESTUDIO = [
   { href: '/#manifesto', label: 'Manifesto' },
+  { href: '/#principios', label: 'Princípios' },
   { href: '/#processo', label: 'Processo' },
   { href: '/#estudio', label: 'O estúdio' },
 ]

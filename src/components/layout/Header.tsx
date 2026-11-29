@@ -6,7 +6,7 @@ import styles from './Header.module.css'
 
 const links = [
   { href: '/#casa', label: 'Rua' },
-  { href: '/#projetos', label: 'Projetos' },
+  { href: '/#principios', label: 'Princípios' },
   { href: '/#processo', label: 'Processo' },
   { href: '/#estudio', label: 'Estúdio' },
 ]

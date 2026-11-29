@@ -4,8 +4,6 @@
  * filetes finos, quadros arredondados (--raio), botões em pílula. Entrada única por bloco: data-revela.
  */
 
-.manifesto,
-.projetos,
 .processo,
 .estudio,
 .contato {
@@ -34,7 +32,6 @@
 }
 
 .h2 em,
-.manifestoTexto em,
 .contatoH2 em {
   color: var(--freijo);
 }
@@ -61,199 +58,13 @@
 
 /* ---------- botões em pílula ---------- */
 
-.botaoTinta,
-.botaoFio {
-  display: inline-flex;
-  align-items: center;
-  justify-content: center;
-  gap: 0.6em;
-  height: 44px;
-  padding: 0 22px;
-  border-radius: 999px;
-  font-size: 14px;
-  font-weight: 500;
-  white-space: nowrap;
-  text-decoration: none;
-  transition:
-    background-color 0.3s var(--ease),
-    color 0.3s var(--ease),
-    border-color 0.3s var(--ease),
-    transform 0.3s var(--ease);
-}
-.botaoTinta {
-  background: var(--tinta);
-  color: var(--off);
-}
-.botaoTinta:hover {
-  background: var(--freijo-escuro);
-}
-.botaoFio {
-  border: 1px solid var(--tinta-12);
-  color: var(--tinta);
-}
-.botaoFio:hover {
-  border-color: var(--tinta);
-}
-.botaoTinta:hover,
-.botaoFio:hover {
-  transform: scale(1.03);
-}
-.botaoTinta:active,
-.botaoFio:active {
-  transform: scale(0.98);
-}
 
-/* ---------- 02 · Manifesto (o "sobre" do Arbo) ---------- */
 
-.manifesto {
-  padding-top: clamp(112px, 15vw, 176px);
-  padding-bottom: clamp(56px, 8vw, 96px);
-  text-align: center;
-}
-.manifesto .selo {
-  margin-bottom: 30px;
-}
 
-.manifestoTexto {
-  max-width: 1020px;
-  margin: 0 auto;
-  font-size: clamp(34px, 5.4vw, 68px);
-  text-wrap: balance;
-}
 
-/* ---------- 03 · Projetos ---------- */
 
-.projetos {
-  padding-block: clamp(56px, 8vw, 104px);
-}
 
-.projetoLista {
-  list-style: none;
-  margin: 0;
-  padding: 0;
-}
 
-/* o projeto: a foto num quadro arredondado e a nota clara por cima, no pé (o "destaque" do Arbo) */
-.projeto {
-  position: relative;
-  overflow: hidden;
-  border-radius: var(--raio);
-  background: var(--ardosia);
-}
-
-.projetoQuadro {
-  aspect-ratio: 16 / 9;
-}
-.projetoQuadro img {
-  display: block;
-  width: 100%;
-  height: 100%;
-  object-fit: cover;
-}
-
-.projetoNota {
-  position: absolute;
-  left: clamp(16px, 3vw, 36px);
-  bottom: clamp(16px, 3vw, 36px);
-  max-width: 480px;
-  padding: clamp(20px, 2.4vw, 30px);
-  border-radius: 18px;
-  background: rgba(247, 244, 239, 0.9);
-  backdrop-filter: blur(10px);
-  -webkit-backdrop-filter: blur(10px);
-  color: var(--tinta);
-}
-
-.projetoTopo,
-.lugarTopo {
-  display: flex;
-  flex-wrap: wrap;
-  gap: 4px 12px;
-  margin: 0 0 10px;
-  font-size: 12px;
-  font-weight: 500;
-  letter-spacing: 0.14em;
-  text-transform: uppercase;
-  color: var(--tinta-55);
-}
-.projetoNum {
-  color: var(--freijo-escuro);
-  font-variant-numeric: tabular-nums;
-}
-
-.projetoNome {
-  margin: 0;
-  font-family: var(--ff-titulo);
-  font-size: clamp(30px, 3vw, 40px);
-  font-weight: 400;
-  line-height: 1.05;
-  letter-spacing: -0.01em;
-}
-
-.projetoConceito {
-  margin: 12px 0 0;
-  font-size: 15px;
-  line-height: 1.6;
-  color: var(--tinta-70);
-  display: -webkit-box;
-  -webkit-line-clamp: 3;
-  -webkit-box-orient: vertical;
-  overflow: hidden;
-}
-
-.projetoAcoes {
-  display: flex;
-  flex-wrap: wrap;
-  gap: 10px;
-  margin-top: 20px;
-}
-
-/* os quatro lugares "Em breve": as frentes da rua, com as luzes baixas, sem clique */
-.lugares {
-  list-style: none;
-  margin: clamp(20px, 2.4vw, 28px) 0 0;
-  padding: 0;
-  display: grid;
-  grid-template-columns: repeat(4, minmax(0, 1fr));
-  gap: clamp(12px, 1.6vw, 20px);
-}
-
-.lugarQuadro {
-  position: relative;
-  aspect-ratio: 4 / 3;
-  overflow: hidden;
-  border-radius: 18px;
-  background: var(--ardosia);
-}
-.lugarQuadro img {
-  display: block;
-  width: 100%;
-  height: 100%;
-  object-fit: cover;
-  filter: brightness(0.62) saturate(0.85);
-}
-
-.lugarSelo {
-  position: absolute;
-  left: 12px;
-  bottom: 12px;
-  height: 30px;
-  padding: 0 14px;
-  display: inline-flex;
-  align-items: center;
-  border-radius: 999px;
-  border: 1px solid var(--fio-forte);
-  background: rgba(12, 18, 26, 0.6);
-  color: var(--off);
-  font-size: 12.5px;
-  font-weight: 500;
-}
-
-.lugarTopo {
-  margin: 14px 0 0;
-  letter-spacing: 0.08em;
-  color: var(--tinta-70);
-}
 
 /* ---------- 04 · Processo (a ficha do Arbo) ---------- */
 
@@ -382,40 +193,9 @@
   .etapa:nth-child(n + 3) {
     border-top: 1px solid var(--tinta-12);
   }
-  .lugares {
-    grid-template-columns: 1fr 1fr;
-  }
   .estudio,
   .contato {
     grid-template-columns: 1fr;
-  }
-}
-
-@media (max-width: 760px) {
-  .manifesto {
-    padding-top: 96px;
-  }
-  /* a nota sai de cima da foto e fica embaixo dela (o "destaque" do Arbo no celular) */
-  .projeto {
-    overflow: visible;
-    background: none;
-    border-radius: 0;
-  }
-  .projetoQuadro {
-    aspect-ratio: 4 / 3;
-    overflow: hidden;
-    border-radius: var(--raio);
-  }
-  .projetoNota {
-    position: static;
-    max-width: none;
-    margin-top: 12px;
-    background: var(--papel);
-    backdrop-filter: none;
-    -webkit-backdrop-filter: none;
-  }
-  .projetoAcoes > * {
-    flex: 1 1 auto;
   }
 }
 
@@ -430,21 +210,5 @@
   }
   .etapa + .etapa {
     border-top: 1px solid var(--tinta-12);
-  }
-  .lugares {
-    gap: 12px;
-  }
-}
-
-@media (prefers-reduced-motion: reduce) {
-  .botaoTinta,
-  .botaoFio {
-    transition: none;
-  }
-  .botaoTinta:hover,
-  .botaoFio:hover,
-  .botaoTinta:active,
-  .botaoFio:active {
-    transform: none;
   }
 }

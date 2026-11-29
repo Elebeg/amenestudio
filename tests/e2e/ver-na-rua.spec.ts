@@ -1,16 +1,16 @@
 import { type Page } from '@playwright/test'
 import { test, expect } from './fixtures'
 
-// R4 · "Ver na rua" na lista de projetos: a página sobe até a construção (o palco troca enquanto a rua está fora da
+// "Ver na rua" (na legenda dos princípios): a página sobe até a construção (o palco troca enquanto a rua está fora da
 // tela, sem corte) e o explorador abre no Pedra. Sem WebGL utilizável aqui: a maquete é a imagem fixa do corte.
 
 const rua = (page: Page) => page.locator('section[data-rua]')
 
 test.describe('ver na rua', () => {
-  test('da lista de projetos, sobe e abre o explorador no Apartamento Pedra', async ({ page }) => {
+  test('da legenda dos princípios, sobe e abre o explorador no Apartamento Pedra', async ({ page }) => {
     await page.goto('/')
     await expect(rua(page)).toHaveAttribute('data-hover', 'pronto', { timeout: 20_000 })
-    const ver = page.locator('#projetos').getByRole('link', { name: /Ver na rua/ })
+    const ver = page.locator('#principios').getByRole('link', { name: /Ver na rua/ })
     await ver.scrollIntoViewIfNeeded()
     await expect.poll(() => page.evaluate(() => scrollY)).toBeGreaterThan(1000)
     // o palco já está na construção antes de a rua voltar à tela
@@ -31,7 +31,7 @@ test.describe('ver na rua', () => {
   test('redimensionar no meio da viagem não congela a rua: chega e o passeio segue com as setas', async ({ page }) => {
     await page.goto('/')
     await expect(rua(page)).toHaveAttribute('data-hover', 'pronto', { timeout: 20_000 })
-    const ver = page.locator('#projetos').getByRole('link', { name: /Ver na rua/ })
+    const ver = page.locator('#principios').getByRole('link', { name: /Ver na rua/ })
     await ver.scrollIntoViewIfNeeded()
     await ver.click()
     await page.waitForTimeout(350)
@@ -73,7 +73,7 @@ test.describe('ver na rua', () => {
     await page.addInitScript(() => sessionStorage.setItem('amene:intro-seen', '1'))
     await page.goto('/')
     await page.locator('[data-intro-root]').waitFor({ state: 'detached', timeout: 20_000 })
-    const ver = page.locator('#projetos').getByRole('link', { name: /Ver na rua/ })
+    const ver = page.locator('#principios').getByRole('link', { name: /Ver na rua/ })
     await ver.scrollIntoViewIfNeeded()
     await ver.click()
     await expect(rua(page)).toHaveAttribute('data-explorador', 'projeto', { timeout: 15_000 })
@@ -84,7 +84,7 @@ test.describe('ver na rua', () => {
     const ctx = await browser.newContext({ javaScriptEnabled: false })
     const page = await ctx.newPage()
     await page.goto('/')
-    await expect(page.locator('#projetos').getByRole('link', { name: /Ver na rua/ })).toHaveAttribute('href', '/#casa')
+    await expect(page.locator('#principios').getByRole('link', { name: /Ver na rua/ })).toHaveAttribute('href', '/#casa')
     await ctx.close()
   })
 })

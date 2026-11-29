@@ -8,6 +8,8 @@ export type SiteConfig = {
   cnpj: string | null
   cau: string | null
   manifesto: { texto: string; placeholder: boolean }
+  /** os princípios do estúdio (cena 2): cada um com uma foto do Apartamento Pedra (id de getPhoto) e o alt dela */
+  principios: { titulo: string; itens: { titulo: string; texto: string; foto: string; alt: string }[]; placeholder: boolean }
   processo: { intro: string; etapas: { titulo: string; descricao: string }[]; placeholder: boolean }
   estudio: { titulo: string; texto: string[]; cidade: string; placeholder: boolean }
 }
@@ -44,6 +46,33 @@ export const site: SiteConfig = {
   // Textos provisórios, a validar com o escritório.
   manifesto: {
     texto: 'Casas que acordam devagar: pedra, madeira e luz natural desenhadas para a rotina de quem mora.',
+    placeholder: true,
+  },
+  principios: {
+    titulo: 'Três princípios do estúdio',
+    itens: [
+      {
+        titulo: 'Luz natural primeiro',
+        texto:
+          'Antes da planta, observamos por onde o sol entra e em que horas. Janelas, cortinas e cores partem daí, para a casa ficar clara de dia sem acender nada.',
+        foto: 'IMG_4951',
+        alt: 'Quarto do Apartamento Pedra com cortinas de voile filtrando a luz da janela, escrivaninha de madeira e cama em tons de cinza',
+      },
+      {
+        titulo: 'Materiais que envelhecem bem',
+        texto:
+          'Pedra natural, madeira maciça, linho e palha: materiais honestos, que ganham marcas bonitas com o uso e não pedem reforma a cada moda.',
+        foto: 'IMG_4759',
+        alt: 'Living do Apartamento Pedra: parede de pedra natural com a televisão, rack e painéis de freijó e mesas de centro de pedra',
+      },
+      {
+        titulo: 'Poucos projetos por vez',
+        texto:
+          'Trabalhamos com poucos projetos ao mesmo tempo, para estar presentes do primeiro desenho à última visita de obra e responder sem pressa.',
+        foto: 'IMG_4687',
+        alt: 'Estante de freijó sob medida no living do Apartamento Pedra, com nichos, cristaleira e um sofá claro com manta terracota',
+      },
+    ],
     placeholder: true,
   },
   processo: {

@@ -2,8 +2,8 @@ import type { Metadata } from 'next'
 import { site } from '@/config/site'
 import { Rua } from '@/components/rua/Rua'
 import { itensDaRua, geralDaRua } from '@/components/rua/itens'
-import { Manifesto } from '@/components/sections/Manifesto'
-import { ProjetosDestaque } from '@/components/sections/ProjetosDestaque'
+import { Semicirculo } from '@/components/revista/cenas/Semicirculo'
+import { Principios } from '@/components/revista/cenas/Principios'
 import { Processo } from '@/components/sections/Processo'
 import { Estudio } from '@/components/sections/Estudio'
 import { Contato } from '@/components/sections/Contato'
@@ -24,10 +24,12 @@ export const metadata: Metadata = {
 export default function Home() {
   return (
     <main>
-      {/* 01 · A rua: o explorador (a maquete vive dentro dele); abaixo, a página clara */}
+      {/* 01 · A rua: o explorador (a maquete vive dentro dele); abaixo, a página clara em cenas */}
       <Rua itens={itensDaRua()} geral={geralDaRua()} />
-      <Manifesto />
-      <ProjetosDestaque />
+      {/* cena 1 · o semicírculo sobe por cima do fim da rua, com o manifesto */}
+      <Semicirculo />
+      {/* cena 2 · os três princípios do estúdio */}
+      <Principios />
       <Processo />
       <Estudio />
       <Contato />
