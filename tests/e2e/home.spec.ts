@@ -1,9 +1,9 @@
 import { test, expect } from './fixtures'
 
-const IDS = ['casa', 'manifesto', 'principios', 'processo', 'estudio', 'contato']
+const IDS = ['casa', 'manifesto', 'principios', 'processo', 'ambientes', 'estudio', 'contato']
 
 test.describe('home: seções institucionais', () => {
-  test('as 6 seções existem na ordem e cada uma tem um h2', async ({ page }) => {
+  test('as 7 seções existem na ordem e cada uma tem um h2', async ({ page }) => {
     await page.goto('/')
     const ids = await page.locator('main > section[id]').evaluateAll((els) => els.map((e) => e.id))
     expect(ids).toEqual(IDS)
@@ -41,7 +41,7 @@ test.describe('home: seções institucionais', () => {
     await page.goto('/')
     await page.locator('[data-intro-root]').waitFor({ state: 'detached', timeout: 20_000 })
     const blocos = page.locator('main [data-revela]')
-    expect(await blocos.count()).toBeGreaterThan(8)
+    expect(await blocos.count()).toBeGreaterThanOrEqual(3)
     const ops = await blocos.evaluateAll((els) => els.map((e) => getComputedStyle(e).opacity))
     for (const o of ops) expect(o).toBe('1')
     await ctx.close()
@@ -49,7 +49,7 @@ test.describe('home: seções institucionais', () => {
 
   test('entradas dos blocos: escondidos abaixo da tela, aparecem uma vez ao chegar neles', async ({ page }) => {
     await page.goto('/')
-    const titulo = page.locator('#processo [data-revela]').first()
+    const titulo = page.locator('#contato [data-revela]').first()
     await expect.poll(() => titulo.evaluate((e) => getComputedStyle(e).opacity)).toBe('0')
     await titulo.scrollIntoViewIfNeeded()
     await expect.poll(() => titulo.evaluate((e) => getComputedStyle(e).opacity), { timeout: 5_000 }).toBe('1')
@@ -59,13 +59,23 @@ test.describe('home: seções institucionais', () => {
     expect(await titulo.evaluate((e) => getComputedStyle(e).opacity)).toBe('1')
   })
 
-  test('princípios: três slides com foto do Pedra, "Ver na rua" e "Ver projeto completo"', async ({ page }) => {
+  test('princípios: três slides com foto do Pedra', async ({ page }) => {
     await page.goto('/')
     const cena = page.locator('#principios')
     await expect(cena.locator('[data-slide-cabeca]')).toHaveCount(3)
     await expect(cena.locator('[data-slide-cabeca] img')).toHaveCount(3)
     // só o atual fica fora do inert e da árvore de acessibilidade
     await expect(cena.locator('[data-slide-cabeca]:not([inert])')).toHaveCount(1)
+    // os links do projeto foram para os ambientes (cena 4)
+    await expect(cena.getByRole('link')).toHaveCount(0)
+  })
+
+  test('ambientes: sete abas do Pedra, "Ver na rua" e "Ver projeto completo"', async ({ page }) => {
+    await page.goto('/')
+    const cena = page.locator('#ambientes')
+    await expect(cena.getByRole('tab')).toHaveCount(7)
+    await expect(cena.locator('[data-foto] img')).toHaveCount(7)
+    await expect(cena.getByRole('tabpanel')).toHaveCount(1)
     await expect(cena.getByRole('link', { name: /Ver na rua/ })).toHaveCount(1)
     await expect(cena.getByRole('link', { name: 'Ver projeto completo' })).toHaveAttribute('href', '/projetos/apartamento-pedra')
   })
@@ -95,10 +105,10 @@ test.describe('home: seções institucionais', () => {
     await menu.click()
     await expect(nav.getByRole('button', { name: 'Fechar' })).toHaveAttribute('aria-expanded', 'true')
     const painel = nav.locator('[id]:not([hidden])').filter({ has: page.getByRole('link', { name: 'Processo' }) })
-    await expect(painel.getByRole('link')).toHaveCount(5)
+    await expect(painel.getByRole('link')).toHaveCount(6)
     await expect(painel.getByRole('link', { name: 'Rua' })).toBeFocused()
-    for (let k = 0; k < 6; k++) await page.keyboard.press('Tab')
-    // seis Tabs em 6 alvos (botão + 5 links): o foco dá a volta e continua dentro
+    for (let k = 0; k < 7; k++) await page.keyboard.press('Tab')
+    // sete Tabs em 7 alvos (botão + 6 links): o foco dá a volta e continua dentro
     expect(await page.evaluate(() => !!document.activeElement?.closest('nav'))).toBe(true)
     await page.keyboard.press('Escape')
     await expect(menu).toBeFocused()

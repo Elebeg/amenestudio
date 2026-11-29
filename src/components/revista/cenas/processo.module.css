@@ -1,0 +1,357 @@
+/*
+ * Cena 3 · O processo. Estado de base (celular, movimento reduzido, sem JS): uma pilha, a abertura e as quatro
+ * etapas uma embaixo da outra, com a linha do tempo vertical à esquerda (só no celular). Com JS e movimento, no
+ * computador: a área fica presa e a faixa (abertura + etapas, larguras em vw) anda para a esquerda; a linha do tempo
+ * corre embaixo das etapas, com os marcos no começo de cada painel (ProcessoTrilho.tsx).
+ */
+
+.cena {
+  /* larguras do trilho (computador): a abertura e cada etapa; o percurso é o que passa da largura da tela */
+  --abertura-w: 58vw;
+  --etapa-w: 46vw;
+  --anda: calc(var(--abertura-w) + var(--n, 4) * var(--etapa-w) - 100vw);
+  /* a linha do tempo: a altura dela acima do pé da tela */
+  --linha-y: 12svh;
+  /* recuo da pilha (celular): a linha vertical fica nele */
+  --recuo: 40px;
+
+  position: relative;
+  z-index: 1;
+  background: var(--papel);
+  color: var(--tinta);
+}
+
+.faixa {
+  padding: clamp(96px, 14svh, 140px) var(--lado) clamp(72px, 12svh, 120px);
+}
+
+/* ---------- abertura ---------- */
+
+.abertura {
+  margin-bottom: clamp(56px, 9svh, 88px);
+}
+
+.selo {
+  margin: 0 0 clamp(16px, 2.4svh, 24px);
+  font-size: 12px;
+  font-weight: 500;
+  letter-spacing: 0.18em;
+  text-transform: uppercase;
+  line-height: 1.4;
+  color: var(--tinta-70);
+}
+
+.titulo {
+  margin: 0;
+  font-family: var(--ff-titulo);
+  font-size: clamp(52px, 14vw, 128px);
+  font-weight: 400;
+  line-height: 0.94;
+  letter-spacing: -0.015em;
+}
+
+.titulo em {
+  display: block;
+  padding-left: 0.9em;
+  color: var(--freijo-escuro);
+}
+
+.lede {
+  max-width: 26em;
+  margin: clamp(20px, 3svh, 32px) 0 0;
+  font-size: 17px;
+  line-height: 1.6;
+  color: var(--tinta-70);
+  text-wrap: pretty;
+}
+
+/* ---------- etapas ---------- */
+
+.etapas {
+  position: relative;
+  padding-left: var(--recuo);
+}
+
+.lista {
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+
+.etapa {
+  position: relative;
+  padding-bottom: clamp(48px, 8svh, 72px);
+}
+
+.etapa:last-child {
+  padding-bottom: 0;
+}
+
+/* a linha do tempo (vertical na pilha): o caminho é escrito pelo JS, nas medidas reais */
+.linha {
+  position: absolute;
+  top: 0;
+  left: 4px;
+  width: 2px;
+  height: 100%;
+  overflow: visible;
+  pointer-events: none;
+}
+
+.trilha,
+.traco {
+  fill: none;
+  stroke-width: 1.2;
+  stroke-linecap: round;
+}
+
+.trilha {
+  stroke: var(--tinta-12);
+}
+
+.traco {
+  stroke: var(--tinta);
+}
+
+/* o marco: um ponto sobre a linha (centro em x = 5 px da caixa), que acende quando a linha chega */
+.marco {
+  position: absolute;
+  top: 1px;
+  left: calc(5px - var(--recuo) - 7px);
+  width: 14px;
+  height: 14px;
+}
+
+.ponto,
+.marco::after {
+  position: absolute;
+  inset: 0;
+  border-radius: 50%;
+  transition:
+    transform 0.85s cubic-bezier(0.25, 1, 0.5, 1),
+    opacity 0.85s cubic-bezier(0.25, 1, 0.5, 1);
+}
+
+.ponto {
+  background: var(--papel);
+  box-shadow: inset 0 0 0 1px var(--tinta-55);
+  transform: scale(0.55);
+}
+
+/* o anel de freijó em volta do ponto aceso */
+.marco::after {
+  content: '';
+  box-shadow: inset 0 0 0 1px var(--freijo);
+  opacity: 0;
+  transform: scale(0.4);
+}
+
+.marco[data-aceso] .ponto {
+  background: var(--tinta);
+  box-shadow: none;
+  transform: scale(0.6);
+}
+
+.marco[data-aceso]::after {
+  opacity: 1;
+  transform: scale(1.5);
+}
+
+.num {
+  margin: 0 0 12px;
+  font-size: 12px;
+  font-weight: 500;
+  letter-spacing: 0.18em;
+  text-transform: uppercase;
+  line-height: 1.4;
+  color: var(--freijo-escuro);
+}
+
+.etapaTitulo {
+  margin: 0;
+  font-family: var(--ff-titulo);
+  font-size: clamp(36px, 9vw, 56px);
+  font-weight: 400;
+  line-height: 1;
+  letter-spacing: -0.01em;
+  text-wrap: balance;
+}
+
+.descricao {
+  max-width: 26em;
+  margin: 16px 0 0;
+  font-size: 16px;
+  line-height: 1.6;
+  color: var(--tinta-70);
+  text-wrap: pretty;
+}
+
+.foto {
+  width: 72vw;
+  max-width: 420px;
+  aspect-ratio: 3 / 4;
+  margin: 28px 0 0;
+  overflow: hidden;
+  background: var(--pedra);
+}
+
+.foto img {
+  display: block;
+  width: 100%;
+  height: 100%;
+  object-fit: cover;
+}
+
+/* computador sem o trilho (movimento reduzido ou sem JS): a pilha em duas colunas, sem linha */
+@media (min-width: 992px) {
+  .faixa {
+    max-width: calc(var(--largura) + 2 * var(--lado));
+    margin-inline: auto;
+  }
+
+  .etapas {
+    padding-left: 0;
+  }
+
+  .lista {
+    display: grid;
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+    gap: 64px clamp(40px, 6vw, 96px);
+  }
+
+  .etapa {
+    padding-bottom: 0;
+  }
+
+  .linha,
+  .marco {
+    display: none;
+  }
+
+  .titulo {
+    font-size: clamp(72px, 8vw, 128px);
+  }
+
+  .etapaTitulo {
+    font-size: clamp(40px, 3.6vw, 56px);
+  }
+
+  .foto {
+    width: 60%;
+  }
+}
+
+/* ---------- o trilho: computador, com JS e com movimento ---------- */
+
+@media (min-width: 992px) and (prefers-reduced-motion: no-preference) {
+  :global(html[data-js]) .area {
+    height: calc(100svh + var(--anda));
+  }
+
+  :global(html[data-js]) .tela {
+    position: sticky;
+    top: 0;
+    height: 100svh;
+    overflow: hidden;
+  }
+
+  :global(html[data-js]) .faixa {
+    display: flex;
+    width: max-content;
+    max-width: none;
+    height: 100%;
+    margin: 0;
+    padding: 0;
+    will-change: transform;
+  }
+
+  :global(html[data-js]) .abertura {
+    display: flex;
+    flex: none;
+    flex-direction: column;
+    justify-content: center;
+    width: var(--abertura-w);
+    height: 100%;
+    margin: 0;
+    padding: 0 6vw calc(var(--linha-y) - 2svh) var(--lado);
+  }
+
+  :global(html[data-js]) .titulo {
+    font-size: clamp(80px, 8.4vw, 150px);
+  }
+
+  :global(html[data-js]) .lede {
+    max-width: 24em;
+    font-size: clamp(17px, 1.25vw, 20px);
+  }
+
+  :global(html[data-js]) .etapas {
+    flex: none;
+    height: 100%;
+    padding: 0;
+  }
+
+  :global(html[data-js]) .lista {
+    display: flex;
+    height: 100%;
+    gap: 0;
+  }
+
+  :global(html[data-js]) .etapa {
+    display: flex;
+    flex: none;
+    align-items: flex-end;
+    gap: 2.6vw;
+    width: var(--etapa-w);
+    height: 100%;
+    padding: 0 4vw calc(var(--linha-y) + 9svh) 0;
+  }
+
+  /* ritmo de revista: as etapas com foto têm o texto no alto e a foto alta ao lado; as outras, o texto embaixo */
+  :global(html[data-js]) .etapa[data-foto] {
+    align-items: flex-start;
+    padding-top: 15svh;
+    padding-bottom: 0;
+  }
+
+  :global(html[data-js]) .texto {
+    flex: 1;
+    min-width: 0;
+    max-width: 24vw;
+  }
+
+  :global(html[data-js]) .etapaTitulo {
+    font-size: clamp(40px, 3.4vw, 64px);
+  }
+
+  :global(html[data-js]) .descricao {
+    margin-top: clamp(16px, 2.4svh, 28px);
+    font-size: clamp(16px, 1.1vw, 18px);
+  }
+
+  /* a foto vai do alto do texto até um pouco acima da linha do tempo */
+  :global(html[data-js]) .foto {
+    flex: none;
+    width: 17vw;
+    max-width: none;
+    height: calc(100svh - 15svh - var(--linha-y) - 8svh);
+    aspect-ratio: auto;
+    margin: 0;
+  }
+
+  :global(html[data-js]) .linha {
+    display: block;
+    top: auto;
+    bottom: calc(var(--linha-y) - 24px);
+    left: 0;
+    width: 100%;
+    height: 48px;
+  }
+
+  :global(html[data-js]) .marco {
+    display: block;
+    top: auto;
+    bottom: calc(var(--linha-y) - 7px);
+    left: -7px;
+  }
+}

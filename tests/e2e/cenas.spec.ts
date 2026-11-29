@@ -185,3 +185,152 @@ test('celular 390 px: nenhuma das duas cenas rola para o lado', async ({ browser
   }
   await ctx.close()
 })
+
+// Cena 3 (o processo num trilho) e cena 4 (os ambientes em abas).
+
+test.describe('cena 3 · processo', () => {
+  const estado = (page: Page) =>
+    page.evaluate(() => {
+      const f = document.querySelector<HTMLElement>('#processo [data-faixa]')!
+      const t = document.querySelector<SVGPathElement>('#processo [data-traco]')!
+      return {
+        x: new DOMMatrix(getComputedStyle(f).transform).m41,
+        desenhado: parseFloat(t.style.strokeDasharray) - parseFloat(t.style.strokeDashoffset),
+        acesos: document.querySelectorAll('#processo [data-marco][data-aceso]').length,
+        tela: document.querySelector('#processo [data-tela]')!.getBoundingClientRect().top,
+      }
+    })
+
+  test('no computador, a faixa anda para a esquerda presa à rolagem e a linha do tempo se desenha', async ({ page }) => {
+    await page.goto('/')
+    const topo = await topoDe(page, '#processo')
+    const H = await page.evaluate(() => innerHeight)
+    const curso = (await page.evaluate(() => document.querySelector<HTMLElement>('#processo [data-area]')!.offsetHeight)) - H
+    expect(curso).toBeGreaterThan(H)
+    await rola(page, topo + 0.1 * curso)
+    await expect.poll(async () => (await estado(page)).desenhado).toBeGreaterThan(0)
+    const a = await estado(page)
+    expect(a.tela).toBeCloseTo(0, 0)
+    await rola(page, topo + 0.6 * curso)
+    await expect.poll(async () => (await estado(page)).x).toBeLessThan(a.x - 400)
+    const b = await estado(page)
+    expect(b.tela).toBeCloseTo(0, 0)
+    expect(b.desenhado).toBeGreaterThan(a.desenhado + 200)
+    expect(b.acesos).toBeGreaterThan(a.acesos)
+    // no fim, os quatro marcos acesos e o último painel entrou (opacidade 1, divisão desfeita)
+    await rola(page, topo + curso)
+    await expect.poll(async () => (await estado(page)).acesos).toBe(4)
+    const ultimo = page.locator('#processo [data-grupo="etapa"]').last().locator('h3')
+    await expect.poll(() => ultimo.evaluate((e) => getComputedStyle(e).opacity), { timeout: 5_000 }).toBe('1')
+    await expect.poll(() => ultimo.locator('.rv-letra').count(), { timeout: 5_000 }).toBe(0)
+    // e solta: depois da área, a tela sai junto com a seção
+    await rola(page, topo + curso + H * 0.5)
+    await expect.poll(async () => (await estado(page)).tela).toBeLessThan(-H * 0.3)
+  })
+
+  test('movimento reduzido: pilha sem prender, tudo visível', async ({ browser }) => {
+    const ctx = await browser.newContext({ reducedMotion: 'reduce' })
+    const page = await ctx.newPage()
+    await page.addInitScript(() => sessionStorage.setItem('amene:intro-seen', '1'))
+    await page.goto('/')
+    await page.locator('[data-intro-root]').waitFor({ state: 'detached', timeout: 20_000 })
+    const cena = page.locator('#processo')
+    await cena.scrollIntoViewIfNeeded()
+    expect(await cena.locator('[data-tela]').evaluate((e) => getComputedStyle(e).position)).not.toBe('sticky')
+    expect(await cena.locator('[data-faixa]').evaluate((e) => getComputedStyle(e).transform)).toBe('none')
+    for (const o of await cena.locator('[data-entrada]').evaluateAll((els) => els.map((e) => getComputedStyle(e).opacity))) {
+      expect(o).toBe('1')
+    }
+    await ctx.close()
+  })
+})
+
+test.describe('cena 4 · ambientes', () => {
+  const cena = (page: Page) => page.locator('#ambientes')
+
+  test('as abas trocam a foto e o texto pelo clique e pelo teclado', async ({ page }) => {
+    await page.goto('/')
+    await rola(page, (await topoDe(page, '#ambientes')) + 10)
+    const abas = cena(page).getByRole('tab')
+    await expect(abas.first()).toHaveAttribute('aria-selected', 'true')
+    await abas.nth(2).click()
+    await expect(abas.nth(2)).toHaveAttribute('aria-selected', 'true')
+    await expect(abas.first()).toHaveAttribute('aria-selected', 'false')
+    await expect(cena(page)).toHaveAttribute('data-atual', '2')
+    await expect(cena(page).getByRole('tabpanel')).toContainText('Lavabo')
+    await expect(cena(page).locator('[data-foto][data-atual] img')).toHaveAttribute('alt', /Lavabo/)
+    // teclado: a aba clicada tem o foco; as setas andam (e dão a volta), Home/End vão às pontas
+    await expect(abas.nth(2)).toBeFocused()
+    await page.keyboard.press('ArrowDown')
+    await expect(abas.nth(3)).toBeFocused()
+    await expect(abas.nth(3)).toHaveAttribute('aria-selected', 'true')
+    await page.keyboard.press('End')
+    await expect(abas.nth(6)).toHaveAttribute('aria-selected', 'true')
+    await page.keyboard.press('ArrowDown')
+    await expect(abas.first()).toHaveAttribute('aria-selected', 'true')
+    await page.keyboard.press('ArrowUp')
+    await expect(abas.nth(6)).toHaveAttribute('aria-selected', 'true')
+    await expect(abas.nth(6)).toHaveAttribute('tabindex', '0')
+    await expect(abas.first()).toHaveAttribute('tabindex', '-1')
+    // a troca termina com o texto visível e a divisão desfeita
+    const nome = cena(page).locator('[data-texto][data-atual] h3')
+    await expect(nome).toHaveText('Quarto com espelho orgânico')
+    await expect.poll(() => nome.evaluate((e) => getComputedStyle(e).opacity), { timeout: 5_000 }).toBe('1')
+    await expect.poll(() => cena(page).locator('.rv-letra, .rv-linha').count(), { timeout: 5_000 }).toBe(0)
+  })
+
+  test('rolando, a foto cresce e o conteúdo apaga enquanto o estúdio sobe em arco', async ({ page }) => {
+    await page.goto('/')
+    const H = await page.evaluate(() => innerHeight)
+    const est = await topoDe(page, '#estudio')
+    const medida = () =>
+      page.evaluate(() => ({
+        escala: new DOMMatrix(getComputedStyle(document.querySelector('#ambientes [data-fotos]')!).transform).a,
+        conteudo: Number(getComputedStyle(document.querySelector('#ambientes [data-conteudo]')!).opacity),
+        tela: document.querySelector('#ambientes [data-tela]')!.getBoundingClientRect().top,
+        estudio: document.querySelector('#estudio')!.getBoundingClientRect().top,
+      }))
+    // a borda de cima do estúdio é o arco
+    expect(await page.locator('#estudio').evaluate((e) => parseFloat(getComputedStyle(e).borderTopLeftRadius))).toBeGreaterThan(100)
+    await rola(page, est - H - 10)
+    await expect.poll(async () => (await medida()).escala).toBeLessThan(1.02)
+    await rola(page, est - H * 0.1)
+    await expect.poll(async () => (await medida()).escala).toBeGreaterThan(1.8)
+    const m = await medida()
+    expect(m.conteudo).toBe(0)
+    expect(m.tela).toBeCloseTo(0, 0)
+    expect(m.estudio).toBeGreaterThan(0)
+  })
+})
+
+for (const vp of [
+  { width: 375, height: 553 },
+  { width: 390, height: 844 },
+]) {
+  test(`celular ${vp.width}x${vp.height}: processo e ambientes sem rolagem lateral, e a pilha do processo não prende`, async ({ browser }) => {
+    const ctx = await browser.newContext({ viewport: vp, hasTouch: true, isMobile: true })
+    const page = await ctx.newPage()
+    await page.addInitScript(() => sessionStorage.setItem('amene:intro-seen', '1'))
+    await page.goto('/')
+    await page.locator('[data-intro-root]').waitFor({ state: 'detached', timeout: 20_000 })
+    expect(await page.locator('#processo [data-tela]').evaluate((e) => getComputedStyle(e).position)).not.toBe('sticky')
+    const topo = await topoDe(page, '#processo')
+    const fim = (await topoDe(page, '#estudio')) + vp.height
+    const etapa = page.locator('#processo [data-grupo="etapa"]').first()
+    let antes = Infinity
+    for (let y = topo; y <= fim; y += 250) {
+      await rola(page, y)
+      await page.waitForTimeout(80)
+      expect(await page.evaluate(() => document.documentElement.scrollWidth - innerWidth), `y=${y}`).toBeLessThanOrEqual(0)
+      // a pilha anda com a rolagem (não fica presa): a primeira etapa só sobe
+      if (y < topo + 1500) {
+        const t = await etapa.evaluate((e) => e.getBoundingClientRect().top)
+        expect(t).toBeLessThan(antes)
+        antes = t
+      }
+    }
+    // a linha vertical desenhou até a última etapa
+    await expect.poll(() => page.locator('#processo [data-marco][data-aceso]').count()).toBe(4)
+    await ctx.close()
+  })
+}

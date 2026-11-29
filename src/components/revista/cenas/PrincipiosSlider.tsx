@@ -1,11 +1,9 @@
 'use client'
 
 import Image, { getImageProps } from 'next/image'
-import Link from 'next/link'
 import { useEffect, useRef, useState, type KeyboardEvent } from 'react'
 import { gsap } from 'gsap'
 import { useIntroPhase } from '@/components/intro/introStore'
-import { VerNaRua } from '@/components/sections/VerNaRua'
 import { CURVAS, DUR, ESCALONA, QUEBRA, entra, estadoInicial, mostraSeco, movimentoReduzido } from '../movimento'
 import { useEntradas } from '../useEntradas'
 import { precarregaNoTempoLivre } from '../precarga'
@@ -36,11 +34,9 @@ const dois = (n: number) => String(n).padStart(2, '0')
 export function PrincipiosSlider({
   titulo,
   slides,
-  projeto,
 }: {
   titulo: string
   slides: SlidePrincipio[]
-  projeto: { construcaoId: string; href: string; nome: string } | null
 }) {
   const N = slides.length
   const raiz = useRef<HTMLElement>(null)
@@ -259,7 +255,7 @@ export function PrincipiosSlider({
         ))}
       </div>
 
-      {/* a paginação, o texto e a legenda entram juntos (escalonados) quando a paginação cruza o marco */}
+      {/* a paginação e o texto entram juntos (escalonados) quando a paginação cruza o marco */}
       <div className={s.base} data-entrada-grupo>
         <div className={s.pager} data-entrada="bloco" data-pager>
           <button type="button" className={s.seta} aria-label="Princípio anterior" aria-controls="principios-slides" onClick={() => vaiRef.current(-1)}>
@@ -312,17 +308,6 @@ export function PrincipiosSlider({
           ))}
         </div>
 
-        {projeto && (
-          <p className={s.legenda} data-entrada="bloco">
-            <span>Fotos: {projeto.nome}</span>
-            <VerNaRua construcaoId={projeto.construcaoId} entrar className={s.link}>
-              Ver na rua <span aria-hidden="true">↑</span>
-            </VerNaRua>
-            <Link href={projeto.href} className={s.link}>
-              Ver projeto completo
-            </Link>
-          </p>
-        )}
       </div>
 
       <p className="sr-only" aria-live="polite">

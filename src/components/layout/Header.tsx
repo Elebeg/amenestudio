@@ -8,6 +8,7 @@ const links = [
   { href: '/#casa', label: 'Rua' },
   { href: '/#principios', label: 'Princípios' },
   { href: '/#processo', label: 'Processo' },
+  { href: '/#ambientes', label: 'Ambientes' },
   { href: '/#estudio', label: 'Estúdio' },
 ]
 const contato = { href: '/#contato', label: 'Contato' }

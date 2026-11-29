@@ -1,6 +1,5 @@
 import { site } from '@/config/site'
 import { getPhoto } from '@/content/projetos'
-import { itensDaRua } from '@/components/rua/itens'
 import { PrincipiosSlider, type SlidePrincipio } from './PrincipiosSlider'
 
 /**
@@ -18,12 +17,5 @@ export function Principios() {
       foto: { src: f.src, width: f.width, height: f.height, blurDataURL: f.blurDataURL },
     }
   })
-  const pedra = itensDaRua().find((it) => it.projeto?.slug === 'apartamento-pedra')
-  return (
-    <PrincipiosSlider
-      titulo={titulo}
-      slides={slides}
-      projeto={pedra ? { construcaoId: pedra.id, href: '/projetos/apartamento-pedra', nome: pedra.rotulo } : null}
-    />
-  )
+  return <PrincipiosSlider titulo={titulo} slides={slides} />
 }

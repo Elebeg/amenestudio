@@ -1,17 +1,23 @@
 import { type Page } from '@playwright/test'
 import { test, expect } from './fixtures'
 
-// "Ver na rua" (na legenda dos princípios): a página sobe até a construção (o palco troca enquanto a rua está fora da
+// "Ver na rua" (nos ambientes, cena 4): a página sobe até a construção (o palco troca enquanto a rua está fora da
 // tela, sem corte) e o explorador abre no Pedra. Sem WebGL utilizável aqui: a maquete é a imagem fixa do corte.
 
 const rua = (page: Page) => page.locator('section[data-rua]')
+/** o link fica na tela presa dos ambientes: rola até o começo da cena (antes de o estúdio subir por cima) */
+const verNaRua = async (page: Page) => {
+  await page.evaluate(() => window.scrollTo(0, document.querySelector('#ambientes')!.getBoundingClientRect().top + scrollY + 20))
+  const ver = page.locator('#ambientes').getByRole('link', { name: /Ver na rua/ })
+  await expect(ver).toBeVisible()
+  return ver
+}
 
 test.describe('ver na rua', () => {
-  test('da legenda dos princípios, sobe e abre o explorador no Apartamento Pedra', async ({ page }) => {
+  test('dos ambientes, sobe e abre o explorador no Apartamento Pedra', async ({ page }) => {
     await page.goto('/')
     await expect(rua(page)).toHaveAttribute('data-hover', 'pronto', { timeout: 20_000 })
-    const ver = page.locator('#principios').getByRole('link', { name: /Ver na rua/ })
-    await ver.scrollIntoViewIfNeeded()
+    const ver = await verNaRua(page)
     await expect.poll(() => page.evaluate(() => scrollY)).toBeGreaterThan(1000)
     // o palco já está na construção antes de a rua voltar à tela
     await ver.click()
@@ -26,13 +32,24 @@ test.describe('ver na rua', () => {
     await page.keyboard.press('Escape')
     await expect(rua(page)).toHaveAttribute('data-explorador', 'rua', { timeout: 15_000 })
     await expect(page.locator('html')).not.toHaveClass(/travado/)
+    // de volta às cenas (medidas refeitas depois de a rua soltar): o trilho prende e anda, a cena dos ambientes prende
+    await expect(rua(page)).toHaveAttribute('data-explorador-ocupado', 'false', { timeout: 15_000 })
+    await page.evaluate(() => {
+      const a = document.querySelector<HTMLElement>('#processo [data-area]')!
+      window.scrollTo(0, a.getBoundingClientRect().top + scrollY + (a.offsetHeight - innerHeight) * 0.5)
+    })
+    await expect.poll(() => page.locator('#processo [data-tela]').evaluate((e) => Math.round(e.getBoundingClientRect().top))).toBe(0)
+    await expect
+      .poll(() => page.locator('#processo [data-faixa]').evaluate((e) => new DOMMatrix(getComputedStyle(e).transform).m41))
+      .toBeLessThan(-300)
+    await verNaRua(page)
+    await expect.poll(() => page.locator('#ambientes [data-tela]').evaluate((e) => Math.round(e.getBoundingClientRect().top))).toBe(0)
   })
 
   test('redimensionar no meio da viagem não congela a rua: chega e o passeio segue com as setas', async ({ page }) => {
     await page.goto('/')
     await expect(rua(page)).toHaveAttribute('data-hover', 'pronto', { timeout: 20_000 })
-    const ver = page.locator('#principios').getByRole('link', { name: /Ver na rua/ })
-    await ver.scrollIntoViewIfNeeded()
+    const ver = await verNaRua(page)
     await ver.click()
     await page.waitForTimeout(350)
     await page.setViewportSize({ width: 1100, height: 700 })
@@ -73,8 +90,7 @@ test.describe('ver na rua', () => {
     await page.addInitScript(() => sessionStorage.setItem('amene:intro-seen', '1'))
     await page.goto('/')
     await page.locator('[data-intro-root]').waitFor({ state: 'detached', timeout: 20_000 })
-    const ver = page.locator('#principios').getByRole('link', { name: /Ver na rua/ })
-    await ver.scrollIntoViewIfNeeded()
+    const ver = await verNaRua(page)
     await ver.click()
     await expect(rua(page)).toHaveAttribute('data-explorador', 'projeto', { timeout: 15_000 })
     await ctx.close()
@@ -84,7 +100,7 @@ test.describe('ver na rua', () => {
     const ctx = await browser.newContext({ javaScriptEnabled: false })
     const page = await ctx.newPage()
     await page.goto('/')
-    await expect(page.locator('#principios').getByRole('link', { name: /Ver na rua/ })).toHaveAttribute('href', '/#casa')
+    await expect(page.locator('#ambientes').getByRole('link', { name: /Ver na rua/ })).toHaveAttribute('href', '/#casa')
     await ctx.close()
   })
 })

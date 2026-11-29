@@ -10,6 +10,7 @@ const ESTUDIO = [
   { href: '/#manifesto', label: 'Manifesto' },
   { href: '/#principios', label: 'Princípios' },
   { href: '/#processo', label: 'Processo' },
+  { href: '/#ambientes', label: 'Ambientes' },
   { href: '/#estudio', label: 'O estúdio' },
 ]
 const CONTATO = { href: '/#contato', label: 'Fale com a gente' }

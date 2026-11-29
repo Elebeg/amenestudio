@@ -50,7 +50,7 @@ test('home → projeto → home: a abertura não repete, cabeçalho e botão do 
   // cabeçalho fixo e navegável
   const header = page.locator('header').first()
   await expect(header).toBeVisible()
-  await expect(header.getByRole('navigation', { name: 'Principal' }).getByRole('link')).toHaveCount(5)
+  await expect(header.getByRole('navigation', { name: 'Principal' }).getByRole('link')).toHaveCount(6)
 
   // botão do WhatsApp: visível quando há número; sem número (placeholder) não existe
   const fab = page.getByRole('link', { name: 'Conversar pelo WhatsApp' })
