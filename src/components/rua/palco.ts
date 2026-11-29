@@ -91,3 +91,9 @@ export function interpola(a: Quadro, b: Quadro, u: number, vp: Vista, teto = Inf
   const cy = ay + (by - ay) * u
   return { x: hx - cx * s, y: hy - cy * s, s }
 }
+
+/**
+ * Só a parte rápida da curva pinta com menos pixels: no começo e na cauda lenta (o olho já está na imagem quase
+ * parada) a resolução é a cheia, sem "foco" no último quadro.
+ */
+export const rapido = (u: number) => u > 0.06 && u < 0.88

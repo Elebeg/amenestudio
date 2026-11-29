@@ -78,13 +78,15 @@ async function precompilaPmrem(gl: THREE.WebGLRenderer, pmrem: THREE.PMREMGenera
   const p = pmrem as unknown as PmremPorDentro
   if (typeof p._renderCube !== 'function' || !p._boxMesh) return
   const colhidos = new Set<THREE.Material>()
+  // guarda o original e o devolve por atribuição (funciona seja ele do protótipo ou da própria instância)
+  const original = p._renderCube
   p._renderCube = (_a, _l, m) => void colhidos.add(m)
   try {
     pmrem.fromScene(sala, 0.04).dispose()
   } catch {
     // o ensaio falhou: segue sem ele
   } finally {
-    delete p._renderCube
+    p._renderCube = original
   }
   if (!colhidos.size) return
   const cena = new THREE.Scene()

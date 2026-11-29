@@ -25,34 +25,52 @@ export const ESPERA_MAX_MS = 4000
 /** teto da espera pelas fontes: se `document.fonts.ready` não assentar, as entradas ligam assim mesmo */
 export const ESPERA_FONTES_MS = 1500
 
+/** `document.fonts.ready`, ou o teto, o que vier primeiro; nunca rejeita. Para medidas (não passa pela fila). */
+export function soFontes(ms = ESPERA_FONTES_MS): Promise<void> {
+  const pronto = typeof document !== 'undefined' && document.fonts ? document.fonts.ready.then(() => {}, () => {}) : Promise.resolve()
+  return Promise.race([pronto, new Promise<void>((ok) => setTimeout(ok, ms))])
+}
+
 /**
- * `document.fonts.ready` (ou o teto, o que vier primeiro) e depois a vez desta cena na fila do tempo livre; nunca
- * rejeita. Sem a fila, as sete cenas ligavam todas na mesma tarefa logo depois das fontes (uma tarefa longa na
- * carga); com ela, cada chamada liga na sua própria tarefa, quando o navegador está livre (no máximo ESPERA_VEZ_MS).
+ * As fontes e depois a vez desta cena na fila do tempo livre; nunca rejeita. Só para ligar entradas: sem a fila, as
+ * cenas ligavam todas na mesma tarefa logo depois das fontes (uma tarefa longa na carga); com ela, cada chamada liga
+ * na sua própria tarefa, quando o navegador está livre (no máximo ESPERA_VEZ_MS cada). Um prazo total (PRAZO_FILA_MS
+ * desde a primeira vez) liga o que ainda estiver na fila de uma vez: tudo fica ligado bem antes da rede de 6 s do CSS.
  */
 export function fontesProntas(ms = ESPERA_FONTES_MS): Promise<void> {
-  const pronto = typeof document !== 'undefined' && document.fonts ? document.fonts.ready.then(() => {}, () => {}) : Promise.resolve()
-  return Promise.race([pronto, new Promise<void>((ok) => setTimeout(ok, ms))]).then(suaVez)
+  return soFontes(ms).then(suaVez)
 }
 
 /** teto da espera de cada vez na fila do tempo livre */
-export const ESPERA_VEZ_MS = 400
+export const ESPERA_VEZ_MS = 150
+/** prazo total da fila, desde a primeira vez pedida */
+export const PRAZO_FILA_MS = 3000
 const fila: (() => void)[] = []
 let bombeando = false
+let prazo = 0
 const proxima = (fn: () => void) =>
   typeof requestIdleCallback === 'function' ? requestIdleCallback(fn, { timeout: ESPERA_VEZ_MS }) : setTimeout(fn, 0)
 function bombeia() {
   const vez = fila.shift()
   if (!vez) {
     bombeando = false
+    prazo = 0 // fila vazia: a próxima leva (outra visita à home) ganha prazo novo
     return
   }
   vez() // a continuação de quem esperava roda nesta mesma tarefa (microtarefa); a próxima vez fica para outra
+  if (prazo && performance.now() > prazo) {
+    // passou do prazo: o resto liga já, nesta tarefa
+    while (fila.length) fila.shift()!()
+    bombeando = false
+    prazo = 0
+    return
+  }
   proxima(bombeia)
 }
 /** uma vez por tarefa, na ordem de chegada */
 function suaVez(): Promise<void> {
   if (typeof window === 'undefined') return Promise.resolve()
+  if (!prazo) prazo = performance.now() + PRAZO_FILA_MS
   return new Promise((ok) => {
     fila.push(ok)
     if (!bombeando) {

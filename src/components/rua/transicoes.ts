@@ -20,7 +20,7 @@ import type { PoseApi } from '@/three/camera/PoseRig'
 import type { RoomId } from '@/content/projetos'
 import type { ItemRua, FotoRua } from './itens'
 import type { Motor } from './motor'
-import { alinhaGeral, cobre, frenteNaGeral, interpola, retNaTela, type Quadro, type Ret, type Vista } from './palco'
+import { alinhaGeral, cobre, frenteNaGeral, interpola, rapido, retNaTela, type Quadro, type Ret, type Vista } from './palco'
 import { frenteParaGeral } from './hover'
 
 // ---------------------------------------------------------------- máquina pura
@@ -522,7 +522,7 @@ export function criaExplorador(refs: ExploradorRefs, op: Opcoes) {
   }
   function pintaZoom(f: Fonte, pt: Perto | null, q1: Quadro, z: Z) {
     // no meio do zoom, menos pixels (o canvas é esticado pelo CSS); parado na varanda ou na fachada, resolução cheia
-    const d = motor.pintor.mede(z.u > 0 && z.u < 1)
+    const d = motor.pintor.mede(rapido(z.u))
     const qf = interpola(f.q0, q1, z.u, vp())
     ctx.setTransform(1, 0, 0, 1, 0, 0)
     ctx.globalAlpha = 1

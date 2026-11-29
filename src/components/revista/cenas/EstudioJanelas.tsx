@@ -20,7 +20,7 @@ import {
   novaAgenda,
   registraMovimento,
 } from '../movimento'
-import { fontesProntas } from '../useEntradas'
+import { fontesProntas, soFontes } from '../useEntradas'
 import { precarregaNoTempoLivre } from '../precarga'
 import { escolheDoSrcSet } from './troca'
 import { JANELAS, ajustaNaLargura } from './janelas'
@@ -79,15 +79,24 @@ export function EstudioJanelas({
     // "Amene" ocupa a largura: mede com a fonte carregada e de novo a cada mudança de largura
     let larguraVista = 0
     let refaz = 0
+    let esperaTrava = 0
+    // refresh no quadro seguinte; com a página travada (explorador da rua aberto), espera ela destravar
+    const refresca = () => {
+      cancelAnimationFrame(refaz)
+      window.clearTimeout(esperaTrava)
+      refaz = requestAnimationFrame(() => {
+        if (document.documentElement.classList.contains('travado')) esperaTrava = window.setTimeout(refresca, 300)
+        else ScrollTrigger.refresh()
+      })
+    }
     const ajusta = () => {
       if (!nome || tela.clientWidth === larguraVista) return
+      const primeira = larguraVista === 0
       larguraVista = tela.clientWidth
       ajustaNaLargura(nome, tela.clientWidth * (innerWidth >= QUEBRA ? 0.96 : 0.9))
-      // no celular a cena não fica presa: a altura nova do nome empurra as cenas de baixo (marcos e scrubs)
-      if (innerWidth < QUEBRA) {
-        cancelAnimationFrame(refaz)
-        refaz = requestAnimationFrame(() => ScrollTrigger.refresh())
-      }
+      // no celular a cena não fica presa: a altura nova do nome empurra as cenas de baixo (marcos e scrubs). Na
+      // primeira medida os gatilhos desta cena ainda nem existem e os de baixo medem depois: sem refresh a mais
+      if (innerWidth < QUEBRA && !primeira) refresca()
     }
     let esperaAjuste = 0
     const aoMudar = () => {
@@ -101,7 +110,7 @@ export function EstudioJanelas({
     const pe = Array.from(el.querySelectorAll<HTMLElement>('[data-grupo-estudio="pe"] [data-entrada]'))
     const reduzido = movimentoReduzido()
     let vivo = true
-    fontesProntas().then(() => vivo && ajusta())
+    soFontes().then(() => vivo && ajusta())
     if (reduzido) {
       ;[...topo, ...pe].forEach(mostraSeco)
       return () => {
@@ -109,6 +118,7 @@ export function EstudioJanelas({
         olhoLargura.disconnect()
         window.clearTimeout(esperaAjuste)
         cancelAnimationFrame(refaz)
+        window.clearTimeout(esperaTrava)
       }
     }
 
@@ -208,6 +218,7 @@ export function EstudioJanelas({
       olhoLargura.disconnect()
       window.clearTimeout(esperaAjuste)
       cancelAnimationFrame(refaz)
+      window.clearTimeout(esperaTrava)
       encerraAgenda(agenda)
       mm.revert()
       ctx.revert()

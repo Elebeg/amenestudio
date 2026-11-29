@@ -206,9 +206,7 @@
   letter-spacing: 0.16em;
   text-transform: uppercase;
   cursor: pointer;
-  transition:
-    background-color 0.25s var(--ease),
-    transform 0.2s var(--ease);
+  transition: background-color 0.25s var(--ease);
 }
 
 .entrar:hover {
@@ -379,8 +377,7 @@
   cursor: pointer;
   transition:
     background-color 0.25s var(--ease),
-    opacity 0.25s var(--ease),
-    transform 0.2s var(--ease);
+    opacity 0.25s var(--ease);
 }
 
 .seta:hover {
@@ -392,16 +389,16 @@
   cursor: default;
 }
 
-/* pressionado: a resposta aparece no quadro do toque, antes de qualquer transição (a ida não anima; a volta sim) */
+/* pressionado: a resposta aparece no quadro do toque, antes de qualquer transição (a ida não anima; a volta sim).
+   Só cor e opacidade: a área de toque não encolhe com o dedo apertado */
 .entrar:active {
-  background: #ddd6cc;
-  transform: scale(0.97);
+  background: #d6cec2;
   transition-duration: 0s;
 }
 
 .seta:active:not([aria-disabled='true']) {
-  background: rgba(239, 235, 229, 0.18);
-  transform: scale(0.92);
+  background: rgba(239, 235, 229, 0.24);
+  border-color: var(--off);
   transition-duration: 0s;
 }
 
@@ -501,10 +498,5 @@
   .seta,
   .entrar {
     transition: none;
-  }
-
-  .entrar:active,
-  .seta:active {
-    transform: none;
   }
 }

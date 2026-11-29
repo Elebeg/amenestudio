@@ -20,16 +20,34 @@ const CORTE = corteFixo as CorteFixo
 // não pode cair no meio de uma caminhada), ou já ao apontar/focar "Entrar no projeto".
 const PRECARGA_MS = 1200
 let maquetePedida = false
-function precarregaMaquete(pode3d: () => boolean, parada: () => boolean) {
-  if (maquetePedida) return
+/**
+ * `parada()`: true = pode ir agora; false = espere (a rua anda); null = desista (a rua saiu: desmontada). O `sinal`
+ * do efeito cancela o tempo livre e o reagendamento pendentes na desmontagem.
+ */
+function precarregaMaquete(pode3d: () => boolean, parada: () => boolean | null, sinal: AbortSignal) {
+  if (maquetePedida || sinal.aborted) return
+  let idle = 0
+  let espera = 0
+  const cancela = () => {
+    if (idle && 'cancelIdleCallback' in window) cancelIdleCallback(idle)
+    window.clearTimeout(espera)
+  }
+  sinal.addEventListener('abort', cancela, { once: true })
   const vai = () => {
-    if (maquetePedida) return
-    if (!parada()) return void setTimeout(() => precarregaMaquete(pode3d, parada), 400)
+    sinal.removeEventListener('abort', cancela)
+    if (maquetePedida || sinal.aborted) return
+    const p = parada()
+    if (p === null) return
+    if (!p) {
+      espera = window.setTimeout(() => precarregaMaquete(pode3d, parada, sinal), 400)
+      sinal.addEventListener('abort', cancela, { once: true })
+      return
+    }
     maquetePedida = true
     if (pode3d()) void import('@/three/camera/MaqueteScene').catch(() => (maquetePedida = false))
   }
-  if ('requestIdleCallback' in window) requestIdleCallback(vai, { timeout: 2500 })
-  else setTimeout(vai, 200)
+  if ('requestIdleCallback' in window) idle = requestIdleCallback(vai, { timeout: 2500 })
+  else espera = globalThis.setTimeout(vai, 200) as unknown as number
 }
 
 // a vista geral cobre a tela (2:1): em tela mais larga que 2:1 ela tem a largura da tela, senão o dobro da altura
@@ -96,14 +114,16 @@ export function Rua({ itens, geral, onEntrar }: Props) {
     )
     ponte.current = pt
     const pode3d = () => !!ponte.current?.pode3d
+    const fim = new AbortController()
     const parada = () => {
       const r = raiz.current
-      return !!r && r.dataset.animando !== 'true' && r.dataset.exploradorOcupado !== 'true'
+      if (!r || fim.signal.aborted) return null
+      return r.dataset.animando !== 'true' && r.dataset.exploradorOcupado !== 'true'
     }
     let demora = 0
     // apontar ou focar "Entrar no projeto": o pedido sai na hora (no tempo livre seguinte)
     const naIntencao = (e: Event) => {
-      if ((e.target as Element | null)?.closest?.('[data-entrar]')) precarregaMaquete(pode3d, () => true)
+      if ((e.target as Element | null)?.closest?.('[data-entrar]')) precarregaMaquete(pode3d, () => (raiz.current ? true : null), fim.signal)
     }
     raiz.current!.addEventListener('pointerover', naIntencao)
     raiz.current!.addEventListener('focusin', naIntencao)
@@ -134,7 +154,7 @@ export function Rua({ itens, geral, onEntrar }: Props) {
           window.clearTimeout(demora)
           if (v.foco !== null && !v.animando && itens[v.foco].entravel) {
             explorador.current?.prepara(v.foco)
-            demora = window.setTimeout(() => precarregaMaquete(pode3d, parada), PRECARGA_MS)
+            demora = window.setTimeout(() => precarregaMaquete(pode3d, parada, fim.signal), PRECARGA_MS)
           }
         },
         aoEntrar: (i) => {
@@ -154,6 +174,7 @@ export function Rua({ itens, geral, onEntrar }: Props) {
     const el = raiz.current!
     return () => {
       window.clearTimeout(demora)
+      fim.abort()
       el.removeEventListener('pointerover', naIntencao)
       el.removeEventListener('focusin', naIntencao)
       ex.destroi()

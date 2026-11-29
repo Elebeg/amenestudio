@@ -21,6 +21,7 @@ import {
   naImagem,
   naTela,
   quadroFrente,
+  rapido,
   retNaTela,
   type Margens,
   type Quadro,
@@ -510,7 +511,7 @@ export function criaMotor(refs: MotorRefs, op: MotorOpcoes) {
       const camadas = []
       if (para !== null) camadas.push({ i: para, a: e.aPara })
       if (de !== null) camadas.push({ i: de, a: e.aDe })
-      pinta({ g: interpola(gA, gB, e.u, vp(), teto), aG: e.aG, camadas }, e.u > 0 && e.u < 1)
+      pinta({ g: interpola(gA, gB, e.u, vp(), teto), aG: e.aG, camadas }, rapido(e.u))
     }
     // a pilha de camadas passa para o canvas no mesmo quadro: sem salto
     quadro()

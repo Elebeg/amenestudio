@@ -24,7 +24,7 @@ import {
   novaAgenda,
   registraMovimento,
 } from '../movimento'
-import { fontesProntas } from '../useEntradas'
+import { fontesProntas, soFontes } from '../useEntradas'
 import { precarregaNoTempoLivre } from '../precarga'
 import { escolheDoSrcSet } from './troca'
 import { pxCobre, tamanhoCobre, teclaDaAba } from './trilho'
@@ -120,7 +120,7 @@ export function AmbientesAbas({
     }
     moveDestaque(0, false)
     // a fonte do título muda a altura das abas: mede de novo com ela carregada
-    fontesProntas().then(() => vivo && moveDestaque(idx, false))
+    soFontes().then(() => vivo && moveDestaque(idx, false))
     const aoRedimensionar = () => moveDestaque(idx, false)
     window.addEventListener('resize', aoRedimensionar)
 
