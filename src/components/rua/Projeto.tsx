@@ -8,7 +8,7 @@ import type { Pose } from '@/three/camera/cameraMath'
 import { APARTMENT } from '@/three/apartment/layout'
 import type { ItemRua } from './itens'
 import type { CorteFixo } from './transicoes'
-import { ALTURA_PONTO, FUNDO_MAQUETE } from './maquete'
+import { ALTURA_PONTO, FUNDO_MAQUETE, FUNDO_MAQUETE_FINAL } from './maquete'
 import { SceneBoundary } from '@/components/house/SceneBoundary'
 import s from './explorador.module.css'
 
@@ -81,7 +81,7 @@ export function Projeto({ item, numero, temProximo, ativo, corte, com3d, quality
               labelLayer={pontos3d}
               quality={quality}
               lighting="noite"
-              fundo={FUNDO_MAQUETE}
+              fundo={quality === 'high' ? FUNDO_MAQUETE : FUNDO_MAQUETE_FINAL}
               onPick={(id) => temFotos(id) && onFotos(id)}
               onReady={onPronta}
               onContextLost={onFalha}
