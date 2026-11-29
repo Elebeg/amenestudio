@@ -206,7 +206,9 @@
   letter-spacing: 0.16em;
   text-transform: uppercase;
   cursor: pointer;
-  transition: background-color 0.25s var(--ease);
+  transition:
+    background-color 0.25s var(--ease),
+    transform 0.2s var(--ease);
 }
 
 .entrar:hover {
@@ -377,7 +379,8 @@
   cursor: pointer;
   transition:
     background-color 0.25s var(--ease),
-    opacity 0.25s var(--ease);
+    opacity 0.25s var(--ease),
+    transform 0.2s var(--ease);
 }
 
 .seta:hover {
@@ -387,6 +390,33 @@
 .seta[aria-disabled='true'] {
   opacity: 0.32;
   cursor: default;
+}
+
+/* pressionado: a resposta aparece no quadro do toque, antes de qualquer transição (a ida não anima; a volta sim) */
+.entrar:active {
+  background: #ddd6cc;
+  transform: scale(0.97);
+  transition-duration: 0s;
+}
+
+.seta:active:not([aria-disabled='true']) {
+  background: rgba(239, 235, 229, 0.18);
+  transform: scale(0.92);
+  transition-duration: 0s;
+}
+
+.marca:active {
+  opacity: 1;
+  color: var(--luz);
+  transition-duration: 0s;
+}
+
+/* enquanto a rua anda ou o explorador está no meio de uma transição: o cursor diz que algo está a caminho */
+.rua[data-animando='true'] .palco,
+.rua[data-animando='true'] .palco *,
+.rua[data-explorador-ocupado='true'] .palco,
+.rua[data-explorador-ocupado='true'] .palco * {
+  cursor: progress;
 }
 
 @media (max-width: 1240px) {
@@ -471,5 +501,10 @@
   .seta,
   .entrar {
     transition: none;
+  }
+
+  .entrar:active,
+  .seta:active {
+    transform: none;
   }
 }

@@ -90,9 +90,13 @@ const DURACAO_PAN = 1.35 // s
 const TETO_PASSO = 1.6 // no meio de um passo entre duas construções, a escala máxima, em múltiplos da vista geral parada
 const BORDA_GERAL = 96 // px (da imagem de 2560) da borda esfumada da vista geral na pintura
 const ESPERA_FRENTE = 900 // ms: sem a frente até lá, o passeio para no recorte da vista geral (Review Focus 5)
+const ESCALA_MOVENDO = 0.66 // fração da resolução do canvas no meio de um movimento (medeCanvas)
 const TECLAS_DE_ROLAGEM = new Set([' ', 'PageDown', 'PageUp', 'ArrowDown', 'ArrowUp', 'Home', 'End'])
 
 const espera = (ms: number) => new Promise<void>((r) => setTimeout(r, ms))
+/** no tempo livre do navegador (ou logo, sem requestIdleCallback) */
+const ocioso = (f: () => void, teto = 2000) =>
+  typeof requestIdleCallback === 'function' ? requestIdleCallback(f, { timeout: teto }) : window.setTimeout(f, 200)
 
 export function criaMotor(refs: MotorRefs, op: MotorOpcoes) {
   const { raiz, palco, geral: geralImg, pintura, luz } = refs
@@ -116,7 +120,11 @@ export function criaMotor(refs: MotorRefs, op: MotorOpcoes) {
   // a transição que está rodando (o destroi() a mata)
   let tlAtual: gsap.core.Timeline | null = null
 
-  const notifica = () => op.aoMudar({ ...estado, realce })
+  const notifica = () => {
+    // o cursor de espera (rua.module.css) responde já, sem esperar o React aplicar o estado
+    raiz.dataset.animando = estado.animando ? 'true' : 'false'
+    op.aoMudar({ ...estado, realce })
+  }
 
   // ---------- resolução e formato ----------
   const dpr = () => Math.min(devicePixelRatio || 1, 2)
@@ -178,6 +186,8 @@ export function criaMotor(refs: MotorRefs, op: MotorOpcoes) {
         frenteBloco[i] = bloco
         frenteOk[i] = true
         queueMicrotask(() => chegouTarde(i))
+        // a versão esfumada (pintada por baixo da vista geral na caminhada) já fica pronta, fora do primeiro passo
+        ocioso(() => vivo && suaveDe(i))
         return true
       })
       .catch(() => {
@@ -235,8 +245,12 @@ export function criaMotor(refs: MotorRefs, op: MotorOpcoes) {
 
   // ---------- pintura (só nas transições, e no repouso sem a frente) ----------
   const ctx = pintura.getContext('2d', { alpha: false })!
-  function medeCanvas(c: HTMLCanvasElement) {
-    const d = dpr()
+  /**
+   * `movendo`: no meio de um movimento (caminhada, zoom) o canvas pinta com menos pixels (o CSS o estica até a tela):
+   * a imagem anda rápido demais para a diferença aparecer, e cada quadro custa bem menos. Parado, a resolução cheia.
+   */
+  function medeCanvas(c: HTMLCanvasElement, movendo = false) {
+    const d = dpr() * (movendo ? ESCALA_MOVENDO : 1)
     const w = Math.round(W * d)
     const h = Math.round(H * d)
     if (c.width !== w || c.height !== h) {
@@ -279,8 +293,8 @@ export function criaMotor(refs: MotorRefs, op: MotorOpcoes) {
   }
 
   type Quadro2 = { g: Quadro; aG: number; camadas: { i: number; a: number }[] }
-  function pinta(q: Quadro2) {
-    const d = medeCanvas(pintura)
+  function pinta(q: Quadro2, movendo = false) {
+    const d = medeCanvas(pintura, movendo)
     ctx.setTransform(1, 0, 0, 1, 0, 0)
     ctx.globalAlpha = 1
     ctx.fillStyle = NOITE
@@ -486,7 +500,7 @@ export function criaMotor(refs: MotorRefs, op: MotorOpcoes) {
       const camadas = []
       if (para !== null) camadas.push({ i: para, a: e.aPara })
       if (de !== null) camadas.push({ i: de, a: e.aDe })
-      pinta({ g: interpola(gA, gB, e.u, vp(), teto), aG: e.aG, camadas })
+      pinta({ g: interpola(gA, gB, e.u, vp(), teto), aG: e.aG, camadas }, e.u > 0 && e.u < 1)
     }
     // a pilha de camadas passa para o canvas no mesmo quadro: sem salto
     quadro()
@@ -578,7 +592,11 @@ export function criaMotor(refs: MotorRefs, op: MotorOpcoes) {
 
   // ---------- hover: mapa de ids, luz recortada, contorno e card com fio ----------
   let mapa: MapaIds | null = null
-  const mapaP = carregaMapa('/rua/ids.png')
+  // o mapa (fetch, decodificação e leitura dos pixels) espera o tempo livre: fora da tarefa da carga
+  const mapaP = new Promise<void>((ok) =>
+    typeof requestIdleCallback === 'function' ? requestIdleCallback(() => ok(), { timeout: 1200 }) : setTimeout(ok, 300),
+  )
+    .then(() => (vivo ? carregaMapa('/rua/ids.png') : Promise.reject(new Error('desmontado'))))
     .then((m) => {
       mapa = m
       if (vivo) raiz.dataset.hover = 'pronto'
@@ -980,7 +998,11 @@ export function criaMotor(refs: MotorRefs, op: MotorOpcoes) {
     else repouso(null)
   }
   // a frente do primeiro projeto chega depois da carga inicial (não disputa o LCP)
-  const ocioso = window.setTimeout(() => carregaFrente(0), 1800)
+  const ociosoId = window.setTimeout(() => {
+    carregaFrente(0)
+    // a vista geral esfumada da caminhada também (desenhar a imagem de 2560 num canvas é uma tarefa longa)
+    ocioso(() => vivo && preparaGeralSuave())
+  }, 1800)
 
   // ---------- "Ver na rua" (R4): da lista de projetos, a página sobe e para em frente à construção ----------
   // O palco troca de construção enquanto a rua ainda está fora da tela (sem corte visível); a rolagem sobe até a
@@ -1136,7 +1158,7 @@ export function criaMotor(refs: MotorRefs, op: MotorOpcoes) {
     pintor: {
       canvas: pintura,
       ctx,
-      mede: () => medeCanvas(pintura),
+      mede: (movendo = false) => medeCanvas(pintura, movendo),
       mostra: mostraPintura,
     },
     vp,
@@ -1166,7 +1188,7 @@ export function criaMotor(refs: MotorRefs, op: MotorOpcoes) {
       ctl.abort()
       tlAtual?.kill()
       tlAtual = null
-      clearTimeout(ocioso)
+      clearTimeout(ociosoId)
       clearTimeout(limiteViagem)
       clearTimeout(saida)
       clearTimeout(parado)
