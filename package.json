@@ -12,7 +12,8 @@
     "photos": "node scripts/optimize-photos.mjs",
     "textures": "node scripts/crop-textures.mjs",
     "rua:prepara": "node scripts/rua/prepara.mjs",
-    "rua:conferencia": "node scripts/rua/conferencia.mjs"
+    "rua:conferencia": "node scripts/rua/conferencia.mjs",
+    "rua:maquete": "node scripts/rua/maquete-corte.mjs"
   },
   "dependencies": {
     "@gsap/react": "2.1.2",
