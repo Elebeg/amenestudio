@@ -14,6 +14,23 @@ const links = [
 const contato = { href: '/#contato', label: 'Contato' }
 
 /**
+ * Depois de um link do menu do celular: o foco vai para a seção da âncora (tabindex -1, sem rolar: a rolagem é da
+ * âncora), para o teclado seguir dali e não do topo. Seção que não está nesta página (link para a home a partir de
+ * outra rota): o foco fica no botão "Menu", não cai no body com o painel escondido.
+ */
+function focaSecao(href: string, reserva: HTMLElement | null) {
+  const u = new URL(href, location.href)
+  const alvo = u.pathname === location.pathname && u.hash ? document.getElementById(decodeURIComponent(u.hash.slice(1))) : null
+  if (!alvo) {
+    reserva?.focus()
+    return
+  }
+  if (!alvo.hasAttribute('tabindex')) alvo.setAttribute('tabindex', '-1')
+  // depois do clique (e de quem o repassa, como o explorador da rua aberto): o foco não disputa com eles
+  requestAnimationFrame(() => alvo.focus({ preventScroll: true }))
+}
+
+/**
  * Cabeçalho no padrão do Arbo: duas pílulas fixas (a marca à esquerda, a navegação e o contato à direita), em
  * vidro escuro sobre a rua (html[data-sobre-rua], posto pelo motor da rua) e em vidro claro sobre a página (e sobre
  * o arco do semicírculo quando ele passa por trás do topo: html[data-sobre-arco], posto pela cena 1).
@@ -103,9 +120,8 @@ export function Header() {
             {[...links, contato].map((l) => (
               <li key={l.href}>
                 <a href={l.href} onClick={() => {
-                  // o painel some com o link focado: o foco fica no botão do menu, não cai no body
                   setMenu(false)
-                  botao.current?.focus()
+                  focaSecao(l.href, botao.current)
                 }}>
                   {l.label}
                 </a>

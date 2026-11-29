@@ -138,6 +138,11 @@ em {
   outline-offset: 3px;
 }
 
+/* a seção que recebe o foco depois de um link do menu (Header): é ponto de partida do teclado, não um controle */
+section[id][tabindex='-1']:focus {
+  outline: none;
+}
+
 .sr-only {
   position: absolute;
   width: 1px;

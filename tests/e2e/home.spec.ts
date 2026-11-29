@@ -120,6 +120,45 @@ test.describe('home: seções institucionais', () => {
     await menu.click()
     await painel.getByRole('link', { name: 'Processo' }).click()
     await expect.poll(() => page.evaluate(() => document.querySelector('#processo')!.getBoundingClientRect().top), { timeout: 10_000 }).toBeLessThan(200)
+    // e o foco vai junto: o teclado segue da seção, não do topo
+    await expect(page.locator('#processo')).toBeFocused()
+    await expect(page.locator('#processo')).toHaveAttribute('tabindex', '-1')
+    await ctx.close()
+  })
+
+  test('celular: Menu, Contato e as marcas da régua têm alvo de toque de 44 px', async ({ browser }) => {
+    const ctx = await browser.newContext({ viewport: { width: 375, height: 812 } })
+    const page = await ctx.newPage()
+    await page.addInitScript(() => sessionStorage.setItem('amene:intro-seen', '1'))
+    await page.goto('/')
+    await page.locator('[data-intro-root]').waitFor({ state: 'detached', timeout: 20_000 })
+    // a área de toque é a caixa do elemento somada à do ::before (que a estende sem mudar o desenho)
+    const alvo = (sel: string) =>
+      page.evaluate((sel) => {
+        return Array.from(document.querySelectorAll<HTMLElement>(sel)).map((el) => {
+          const r = el.getBoundingClientRect()
+          const b = getComputedStyle(el, '::before')
+          const px = (v: string) => (v === 'auto' ? 0 : parseFloat(v) || 0)
+          const h = b.content === 'none' ? r.height : Math.max(r.height, r.height - px(b.top) - px(b.bottom))
+          const w = b.content === 'none' ? r.width : Math.max(r.width, r.width - px(b.left) - px(b.right))
+          return { w, h }
+        })
+      }, sel)
+    const nav = page.getByRole('navigation', { name: 'Principal' })
+    await expect(nav.getByRole('button', { name: 'Menu' })).toBeVisible()
+    for (const sel of ['[data-site-header] button[aria-controls]', '[data-site-header] nav > ul a[href="/#contato"]']) {
+      for (const t of await alvo(sel)) expect(t.h, sel).toBeGreaterThanOrEqual(44)
+    }
+    const marcas = await alvo('[data-rua-regua] ol button')
+    expect(marcas.length).toBeGreaterThan(0)
+    for (const t of marcas) {
+      expect(t.w).toBeGreaterThanOrEqual(44)
+      expect(t.h).toBeGreaterThanOrEqual(44)
+    }
+    // e a régua inteira cabe na tela
+    const regua = await page.locator('[data-rua-regua]').boundingBox()
+    expect(regua!.x).toBeGreaterThanOrEqual(0)
+    expect(regua!.x + regua!.width).toBeLessThanOrEqual(375)
     await ctx.close()
   })
 
