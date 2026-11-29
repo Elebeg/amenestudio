@@ -1,4 +1,4 @@
-import { introReducer, phaseStart, type IntroMode, type IntroPhase } from './introMachine'
+import { holdPoint, introReducer, type IntroMode, type IntroPhase } from './introMachine'
 
 /** O que o relógio precisa de um "ticker" (gsap.ticker na página; falso nos testes). */
 export type Ticker = {
@@ -11,10 +11,10 @@ export type IntroClockOptions = {
   /** tempo congelado (revisão visual) ou null */
   frozen: number | null
   ticker: Ticker
-  /** a cena do amanhecer já tem quadro para mostrar? */
+  /** a vista geral da rua e as fontes já chegaram? */
   isReady: () => boolean
   onTick: (t: number, phase: IntroPhase) => void
-  /** a cena não ficou pronta dentro do tempo de espera: usar o quadro estático */
+  /** a rua não chegou dentro do tempo de espera: a abertura segue mesmo assim */
   onFallback: () => void
   /** tempo-limite absoluto (ms) atingido: encerrar a abertura */
   onFailsafe: () => void
@@ -28,15 +28,15 @@ export type IntroClock = { stop: () => void; isRunning: () => boolean }
 
 /**
  * Relógio da abertura: avança com o tempo dos quadros (passo limitado a 0,1 s, então uma aba em
- * segundo plano pausa a abertura), segura no preto até a cena ficar pronta (no máximo `maxHold`)
+ * segundo plano pausa a abertura), segura no carregador até a rua ficar pronta (no máximo `maxHold`)
  * e para sozinho, tirando-se do ticker e cancelando o tempo-limite, assim que chega a `done`.
  */
 export function startIntroClock(o: IntroClockOptions): IntroClock {
-  const maxHold = o.maxHold ?? 2.5
+  const maxHold = o.maxHold ?? 6
   const failsafeMs = o.failsafeMs ?? 20_000
   const setTimer = o.setTimer ?? ((cb: () => void, ms: number) => setTimeout(cb, ms))
   const clearTimer = o.clearTimer ?? ((id: unknown) => clearTimeout(id as ReturnType<typeof setTimeout>))
-  const dawnStart = phaseStart('full', 'dawn') ?? 0.6
+  const holdAt = holdPoint(o.mode)
   let t = o.frozen ?? 0
   let hold = 0
   let fellBack = false
@@ -56,8 +56,10 @@ export function startIntroClock(o: IntroClockOptions): IntroClock {
     if (!running) return
     if (o.frozen === null) {
       const dt = Math.min(Math.max(deltaMs, 0) / 1000, 0.1)
-      if (o.mode === 'full' && t >= dawnStart && !o.isReady() && hold < maxHold) hold += dt
-      else t += dt
+      if (t + dt >= holdAt && !o.isReady() && hold < maxHold) {
+        hold += dt
+        t = Math.max(t, holdAt - 1e-6) // para logo antes do marco: o carregador continua na tela
+      } else t += dt
       if (hold >= maxHold && !o.isReady() && !fellBack) {
         fellBack = true
         o.onFallback()

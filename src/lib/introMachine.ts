@@ -1,42 +1,55 @@
 /**
- * Máquina da abertura (00 · Abertura): funções puras, sem DOM.
+ * Máquina da abertura (00 · Abertura, spec 2026-11-28 §5): funções puras, sem DOM.
  *
- *  full    → primeira visita da sessão: tela preta, amanhecer, letras, logo, clarão.
- *  short   → visitas seguintes na mesma sessão: só o logo e o clarão.
- *  reduced → prefers-reduced-motion: logo com fade sobre um quadro estático, sem queda de letras.
+ * Todos os modos começam em `black`: a tela escura com "Amene" e a linha que corre (o carregador do Arbo).
+ * O relógio segura no começo da fase seguinte até a vista geral da rua e as fontes chegarem (introClock).
  *
- * Tempos em segundos desde o início da abertura.
+ *  full    → primeira visita da sessão: carregador, a rua escurecida aparece, as letras A·M·E·N·E caem
+ *            sobre ela e se juntam no logo, o clarão revela a rua.
+ *  short   → visitas seguintes na mesma sessão: carregador (curto, a imagem já está em cache), logo e clarão.
+ *  reduced → prefers-reduced-motion: carregador, logo com fade sobre a rua escurecida, fade de saída.
+ *
+ * Tempos em segundos desde o início da abertura, sem contar a espera do carregador.
  */
 
-export type IntroPhase = 'black' | 'dawn' | 'letters' | 'logo' | 'flash' | 'done'
+export type IntroPhase = 'black' | 'letters' | 'logo' | 'flash' | 'done'
 export type IntroMode = 'full' | 'short' | 'reduced'
 export type IntroEvent = { type: 'tick'; t: number; mode: IntroMode } | { type: 'skip' }
 
-export const PHASE_ORDER: readonly IntroPhase[] = ['black', 'dawn', 'letters', 'logo', 'flash', 'done']
+export const PHASE_ORDER: readonly IntroPhase[] = ['black', 'letters', 'logo', 'flash', 'done']
 
 const TIMELINES: Record<IntroMode, ReadonlyArray<{ phase: IntroPhase; at: number }>> = {
   full: [
     { phase: 'black', at: 0 },
-    { phase: 'dawn', at: 0.6 },
-    { phase: 'letters', at: 6.5 },
-    { phase: 'logo', at: 9.0 },
-    { phase: 'flash', at: 10.2 },
-    { phase: 'done', at: 10.8 },
+    { phase: 'letters', at: 0.6 },
+    { phase: 'logo', at: 4.0 },
+    { phase: 'flash', at: 5.4 },
+    { phase: 'done', at: 6.0 },
   ],
   short: [
-    { phase: 'logo', at: 0 },
-    { phase: 'flash', at: 0.9 },
-    { phase: 'done', at: 1.4 },
+    { phase: 'black', at: 0 },
+    { phase: 'logo', at: 0.2 },
+    { phase: 'flash', at: 1.0 },
+    { phase: 'done', at: 1.5 },
   ],
   reduced: [
-    { phase: 'logo', at: 0 },
-    { phase: 'done', at: 1.2 },
+    { phase: 'black', at: 0 },
+    { phase: 'logo', at: 0.2 },
+    { phase: 'done', at: 1.4 },
   ],
 }
+
+/** Atraso entre o fim do carregador e a primeira letra (a rua escurecida aparece antes). */
+export const LETTERS_DELAY = 0.5
 
 /** As letras do logo e o intervalo entre as quedas. */
 export const INTRO_LETTERS = ['A', 'M', 'E', 'N', 'E'] as const
 export const LETTER_INTERVAL = 0.35
+
+/** Onde o relógio segura enquanto a rua e as fontes não chegaram: o começo da fase depois de `black`. */
+export function holdPoint(mode: IntroMode): number {
+  return TIMELINES[mode][1].at
+}
 
 /** reduced > short > full */
 export function introMode(o: { seenThisSession: boolean; reducedMotion: boolean }): IntroMode {
@@ -45,33 +58,13 @@ export function introMode(o: { seenThisSession: boolean; reducedMotion: boolean 
   return 'full'
 }
 
-export type IntroSceneKind = 'video' | 'canvas' | 'still'
-
-/**
- * Cena do amanhecer no modo full: vídeo (Fase 2) > canvas WebGL > quadro estático (CSS).
- * Toque (ponteiro grosso) e aparelhos `low`/`none` ficam no quadro estático: a primeira visita
- * no celular não baixa o three só para a abertura (a maquete da #casa carrega depois, se couber).
- * Fora do modo full a cena é sempre o quadro estático.
- */
-export function introSceneKind(o: {
-  mode: IntroMode
-  hasVideo: boolean
-  tier: 'none' | 'low' | 'high'
-  coarsePointer: boolean
-}): IntroSceneKind {
-  if (o.mode !== 'full') return 'still'
-  if (o.hasVideo) return 'video'
-  if (o.tier !== 'high' || o.coarsePointer) return 'still'
-  return 'canvas'
-}
-
 export function introTimeline(mode: IntroMode): Array<{ phase: IntroPhase; at: number }> {
   return TIMELINES[mode].map((s) => ({ ...s }))
 }
 
 /** Instante em que cada letra começa a cair (modo full). */
 export function letterSchedule(): Array<{ letter: string; at: number }> {
-  const start = TIMELINES.full.find((s) => s.phase === 'letters')!.at
+  const start = TIMELINES.full.find((s) => s.phase === 'letters')!.at + LETTERS_DELAY
   return INTRO_LETTERS.map((letter, i) => ({ letter, at: start + i * LETTER_INTERVAL }))
 }
 

@@ -15,7 +15,7 @@ html:has(.layer[data-live][data-active='true']) {
   z-index: 100;
   overflow: hidden;
   background: transparent;
-  color: #f5efe6;
+  color: #efebe5;
   /* rede de segurança: sem JavaScript hidratando, a camada some sozinha */
   animation: intro-failsafe 0.6s ease 12s forwards;
 }
@@ -29,108 +29,72 @@ html:has(.layer[data-live][data-active='true']) {
   }
 }
 
-.scene,
 .veil,
-.scrim,
+.loader,
 .flash {
   position: absolute;
   inset: 0;
   pointer-events: none;
 }
 
-/* ── cena ─────────────────────────────────────────────────────────────── */
-
-.canvas {
-  position: absolute;
-  inset: 0;
-  opacity: 0;
-  transition: opacity 1.2s ease;
-}
-.layer[data-scene-ready='true'] .canvas {
-  opacity: 1;
-}
-.canvas canvas {
-  display: block;
-}
-
-.video {
-  position: absolute;
-  inset: 0;
-  width: 100%;
-  height: 100%;
-  object-fit: cover;
-}
-
-.still {
-  position: absolute;
-  inset: 0;
-  background: #0b0907;
-}
-.stillPhoto {
-  position: absolute;
-  inset: -2%;
-  background-size: cover;
-  background-position: 50% 55%;
-  filter: saturate(0.8) brightness(0.92);
-}
-/* degradê do escuro ao quente: no modo completo ele "amanhece" em ~8 s */
-.stillGrade {
-  position: absolute;
-  inset: 0;
-  background:
-    radial-gradient(120% 90% at 78% 30%, rgba(255, 196, 140, 0.22), transparent 60%),
-    linear-gradient(180deg, rgba(14, 11, 9, 0.62) 0%, rgba(22, 15, 10, 0.42) 55%, rgba(12, 9, 7, 0.68) 100%);
-}
-.still[data-animate='true'] .stillPhoto {
-  animation: still-dolly 11s cubic-bezier(0.45, 0, 0.55, 1) both;
-}
-.still[data-animate='true'] .stillGrade {
-  animation: still-dawn 8s ease-in-out both;
-}
-@keyframes still-dolly {
-  from {
-    transform: scale(1.08);
-    filter: saturate(0.5) brightness(0.45) sepia(0.3) hue-rotate(-12deg);
-  }
-  to {
-    transform: scale(1.02);
-    filter: saturate(0.8) brightness(0.92);
-  }
-}
-@keyframes still-dawn {
-  from {
-    background-color: rgba(4, 6, 14, 0.75);
-  }
-  to {
-    background-color: rgba(0, 0, 0, 0);
-  }
-}
-
-/* ── preto inicial e escurecimento atrás do logo ─────────────────────── */
+/* ── véu: cobre a rua enquanto ela carrega e depois a deixa aparecer escurecida atrás das letras ── */
 
 .veil {
-  background: #0b0907;
+  background: #0f1620;
   opacity: 1;
-  transition: opacity 1.6s cubic-bezier(0.33, 0, 0.2, 1);
+  transition:
+    opacity 1.4s cubic-bezier(0.22, 1, 0.36, 1),
+    background-color 1.4s cubic-bezier(0.22, 1, 0.36, 1);
 }
-.layer[data-scene-ready='true']:not([data-phase='black']) .veil {
-  opacity: 0;
-}
-/* curto: o logo sobre um fundo quente escuro, sem cena */
-.layer[data-mode='short'] .veil {
-  opacity: 1;
-  background: radial-gradient(90% 70% at 50% 45%, #231b14 0%, #0b0907 70%);
+.layer[data-street-ready='true']:not([data-phase='black']) .veil {
+  background: #070b11;
+  opacity: 0.62;
 }
 
-.scrim {
-  background: radial-gradient(78% 50% at 50% 52%, rgba(12, 9, 7, 0.55), rgba(12, 9, 7, 0.28) 55%, transparent 90%);
-  opacity: 0;
-  transition: opacity 1.4s ease;
-}
-.layer[data-phase='letters'] .scrim,
-.layer[data-phase='logo'] .scrim,
-.layer[data-phase='flash'] .scrim {
+/* ── carregador (o do Arbo): "Amene" e uma linha que corre até a rua chegar ── */
+
+.loader {
+  display: grid;
+  place-content: center;
+  justify-items: center;
+  gap: 22px;
   opacity: 1;
+  transition: opacity 0.5s cubic-bezier(0.22, 1, 0.36, 1);
+}
+.layer:not([data-phase='black']) .loader {
+  opacity: 0;
+}
+.loaderMark {
+  font-family: var(--ff-titulo);
+  font-size: 42px;
+  line-height: 1;
+  color: #efebe5;
+}
+.loaderLine {
+  position: relative;
+  width: 120px;
+  height: 1px;
+  overflow: hidden;
+  background: rgba(239, 235, 229, 0.18);
+}
+.loaderLine i {
+  position: absolute;
+  inset: 0;
+  background: #f3c98b;
+  transform-origin: 0 50%;
+  animation: intro-linha 1.6s cubic-bezier(0.65, 0, 0.35, 1) infinite;
+}
+@keyframes intro-linha {
+  0% {
+    transform: scaleX(0);
+  }
+  60% {
+    transform: scaleX(1);
+  }
+  100% {
+    transform: scaleX(1);
+    opacity: 0;
+  }
 }
 
 /* ── letras e logo ────────────────────────────────────────────────────── */
@@ -147,7 +111,7 @@ html:has(.layer[data-live][data-active='true']) {
 }
 .word {
   display: flex;
-  font-family: var(--font-display), serif;
+  font-family: var(--ff-titulo);
   font-weight: 400;
   font-size: clamp(3.25rem, 10vw, 9rem);
   line-height: 1;
@@ -157,7 +121,7 @@ html:has(.layer[data-live][data-active='true']) {
 .letter {
   display: inline-block;
   margin-right: 0.3em;
-  text-shadow: 0 0.03em 0.08em rgba(12, 8, 5, 0.35), 0 0.04em 0.5em rgba(12, 8, 5, 0.45);
+  text-shadow: 0 0.03em 0.08em rgba(7, 11, 17, 0.35), 0 0.04em 0.5em rgba(7, 11, 17, 0.5);
   will-change: transform;
 }
 .letter:last-child {
@@ -174,11 +138,11 @@ html:has(.layer[data-live][data-active='true']) {
 .caption {
   display: block;
   margin-top: 0.9rem;
-  font-family: var(--font-text), sans-serif;
+  font-family: var(--ff-texto);
   font-size: clamp(0.7rem, 1.05vw, 0.85rem);
   letter-spacing: 0.32em;
   text-transform: uppercase;
-  text-shadow: 0 0 1.2em rgba(12, 9, 7, 0.6);
+  text-shadow: 0 0 1.2em rgba(7, 11, 17, 0.6);
   padding-left: 0.32em;
 }
 
@@ -190,18 +154,23 @@ html:has(.layer[data-live][data-active='true']) {
 .lockup[data-mode='full'] .caption {
   opacity: 0;
 }
-/* curto e reduzido: logo já formado */
-.lockup[data-mode='short'] {
+/* curto e reduzido: logo já formado, depois do carregador */
+.lockup[data-mode='short'],
+.lockup[data-mode='reduced'] {
+  opacity: 0;
+}
+.layer:not([data-phase='black']) .lockup[data-mode='short'] {
+  opacity: 1;
   animation: logo-settle 0.7s cubic-bezier(0.22, 1, 0.36, 1) both;
 }
-.lockup[data-mode='reduced'] {
+.layer:not([data-phase='black']) .lockup[data-mode='reduced'] {
+  opacity: 1;
   animation: logo-fade 0.5s ease both;
 }
 @keyframes logo-settle {
   from {
     opacity: 0;
     transform: scale(1.04);
-    filter: blur(6px);
   }
 }
 @keyframes logo-fade {
@@ -213,7 +182,8 @@ html:has(.layer[data-live][data-active='true']) {
 /* ── clarão e saída ───────────────────────────────────────────────────── */
 
 .flash {
-  background: #fffcf7;
+  /* a luz das janelas, quase branca */
+  background: #fbf3e6;
   opacity: 0;
 }
 .layer[data-phase='flash'] .flash {
@@ -253,11 +223,11 @@ html:has(.layer[data-live][data-active='true']) {
   bottom: max(1.25rem, env(safe-area-inset-bottom));
   z-index: 101;
   padding: 0.7rem 1.15rem;
-  border: 1px solid rgba(245, 239, 230, 0.34);
+  border: 1px solid rgba(239, 235, 229, 0.34);
   border-radius: 999px;
-  background: rgba(14, 11, 9, 0.28);
-  color: rgba(245, 239, 230, 0.9);
-  font-family: var(--font-text), sans-serif;
+  background: rgba(7, 11, 17, 0.4);
+  color: rgba(239, 235, 229, 0.9);
+  font-family: var(--ff-texto);
   font-size: 0.72rem;
   letter-spacing: 0.18em;
   text-transform: uppercase;
@@ -272,11 +242,11 @@ html:has(.layer[data-live][data-active='true']) {
   animation: none;
 }
 .skip:hover {
-  border-color: rgba(245, 239, 230, 0.7);
-  background: rgba(14, 11, 9, 0.45);
+  border-color: rgba(239, 235, 229, 0.7);
+  background: rgba(7, 11, 17, 0.6);
 }
 .skip:focus-visible {
-  outline: 2px solid #f5efe6;
+  outline: 2px solid #efebe5;
   outline-offset: 3px;
 }
 .skip[data-phase='flash'],
@@ -287,8 +257,11 @@ html:has(.layer[data-live][data-active='true']) {
 
 @media (prefers-reduced-motion: reduce) {
   .veil,
-  .scrim,
-  .canvas {
+  .loader {
     transition-duration: 0.3s;
+  }
+  .loaderLine i {
+    animation: none;
+    transform: scaleX(0.6);
   }
 }

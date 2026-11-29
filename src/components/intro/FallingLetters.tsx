@@ -15,7 +15,7 @@ const FALL = 0.82 // queda (s), acelerando: peso
 const SPREAD = 0.2 // afastamento extra entre as letras durante a queda (em em)
 
 /**
- * As letras A·M·E·N·E: HTML (aria-hidden, neutras para SEO), Cormorant.
+ * As letras A·M·E·N·E: HTML (aria-hidden, neutras para SEO), Instrument Serif, sobre a rua escurecida.
  * Modo completo: caem do céu uma a uma (`y: -120vh → 0`, leve rotação, quique curto e
  * amortecido no pouso) e depois deslizam até o desenho do logo (espaçamento do cabeçalho).
  * Modos curto e reduzido: o logo já formado aparece (o curto com um leve assentamento,
@@ -33,7 +33,7 @@ export function FallingLetters({ mode, clock }: Props) {
     const fs = parseFloat(getComputedStyle(letters[0]).fontSize) || 100
     const mid = (letters.length - 1) / 2
     const spreadX = (i: number) => (i - mid) * SPREAD * fs
-    const logoAt = phaseStart('full', 'logo') ?? 9
+    const logoAt = phaseStart('full', 'logo') ?? 4
 
     const tl = gsap.timeline({ paused: true })
     gsap.set(letters, { opacity: 0, y: () => -1.2 * window.innerHeight, transformOrigin: '50% 100%' })

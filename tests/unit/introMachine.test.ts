@@ -4,7 +4,7 @@ import {
   INTRO_SEEN_KEY,
   introMode,
   introReducer,
-  introSceneKind,
+  holdPoint,
   introTimeline,
   letterSchedule,
   markIntroSeen,
@@ -26,55 +26,64 @@ describe('introMode', () => {
 })
 
 describe('introTimeline', () => {
-  it('full: black 0 · dawn .6 · letters 6.5 · logo 9.0 · flash 10.2 · done 10.8', () => {
+  it('full: carregador 0 · letters .6 · logo 4.0 · flash 5.4 · done 6.0', () => {
     expect(introTimeline('full')).toEqual([
       { phase: 'black', at: 0 },
-      { phase: 'dawn', at: 0.6 },
-      { phase: 'letters', at: 6.5 },
-      { phase: 'logo', at: 9.0 },
-      { phase: 'flash', at: 10.2 },
-      { phase: 'done', at: 10.8 },
+      { phase: 'letters', at: 0.6 },
+      { phase: 'logo', at: 4.0 },
+      { phase: 'flash', at: 5.4 },
+      { phase: 'done', at: 6.0 },
     ])
   })
-  it('short: logo 0 · flash .9 · done 1.4', () => {
+  it('short: carregador 0 · logo .2 · flash 1.0 · done 1.5', () => {
     expect(introTimeline('short')).toEqual([
-      { phase: 'logo', at: 0 },
-      { phase: 'flash', at: 0.9 },
+      { phase: 'black', at: 0 },
+      { phase: 'logo', at: 0.2 },
+      { phase: 'flash', at: 1.0 },
+      { phase: 'done', at: 1.5 },
+    ])
+  })
+  it('reduced: carregador 0 · logo .2 · done 1.4 (sem clarão)', () => {
+    expect(introTimeline('reduced')).toEqual([
+      { phase: 'black', at: 0 },
+      { phase: 'logo', at: 0.2 },
       { phase: 'done', at: 1.4 },
     ])
   })
-  it('reduced: logo 0 · done 1.2', () => {
-    expect(introTimeline('reduced')).toEqual([
-      { phase: 'logo', at: 0 },
-      { phase: 'done', at: 1.2 },
-    ])
+  it('todo modo começa no carregador e segura no marco seguinte', () => {
+    for (const m of ['full', 'short', 'reduced'] as const) {
+      expect(introTimeline(m)[0].phase).toBe('black')
+      expect(holdPoint(m)).toBe(introTimeline(m)[1].at)
+    }
   })
 })
 
 describe('letterSchedule', () => {
-  it('A, M, E, N, E a cada .35 s a partir de 6,5 s', () => {
+  it('A, M, E, N, E a cada .35 s, meio segundo depois do carregador sair', () => {
     expect(INTRO_LETTERS).toEqual(['A', 'M', 'E', 'N', 'E'])
     const s = letterSchedule()
     expect(s.map((x) => x.letter)).toEqual(['A', 'M', 'E', 'N', 'E'])
-    s.forEach((x, i) => expect(x.at).toBeCloseTo(6.5 + i * 0.35, 6))
+    s.forEach((x, i) => expect(x.at).toBeCloseTo(1.1 + i * 0.35, 6))
+    // a última letra pousa (queda de .82 s + quique) antes do logo
+    expect(s.at(-1)!.at + 0.82 + 0.55).toBeLessThan(4.0)
   })
 })
 
 describe('introReducer', () => {
   it('skip de qualquer fase → done', () => {
-    expect(introReducer('dawn', { type: 'skip' })).toBe('done')
-    for (const p of ['black', 'dawn', 'letters', 'logo', 'flash', 'done'] as const) {
+    for (const p of ['black', 'letters', 'logo', 'flash', 'done'] as const) {
       expect(introReducer(p, { type: 'skip' })).toBe('done')
     }
   })
   it('tick segue a linha do tempo', () => {
-    expect(introReducer('black', { type: 'tick', t: 7, mode: 'full' })).toBe('letters')
+    expect(introReducer('black', { type: 'tick', t: 2, mode: 'full' })).toBe('letters')
     expect(introReducer('black', { type: 'tick', t: 99, mode: 'full' })).toBe('done')
     expect(introReducer('black', { type: 'tick', t: 0.3, mode: 'full' })).toBe('black')
-    expect(introReducer('black', { type: 'tick', t: 0.6, mode: 'full' })).toBe('dawn')
-    expect(introReducer('black', { type: 'tick', t: 1, mode: 'short' })).toBe('flash')
-    expect(introReducer('black', { type: 'tick', t: 0, mode: 'reduced' })).toBe('logo')
-    expect(introReducer('logo', { type: 'tick', t: 1.2, mode: 'reduced' })).toBe('done')
+    expect(introReducer('black', { type: 'tick', t: 0.6, mode: 'full' })).toBe('letters')
+    expect(introReducer('black', { type: 'tick', t: 1.1, mode: 'short' })).toBe('flash')
+    expect(introReducer('black', { type: 'tick', t: 0, mode: 'reduced' })).toBe('black')
+    expect(introReducer('black', { type: 'tick', t: 0.2, mode: 'reduced' })).toBe('logo')
+    expect(introReducer('logo', { type: 'tick', t: 1.4, mode: 'reduced' })).toBe('done')
   })
   it('nunca volta para trás (done continua done)', () => {
     expect(introReducer('done', { type: 'tick', t: 1, mode: 'full' })).toBe('done')
@@ -115,24 +124,5 @@ describe('sessionStorage', () => {
     expect(readIntroSeen(broken)).toBe(false)
     expect(() => markIntroSeen(broken)).not.toThrow()
     expect(readIntroSeen(undefined)).toBe(false)
-  })
-})
-
-describe('introSceneKind', () => {
-  const base = { mode: 'full' as const, hasVideo: false, tier: 'high' as const, coarsePointer: false }
-  it('canvas só no modo full, aparelho high, sem toque', () => expect(introSceneKind(base)).toBe('canvas'))
-  it('toque (ponteiro grosso) fica no quadro estático, mesmo em aparelho forte', () =>
-    expect(introSceneKind({ ...base, coarsePointer: true })).toBe('still'))
-  it('tier low ou none fica no quadro estático', () => {
-    expect(introSceneKind({ ...base, tier: 'low' })).toBe('still')
-    expect(introSceneKind({ ...base, tier: 'none' })).toBe('still')
-  })
-  it('vídeo (Fase 2) vence o canvas, inclusive no toque', () => {
-    expect(introSceneKind({ ...base, hasVideo: true })).toBe('video')
-    expect(introSceneKind({ ...base, hasVideo: true, coarsePointer: true, tier: 'low' })).toBe('video')
-  })
-  it('short e reduced: sempre o quadro estático', () => {
-    expect(introSceneKind({ ...base, mode: 'short' })).toBe('still')
-    expect(introSceneKind({ ...base, mode: 'reduced', hasVideo: true })).toBe('still')
   })
 })

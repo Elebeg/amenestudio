@@ -4,28 +4,14 @@ import { usePathname } from 'next/navigation'
 import { useCallback, useEffect, useReducer, useRef, useState, useSyncExternalStore } from 'react'
 import { gsap } from 'gsap'
 import { startIntroClock, type IntroClock } from '@/lib/introClock'
-import { site } from '@/config/site'
 import { useLenis } from '@/components/providers/SmoothScroll'
-import { detectTierInBrowser } from '@/lib/quality'
-import {
-  introMode,
-  introReducer,
-  introSceneKind,
-  markIntroSeen,
-  phaseStart,
-  readIntroSeen,
-  type IntroMode,
-} from '@/lib/introMachine'
+import { introMode, introReducer, markIntroSeen, readIntroSeen, type IntroMode } from '@/lib/introMachine'
 import { FallingLetters } from './FallingLetters'
-import { IntroDawnScene, type DawnKind, type StillPhoto } from './IntroDawnScene'
 import { INTRO_LAYER_ID, setIntroGone, setIntroPhase } from './introStore'
 import s from './intro.module.css'
 
-/** Amanhecer: começa no marco `dawn` e a rampa inteira dura até pouco depois do clarão. */
-const DAWN_START = phaseStart('full', 'dawn') ?? 0.6
-const DAWN_DURATION = 10
-/** Quanto tempo o relógio espera, no preto, a cena ficar pronta (s). */
-const MAX_HOLD = 2.5
+/** Quanto tempo o carregador espera a vista geral da rua e as fontes (s); depois a abertura segue mesmo assim. */
+const MAX_HOLD = 6
 /** Nenhuma abertura passa disto, aconteça o que acontecer (ms). */
 const FAILSAFE_MS = 20_000
 /** Saídas: tempo até desmontar a camada (ms), igual às transições do CSS. */
@@ -42,7 +28,7 @@ function firstFocusableAfterIntro(): HTMLElement | null {
 }
 
 /**
- * `?abertura=6` congela a abertura completa em 6 s (revisão visual e capturas de tela).
+ * `?abertura=3` congela a abertura completa em 3 s (revisão visual e capturas de tela).
  * Só fora de produção, ou com NEXT_PUBLIC_INTRO_DEBUG definido no build.
  */
 const INTRO_DEBUG = process.env.NODE_ENV !== 'production' || !!process.env.NEXT_PUBLIC_INTRO_DEBUG
@@ -55,10 +41,29 @@ function frozenTime(): number | null {
 }
 
 /**
+ * A rua está pronta para aparecer: a vista geral (o <img> da primeira dobra, `data-rua-geral`) decodificada e as
+ * fontes carregadas. Sem a rua no DOM, só as fontes.
+ */
+function waitStreet(signal: AbortSignal): Promise<void> {
+  const img = document.querySelector<HTMLImageElement>('img[data-rua-geral]')
+  let image: Promise<void> = Promise.resolve()
+  if (img && img.complete && img.naturalWidth > 0) image = img.decode().catch(() => {})
+  else if (img && !img.complete)
+    image = new Promise<void>((res) => {
+      img.addEventListener('load', () => void img.decode().catch(() => {}).then(() => res()), { once: true, signal })
+      img.addEventListener('error', () => res(), { once: true, signal })
+    })
+  const fonts = document.fonts ? document.fonts.ready.then(() => {}) : Promise.resolve()
+  return Promise.all([image, fonts]).then(() => {})
+}
+
+/**
  * 00 · Abertura. Camada por cima do site, que existe inteiro no HTML desde o primeiro byte.
  * Só na home e só na primeira carga do documento (navegar de volta para a home não repete).
+ * Por baixo dela está a própria rua (a primeira dobra): o carregador a cobre por inteiro, depois um véu escuro a
+ * deixa aparecer atrás das letras e o clarão a revela.
  */
-export function Intro({ still }: { still: StillPhoto }) {
+export function Intro() {
   const pathname = usePathname()
   const [active] = useState(() => pathname === '/')
   useEffect(() => {
@@ -68,10 +73,10 @@ export function Intro({ still }: { still: StillPhoto }) {
     }
   }, [active])
   if (!active) return null
-  return <IntroRun still={still} />
+  return <IntroRun />
 }
 
-type IntroConfig = { mode: IntroMode; kind: DawnKind; frozen: number | null }
+type IntroConfig = { mode: IntroMode; frozen: number | null }
 
 function sessionStore(): Storage | undefined {
   try {
@@ -82,35 +87,22 @@ function sessionStore(): Storage | undefined {
 }
 
 let config: IntroConfig | null = null
-/** Modo e tipo de cena: decididos uma vez por carga do documento, só no cliente. */
+/** Modo: decidido uma vez por carga do documento, só no cliente. */
 function readConfig(): IntroConfig {
   if (config) return config
   const frozen = frozenTime()
   const reduced = window.matchMedia('(prefers-reduced-motion: reduce)').matches
   const mode = frozen !== null ? 'full' : introMode({ seenThisSession: readIntroSeen(sessionStore()), reducedMotion: reduced })
-  // a sonda de WebGL (cria um contexto) só roda quando o canvas ainda é uma opção
-  const hasVideo = !!site.intro.videoSrc
-  const kind: DawnKind = introSceneKind({
-    mode,
-    hasVideo,
-    tier: mode === 'full' && !hasVideo ? detectTierInBrowser() : 'none',
-    coarsePointer: window.matchMedia('(pointer: coarse)').matches,
-  })
-  // o chunk da cena começa a baixar já (a espera no preto é curta); se falhar, o
-  // dynamic() da cena tenta de novo e o DawnBoundary cai no quadro estático
-  if (kind === 'canvas') void import('@/three/intro/DawnCanvas').catch(() => {})
-  return (config = { mode, kind, frozen })
+  return (config = { mode, frozen })
 }
 const noSubscribe = () => () => {}
 
-function IntroRun({ still }: { still: StillPhoto }) {
-  // null no servidor e na hidratação: a camada nasce preta e neutra
+function IntroRun() {
+  // null no servidor e na hidratação: a camada nasce escura, com o carregador
   const cfg = useSyncExternalStore(noSubscribe, readConfig, () => null)
   const mode = cfg?.mode ?? null
-  const [failed, setFailed] = useState(false)
-  const kind: DawnKind = failed ? 'still' : (cfg?.kind ?? 'still')
   const [phase, dispatch] = useReducer(introReducer, 'black')
-  const [sceneReady, setSceneReady] = useState(false)
+  const [streetReady, setStreetReady] = useState(false)
   const [skipped, setSkipped] = useState(false)
   const [gone, setGone] = useState(false)
   const clock = useRef(0)
@@ -125,7 +117,19 @@ function IntroRun({ still }: { still: StillPhoto }) {
     if (cfg && cfg.frozen === null) markIntroSeen(sessionStore())
   }, [cfg])
 
-  // relógio: avança com o tempo dos quadros, segura no preto até a cena ficar pronta e para
+  // a rua e as fontes: o carregador fica até elas chegarem
+  useEffect(() => {
+    if (!mode) return
+    const ctl = new AbortController()
+    void waitStreet(ctl.signal).then(() => {
+      if (ctl.signal.aborted) return
+      ready.current = true
+      setStreetReady(true)
+    })
+    return () => ctl.abort()
+  }, [mode])
+
+  // relógio: avança com o tempo dos quadros, segura no carregador até a rua ficar pronta e para
   // sozinho em `done` (sai do gsap.ticker e cancela o tempo-limite)
   const clockApi = useRef<IntroClock | null>(null)
   useEffect(() => {
@@ -139,7 +143,7 @@ function IntroRun({ still }: { still: StillPhoto }) {
         clock.current = t
         dispatch({ type: 'tick', t, mode })
       },
-      onFallback: () => setFailed(true),
+      onFallback: () => {},
       onFailsafe: () => dispatch({ type: 'skip' }),
       maxHold: MAX_HOLD,
       failsafeMs: FAILSAFE_MS,
@@ -148,7 +152,7 @@ function IntroRun({ still }: { still: StillPhoto }) {
     return () => c.stop()
   }, [mode, cfg])
 
-  // fase compartilhada (maquete da #casa e botão do WhatsApp esperam por ela)
+  // fase compartilhada (o botão do WhatsApp espera por ela)
   useEffect(() => {
     setIntroPhase(phase)
   }, [phase])
@@ -160,7 +164,7 @@ function IntroRun({ still }: { still: StillPhoto }) {
     else lenis.stop()
   }, [lenis, done])
 
-  // saída: pulo (fade rápido), clarão (o branco se dissolve) ou fade simples (reduced)
+  // saída: pulo (fade rápido), clarão (a luz se dissolve sobre a rua) ou fade simples (reduced)
   useEffect(() => {
     if (!exit) return
     const id = window.setTimeout(() => setGone(true), EXIT_MS[exit])
@@ -209,19 +213,12 @@ function IntroRun({ still }: { still: StillPhoto }) {
     }
   }, [done, skip])
 
-  const onSceneReady = useCallback(() => {
-    ready.current = true
-    setSceneReady(true)
-  }, [])
-  const onSceneFail = useCallback(() => setFailed(true), [])
-
-  // camada fora do DOM (e o canvas do amanhecer desmontado): a maquete pode abrir o seu contexto
+  // camada fora do DOM: quem espera a abertura sair de vez (useIntroGone) pode seguir
   useEffect(() => {
     if (gone) setIntroGone()
   }, [gone])
 
   if (gone) return null
-  const showScene = mode === 'full' || mode === 'reduced'
   return (
     <div data-intro-root className={s.root}>
       <button
@@ -245,29 +242,19 @@ function IntroRun({ still }: { still: StillPhoto }) {
         data-mode={mode ?? undefined}
         data-phase={phase}
         data-exit={exit ?? undefined}
-        data-scene-ready={sceneReady}
+        data-street-ready={streetReady}
       >
         <noscript>
           <style>{`#${INTRO_LAYER_ID},[data-intro-skip]{display:none!important}html{overflow:visible!important}`}</style>
         </noscript>
-        {mode && showScene && (
-          <div className={s.scene}>
-            <IntroDawnScene
-              kind={mode === 'reduced' ? 'still' : kind}
-              clock={clock}
-              start={DAWN_START}
-              duration={DAWN_DURATION}
-              // canvas só em aparelho `high` sem toque (introSceneKind): qualidade cheia
-              quality="high"
-              onReady={onSceneReady}
-              onFail={onSceneFail}
-              animateStill={mode === 'full'}
-              still={still}
-            />
-          </div>
-        )}
+        {/* a rua escurecida por trás das letras: um véu sobre a própria primeira dobra */}
         <div className={s.veil} />
-        <div className={s.scrim} />
+        <div className={s.loader} data-intro-loader>
+          <span className={s.loaderMark}>Amene</span>
+          <span className={s.loaderLine}>
+            <i />
+          </span>
+        </div>
         {mode && <FallingLetters mode={mode} clock={clock} />}
         <div className={s.flash} />
       </div>

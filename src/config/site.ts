@@ -7,7 +7,6 @@ export type SiteConfig = {
   address: { street: string; city: string; state: string; postalCode: string; placeholder: boolean }
   cnpj: string | null
   cau: string | null
-  intro: { videoSrc: string | null } // Fase 2 preenche
   manifesto: { texto: string; placeholder: boolean }
   processo: { intro: string; etapas: { titulo: string; descricao: string }[]; placeholder: boolean }
   estudio: { titulo: string; texto: string[]; cidade: string; placeholder: boolean }
@@ -42,7 +41,6 @@ export const site: SiteConfig = {
   address: { street: 'A definir', city: 'A definir', state: 'SC', postalCode: '00000-000', placeholder: true },
   cnpj: null,
   cau: null,
-  intro: { videoSrc: null },
   // Textos provisórios, a validar com o escritório.
   manifesto: {
     texto: 'Casas que acordam devagar: pedra, madeira e luz natural desenhadas para a rotina de quem mora.',
