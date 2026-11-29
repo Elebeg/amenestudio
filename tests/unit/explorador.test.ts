@@ -28,7 +28,7 @@ describe('exploradorReducer', () => {
 
   it('ocupado: tudo é descartado (clique duplo, Esc repetido), menos o fim e o fechamento imediato', () => {
     const ocupado = { estado: 'projeto', ocupado: true } as const
-    for (const tipo of ['entrar', 'fotos', 'voltar', 'proximo'] as const) {
+    for (const tipo of ['entrar', 'fotos', 'voltar', 'voltar-tudo', 'proximo'] as const) {
       const r = exploradorReducer(ocupado, { tipo })
       expect(r.transicao).toBeNull()
       expect(r.estado).toBe(ocupado)
@@ -50,6 +50,13 @@ describe('exploradorReducer', () => {
     expect(exploradorReducer(galeria, { tipo: 'fotos' }).transicao).toBeNull()
     expect(exploradorReducer(projeto, { tipo: 'proximo' })).toEqual({ estado: { estado: 'rua', ocupado: true }, transicao: 'proximo' })
     expect(exploradorReducer(rua, { tipo: 'proximo' }).transicao).toBeNull()
+  })
+
+  it('voltar do navegador (voltar-tudo): do projeto, o caminho inverso; da galeria, o fade direto à rua', () => {
+    expect(exploradorReducer(projeto, { tipo: 'voltar-tudo' })).toEqual({ estado: { estado: 'rua', ocupado: true }, transicao: 'voltar-rua' })
+    expect(exploradorReducer(galeria, { tipo: 'voltar-tudo' })).toEqual({ estado: { estado: 'rua', ocupado: true }, transicao: 'sair' })
+    expect(exploradorReducer(rua, { tipo: 'voltar-tudo' }).transicao).toBeNull()
+    expect(exploradorReducer({ estado: 'galeria', ocupado: true }, { tipo: 'voltar-tudo' }).transicao).toBeNull()
   })
 
   it('fechar na rua parada não faz nada', () => {

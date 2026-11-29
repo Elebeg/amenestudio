@@ -15,8 +15,14 @@ async function entraNoPedra(page: Page) {
   await page.keyboard.press('ArrowRight')
   await expect(rua(page)).toHaveAttribute('data-foco', '0', { timeout: 10_000 })
   await expect(rua(page)).toHaveAttribute('data-animando', 'false', { timeout: 10_000 })
-  await rua(page).locator('[data-rua-alvo]').focus()
-  await rua(page).locator('[data-card="predio"]').getByRole('button', { name: /Entrar no projeto/ }).click()
+  // pelo teclado: o alvo da construção em foco abre o card e Enter entra (o caminho do mouse está em rua-projeto.spec)
+  // (primeiro teste do projeto, servidor frio: o foco pode chegar antes do alvo assentar; tenta de novo)
+  await expect(async () => {
+    await page.evaluate(() => (document.activeElement as HTMLElement | null)?.blur())
+    await rua(page).locator('[data-rua-alvo]').focus()
+    await expect(rua(page).locator('[data-card="predio"]').getByRole('button', { name: /Entrar no projeto/ })).toBeVisible({ timeout: 2_000 })
+  }).toPass({ timeout: 20_000 })
+  await page.keyboard.press('Enter')
   await expect(rua(page)).toHaveAttribute('data-explorador', 'projeto', { timeout: 15_000 })
   await expect(rua(page)).toHaveAttribute('data-explorador-ocupado', 'false', { timeout: 15_000 })
 }

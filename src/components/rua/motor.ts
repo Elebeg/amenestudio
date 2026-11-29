@@ -434,6 +434,7 @@ export function criaMotor(refs: MotorRefs, op: MotorOpcoes) {
   }
 
   function fimDoPasso(para: number | null) {
+    pularPasso = false
     estado = passeioReducer(estado, { tipo: 'fim-animacao' }, N)
     posicionaAlvo()
     sincroniza()
@@ -493,6 +494,7 @@ export function criaMotor(refs: MotorRefs, op: MotorOpcoes) {
     }
     if (de === null) tl.to(refs.textos, { opacity: 0, duration: 0.3, ease: 'power2.out' }, 0)
     if (para === null) tl.to(refs.textos, { opacity: 1, duration: 0.5, ease: 'power2.out' }, D * 0.7)
+    if (pularPasso) tl.progress(1)
     try {
       await tl.then()
     } finally {
@@ -521,6 +523,7 @@ export function criaMotor(refs: MotorRefs, op: MotorOpcoes) {
       else if (para === null || usada[para]) tl.to(pintura, { opacity: 0, duration: dur, ease: 'power1.inOut' }, 0)
     }
     tl.to(refs.textos, { opacity: para === null ? 1 : 0, duration: dur }, 0)
+    if (pularPasso) tl.progress(1)
     await tl.then()
     tlAtual = null
   }
@@ -970,6 +973,14 @@ export function criaMotor(refs: MotorRefs, op: MotorOpcoes) {
   // não respondem. As transições do explorador (transicoes.ts) pintam no mesmo canvas da caminhada.
   let aberto = false
   let yAberto = 0
+  let pularPasso = false
+
+  /** o explorador fechou no meio do "Próximo projeto": a caminhada vai direto ao fim (sem cortar a página travada) */
+  function terminaPasso() {
+    if (!estado.animando) return
+    pularPasso = true
+    tlAtual?.progress(1)
+  }
   let esperaPasso: (() => void) | null = null
 
   function rolaPorDentro(alvo: EventTarget | null, dy: number) {
@@ -1026,6 +1037,7 @@ export function criaMotor(refs: MotorRefs, op: MotorOpcoes) {
     mapa: mapaP,
     abreExplorador,
     fechaExplorador,
+    terminaPasso,
     caminhaAte,
     /** a pintura do canvas da caminhada, para o zoom da entrada */
     pintor: {

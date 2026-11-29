@@ -103,7 +103,9 @@ export function Projeto({ item, numero, temProximo, ativo, corte, com3d, quality
               width={corte.largura}
               height={corte.altura}
               alt={`Maquete cortada do ${pj?.nome ?? 'projeto'}, sem teto, com os móveis`}
-              loading="lazy"
+              // a reserva tem de estar pronta quando a entrada precisar dela, sem disputar com a rua
+              loading="eager"
+              fetchPriority="low"
               draggable={false}
             />
             <div className={s.pontosFixos} data-pontos-fixos>

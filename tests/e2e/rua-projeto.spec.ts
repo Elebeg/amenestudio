@@ -147,6 +147,77 @@ test.describe('explorador: projeto e galeria', () => {
     await noEstado(page, 'projeto')
   })
 
+  /** a rua limpa: explorador fechado, nada da pintura por cima, página destravada */
+  async function ruaLimpa(page: Page) {
+    await expect(rua(page)).toHaveAttribute('data-explorador', 'rua')
+    await expect(rua(page)).toHaveAttribute('data-explorador-ocupado', 'false')
+    await expect(page.locator('html')).not.toHaveClass(/travado/)
+    const pintura = await page.locator('section[data-rua] canvas').first().evaluate((c: HTMLCanvasElement) => ({
+      z: c.style.zIndex,
+      vis: getComputedStyle(c).visibility,
+    }))
+    expect(pintura.z).toBe('')
+    expect(pintura.vis).toBe('hidden')
+    await expect(page.locator('[data-projeto]')).toBeHidden()
+    await expect(page.locator('[data-galeria]')).toBeHidden()
+  }
+
+  for (const como of ['voltar do navegador', 'âncora da nav'] as const) {
+    test(`${como} a ~300 ms da entrada, com a imagem de perto atrasada: a rua fica limpa e continua limpa`, async ({ page }) => {
+      await page.route(/perto-predio/, async (r) => {
+        await new Promise((res) => setTimeout(res, 1500))
+        await r.continue().catch(() => {})
+      })
+      await page.goto('/')
+      await expect(rua(page)).toHaveAttribute('data-hover', 'pronto', { timeout: 10_000 })
+      await page.keyboard.press('ArrowRight')
+      await parado(page, 0)
+      await rua(page).locator('[data-rua-alvo]').focus()
+      await rua(page).locator('[data-card="predio"]').getByRole('button', { name: /Entrar no projeto/ }).click()
+      await expect(rua(page)).toHaveAttribute('data-explorador-ocupado', 'true')
+      await page.waitForTimeout(300)
+      if (como === 'voltar do navegador') await page.goBack()
+      else await page.locator('[data-site-header]').getByRole('link', { name: 'Processo' }).click()
+      await ruaLimpa(page)
+      // os passos assíncronos da entrada (a imagem de perto chega aos 1,5 s) não voltam a pintar por cima
+      await page.waitForTimeout(2000)
+      await ruaLimpa(page)
+      if (como === 'voltar do navegador') await parado(page, 0)
+      else
+        await expect
+          .poll(() => page.evaluate(() => document.querySelector('#processo')!.getBoundingClientRect().top))
+          .toBeLessThan(200)
+    })
+  }
+
+  test('fechar durante a caminhada do "Próximo projeto": a âncora rola e a página não fica travada', async ({ page }) => {
+    await entraNoPedra(page)
+    await card(page).getByRole('button', { name: 'Próximo projeto' }).click()
+    // espera a caminhada começar (o explorador já fechou a maquete)
+    await expect(rua(page)).toHaveAttribute('data-animando', 'true', { timeout: 10_000 })
+    await page.locator('[data-site-header]').getByRole('link', { name: 'Processo' }).click()
+    await expect.poll(() => page.evaluate(() => document.querySelector('#processo')!.getBoundingClientRect().top), { timeout: 10_000 }).toBeLessThan(200)
+    await expect(page.locator('html')).not.toHaveClass(/travado/)
+    await expect(rua(page)).toHaveAttribute('data-explorador', 'rua')
+    await expect(rua(page)).toHaveAttribute('data-explorador-ocupado', 'false')
+    // o "Em breve" não toma o foco depois
+    await page.waitForTimeout(800)
+    await expect(rua(page).locator('[data-rua-alvo]')).not.toBeFocused()
+  })
+
+  test('voltar do navegador na galeria: fade até a rua, com o foco em "Entrar no projeto"', async ({ page }) => {
+    await entraNoPedra(page)
+    await card(page).getByRole('button', { name: 'Ver fotos', exact: true }).click()
+    await noEstado(page, 'galeria')
+    await page.goBack()
+    // não é um corte: a galeria ainda está saindo logo depois do voltar
+    await expect(rua(page)).toHaveAttribute('data-explorador-ocupado', 'true')
+    await noEstado(page, 'rua')
+    await parado(page, 0)
+    await expect(rua(page).locator('[data-card="predio"]').getByRole('button', { name: /Entrar no projeto/ })).toBeFocused()
+    await expect(page.locator('html')).not.toHaveClass(/travado/)
+  })
+
   test('cliques repetidos e Esc durante a entrada não quebram nada (Review Focus 1)', async ({ page }) => {
     await page.goto('/')
     await expect(rua(page)).toHaveAttribute('data-hover', 'pronto', { timeout: 10_000 })
