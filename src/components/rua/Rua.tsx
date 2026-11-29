@@ -15,18 +15,21 @@ import s from './rua.module.css'
 
 const CORTE = corteFixo as CorteFixo
 
-// O chunk da maquete (three, R3F, pós) chega no tempo livre quando a rua para numa construção com projeto: o primeiro
-// "Entrar no projeto" já não espera a rede nem a avaliação do módulo. Na carga inicial ele continua fora.
+// O chunk da maquete (three, R3F, pós) fica fora da carga inicial. Ele é pedido quando a pessoa fica parada numa
+// construção com projeto (PRECARGA_MS, no tempo livre e com a rua parada: a avaliação do módulo é uma tarefa longa e
+// não pode cair no meio de uma caminhada), ou já ao apontar/focar "Entrar no projeto".
+const PRECARGA_MS = 1200
 let maquetePedida = false
-function precarregaMaquete(pode3d: () => boolean) {
+function precarregaMaquete(pode3d: () => boolean, parada: () => boolean) {
   if (maquetePedida) return
-  maquetePedida = true
-  // a sonda de WebGL e o import, os dois no tempo livre (e nada se não houver 3D)
   const vai = () => {
+    if (maquetePedida) return
+    if (!parada()) return void setTimeout(() => precarregaMaquete(pode3d, parada), 400)
+    maquetePedida = true
     if (pode3d()) void import('@/three/camera/MaqueteScene').catch(() => (maquetePedida = false))
   }
   if ('requestIdleCallback' in window) requestIdleCallback(vai, { timeout: 2500 })
-  else setTimeout(vai, 600)
+  else setTimeout(vai, 200)
 }
 
 // a vista geral cobre a tela (2:1): em tela mais larga que 2:1 ela tem a largura da tela, senão o dobro da altura
@@ -92,6 +95,18 @@ export function Rua({ itens, geral, onEntrar }: Props) {
       },
     )
     ponte.current = pt
+    const pode3d = () => !!ponte.current?.pode3d
+    const parada = () => {
+      const r = raiz.current
+      return !!r && r.dataset.animando !== 'true' && r.dataset.exploradorOcupado !== 'true'
+    }
+    let demora = 0
+    // apontar ou focar "Entrar no projeto": o pedido sai na hora (no tempo livre seguinte)
+    const naIntencao = (e: Event) => {
+      if ((e.target as Element | null)?.closest?.('[data-entrar]')) precarregaMaquete(pode3d, () => true)
+    }
+    raiz.current!.addEventListener('pointerover', naIntencao)
+    raiz.current!.addEventListener('focusin', naIntencao)
     const m = criaMotor(
       {
         raiz: raiz.current!,
@@ -116,9 +131,10 @@ export function Rua({ itens, geral, onEntrar }: Props) {
         aoMudar: (v) => {
           setVis(v)
           // a construção com projeto parou na tela: a imagem de perto já pode vir
+          window.clearTimeout(demora)
           if (v.foco !== null && !v.animando && itens[v.foco].entravel) {
             explorador.current?.prepara(v.foco)
-            precarregaMaquete(() => !!ponte.current?.pode3d)
+            demora = window.setTimeout(() => precarregaMaquete(pode3d, parada), PRECARGA_MS)
           }
         },
         aoEntrar: (i) => {
@@ -135,7 +151,11 @@ export function Rua({ itens, geral, onEntrar }: Props) {
       { motor: m, itens, corte: CORTE, ponte: pt, reduzido, aoMudar: setExp },
     )
     explorador.current = ex
+    const el = raiz.current!
     return () => {
+      window.clearTimeout(demora)
+      el.removeEventListener('pointerover', naIntencao)
+      el.removeEventListener('focusin', naIntencao)
       ex.destroi()
       m.destroi()
       explorador.current = null
@@ -263,7 +283,7 @@ export function Rua({ itens, geral, onEntrar }: Props) {
             <p className={s.cardNome}>{it.card.nome}</p>
             {it.card.detalhes.length > 0 && <p className={s.cardDetalhes}>{it.card.detalhes.join(' · ')}</p>}
             {it.entravel && (
-              <button type="button" className={s.entrar} onClick={() => motor.current?.entrar(i)}>
+              <button type="button" className={s.entrar} data-entrar onClick={() => motor.current?.entrar(i)}>
                 Entrar no projeto <span aria-hidden="true">→</span>
               </button>
             )}

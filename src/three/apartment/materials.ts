@@ -160,39 +160,6 @@ function photo(url: string, tileU: number, tileV: number, srgb = true, wrap: THR
   return t
 }
 
-/**
- * Foto com saturação reduzida (a textura de pedra tem pedras alaranjadas na borda que,
- * repetidas, formam colunas de manchas). Carrega a imagem e reprocessa num canvas.
- */
-function photoMuted(url: string, tileU: number, tileV: number, keep: number) {
-  const t = new THREE.Texture()
-  t.wrapS = t.wrapT = THREE.RepeatWrapping
-  t.repeat.set(1 / tileU, 1 / tileV)
-  t.anisotropy = 8
-  t.colorSpace = THREE.SRGBColorSpace
-  new THREE.ImageLoader().load(url, (img) => {
-    const c = document.createElement('canvas')
-    c.width = img.width
-    c.height = img.height
-    const g = c.getContext('2d')
-    if (!g) return
-    g.drawImage(img, 0, 0)
-    const d = g.getImageData(0, 0, c.width, c.height)
-    const px = d.data
-    for (let i = 0; i < px.length; i += 4) {
-      const l = px[i] * 0.299 + px[i + 1] * 0.587 + px[i + 2] * 0.114
-      // mantém um leve tom quente (bege) em vez de cinza puro
-      px[i] = Math.min(255, l + (px[i] - l) * keep + 4)
-      px[i + 1] = l + (px[i + 1] - l) * keep + 1
-      px[i + 2] = Math.max(0, l + (px[i + 2] - l) * keep - 4)
-    }
-    g.putImageData(d, 0, 0)
-    t.image = c
-    t.needsUpdate = true
-  })
-  return t
-}
-
 function repeated(t: THREE.Texture, tile: number) {
   const c = t.clone()
   c.repeat.set(1 / tile, 1 / tile)
@@ -232,7 +199,8 @@ function createMaterials() {
     pedra: S({
       name: 'pedra',
       // RepeatWrapping: o espelhamento criava simetrias ("olhos") muito visíveis na pedra
-      map: photoMuted('/textures/stone.webp', stoneTile, stoneTile * (1215 / 1024), 0.35),
+      // a pedra com a saturação reduzida, já pronta no arquivo (scripts/stone-muted.mjs): nada de canvas na abertura
+      map: photo('/textures/stone-muted.webp', stoneTile, stoneTile * (1215 / 1024), true, THREE.RepeatWrapping),
       bumpMap: photo('/textures/stone-bump.webp', stoneTile, stoneTile * (1215 / 1024), false, THREE.RepeatWrapping),
       bumpScale: 0.9,
       roughness: 0.9,

@@ -120,6 +120,14 @@ export function criaMotor(refs: MotorRefs, op: MotorOpcoes) {
   // a transição que está rodando (o destroi() a mata)
   let tlAtual: gsap.core.Timeline | null = null
 
+  /** no tempo livre e com a rua parada (nunca no meio de uma caminhada ou de uma transição do explorador) */
+  const quandoParado = (f: () => void) =>
+    ocioso(() => {
+      if (!vivo) return
+      if (estado.animando || travado || aberto) window.setTimeout(() => quandoParado(f), 400)
+      else f()
+    })
+
   const notifica = () => {
     // o cursor de espera (rua.module.css) responde já, sem esperar o React aplicar o estado
     raiz.dataset.animando = estado.animando ? 'true' : 'false'
@@ -187,7 +195,7 @@ export function criaMotor(refs: MotorRefs, op: MotorOpcoes) {
         frenteOk[i] = true
         queueMicrotask(() => chegouTarde(i))
         // a versão esfumada (pintada por baixo da vista geral na caminhada) já fica pronta, fora do primeiro passo
-        ocioso(() => vivo && suaveDe(i))
+        quandoParado(() => suaveDe(i))
         return true
       })
       .catch(() => {
@@ -223,11 +231,13 @@ export function criaMotor(refs: MotorRefs, op: MotorOpcoes) {
     if (frenteSuave[i]) return frenteSuave[i]
     const img = frenteImg[i]
     if (!img) return null
+    // em meia resolução: ela só aparece misturada sob a vista geral, no meio da caminhada (e custa um quarto)
     const c = document.createElement('canvas')
-    c.width = img.naturalWidth
-    c.height = img.naturalHeight
+    c.width = Math.round(img.naturalWidth / 2)
+    c.height = Math.round(img.naturalHeight / 2)
     const g = c.getContext('2d')!
-    g.drawImage(img, 0, 0)
+    g.imageSmoothingQuality = 'high'
+    g.drawImage(img, 0, 0, c.width, c.height)
     const b = (BORDA_GERAL / 2560) * c.width
     esfuma(g, c.width, c.height, b, b)
     frenteSuave[i] = c
@@ -1001,7 +1011,7 @@ export function criaMotor(refs: MotorRefs, op: MotorOpcoes) {
   const ociosoId = window.setTimeout(() => {
     carregaFrente(0)
     // a vista geral esfumada da caminhada também (desenhar a imagem de 2560 num canvas é uma tarefa longa)
-    ocioso(() => vivo && preparaGeralSuave())
+    quandoParado(preparaGeralSuave)
   }, 1800)
 
   // ---------- "Ver na rua" (R4): da lista de projetos, a página sobe e para em frente à construção ----------
