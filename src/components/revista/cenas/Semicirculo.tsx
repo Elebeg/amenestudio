@@ -90,15 +90,40 @@ export function Semicirculo() {
           const texto = el.querySelector<SVGTextElement>(`[data-titulo="${desk ? 'desk' : 'cel'}"]`)
           // onde o topo do arco para: um pouco abaixo do topo da tela
           const fim = () => palco.clientHeight * (desk ? 0.08 : 0.11)
+          // o topo fixo passa ao vidro claro quando a cúpula está por trás dele (o motor da rua ainda diz "sobre a rua")
+          const topoFixo = () => document.querySelector('header')?.getBoundingClientRect().bottom ?? 84
+          const sobreArco = (sim: boolean) => document.documentElement.toggleAttribute('data-sobre-arco', sim)
           const tl = gsap.timeline({
             defaults: { ease: 'none' },
-            scrollTrigger: { trigger: el, start: 'top top', end: 'bottom bottom', scrub: true, invalidateOnRefresh: true },
+            scrollTrigger: {
+              trigger: el,
+              start: 'top top',
+              end: 'bottom bottom',
+              scrub: true,
+              invalidateOnRefresh: true,
+              onUpdate: (st) => sobreArco(st.isActive && palco.getBoundingClientRect().top + Number(gsap.getProperty(arco, 'y')) < topoFixo()),
+              onLeaveBack: () => sobreArco(false),
+            },
           })
           tl.fromTo(arco, { y: () => palco.clientHeight }, { y: fim, duration: SUBIDA, ease: CURVAS.out }, 0)
           // depois de chegar, o arco ainda anda um pouco (a cena não congela enquanto se lê)
           tl.to(arco, { y: () => fim() - palco.clientHeight * 0.05, duration: 1 - SUBIDA }, SUBIDA)
-          if (texto) tl.fromTo(texto, { wordSpacing: 0 }, { wordSpacing: v.espaco, duration: 1 }, 0)
+          // as palavras se afastam só durante a subida, em pixels inteiros (sem tremer o texto)
+          if (texto) tl.fromTo(texto, { wordSpacing: 0 }, { wordSpacing: v.espaco, duration: SUBIDA, snap: { wordSpacing: 1 } }, 0)
+          return () => sobreArco(false)
         })
+
+        // a régua e o card da rua deslizam pela faixa transparente do topo enquanto a rua sai: somem (e deixam de
+        // pegar cliques: autoAlpha põe visibility) no começo da cena e voltam ao rolar para cima. A régua vai de 1 a
+        // 0; os cards, do valor que o motor da rua deixou no último passo (to: o início é lido na primeira vez, e é
+        // sempre o do último passo, a única posição da rua em que esta faixa começa).
+        const faixa = { trigger: el, start: 'top top', end: '+=20%', scrub: true }
+        const regua = document.querySelectorAll('[data-rua] [data-rua-regua]')
+        const outros = Array.from(document.querySelectorAll<HTMLElement>('[data-rua] [data-rua-ui]')).filter(
+          (x) => !x.hasAttribute('data-rua-regua'),
+        )
+        if (regua.length) gsap.fromTo(regua, { autoAlpha: 1 }, { autoAlpha: 0, ease: 'none', immediateRender: false, scrollTrigger: faixa })
+        if (outros.length) gsap.to(outros, { autoAlpha: 0, ease: 'none', immediateRender: false, scrollTrigger: { ...faixa } })
 
         const st = ScrollTrigger.create({
           trigger: el,

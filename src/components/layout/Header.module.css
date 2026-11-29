@@ -31,7 +31,7 @@
     box-shadow 0.4s var(--ease);
 }
 
-:global(html[data-sobre-rua]) .pilula {
+:global(html[data-sobre-rua]:not([data-sobre-arco])) .pilula {
   color: var(--off);
   background: rgba(12, 18, 26, 0.42);
   box-shadow: inset 0 0 0 1px rgba(239, 235, 229, 0.2);
@@ -104,11 +104,11 @@
   background: var(--freijo-escuro);
   transform: scale(1.03);
 }
-:global(html[data-sobre-rua]) .cta {
+:global(html[data-sobre-rua]:not([data-sobre-arco])) .cta {
   background: var(--off);
   color: var(--tinta) !important;
 }
-:global(html[data-sobre-rua]) .cta:hover {
+:global(html[data-sobre-rua]:not([data-sobre-arco])) .cta:hover {
   background: #fff;
 }
 
@@ -161,7 +161,7 @@
       inset 0 0 0 1px rgba(28, 25, 22, 0.1),
       0 12px 32px rgba(7, 11, 17, 0.18);
   }
-  :global(html[data-sobre-rua]) .painel:not([hidden]) {
+  :global(html[data-sobre-rua]:not([data-sobre-arco])) .painel:not([hidden]) {
     background: var(--vidro);
     color: var(--off);
     box-shadow: inset 0 0 0 1px rgba(239, 235, 229, 0.2);

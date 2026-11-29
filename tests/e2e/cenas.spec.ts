@@ -39,6 +39,28 @@ test.describe('cena 1 · semicírculo', () => {
     await expect.poll(() => texto.locator('.rv-linha').count(), { timeout: 5_000 }).toBe(0)
   })
 
+  test('a régua da rua some (e não pega clique) na faixa de cima durante a cena e volta ao rolar para cima', async ({ page }) => {
+    await page.goto('/')
+    const topo = await topoDe(page, '#manifesto')
+    const H = await page.evaluate(() => innerHeight)
+    const regua = page.locator('[data-rua-regua]')
+    // fim da subida: a borda de baixo da rua (com a régua) passa pela faixa transparente do topo
+    await rola(page, topo + 0.6 * H)
+    await expect(regua).toBeHidden()
+    // o clique no lugar de um botão da régua não chega a ela
+    const naRegua = await page.evaluate(() => {
+      const b = document.querySelector('[data-rua-regua] button')!.getBoundingClientRect()
+      const x = b.left + b.width / 2
+      const y = b.top + b.height / 2
+      if (y < 0 || y > innerHeight) return false
+      return !!document.elementFromPoint(x, y)?.closest('[data-rua-regua]')
+    })
+    expect(naRegua).toBe(false)
+    // de volta ao começo da cena: a régua reaparece
+    await rola(page, topo + 0.01 * H)
+    await expect(regua).toBeVisible()
+  })
+
   test('o título corre pela borda: as palavras se afastam com a rolagem', async ({ page }) => {
     await page.goto('/')
     const topo = await topoDe(page, '#manifesto')
@@ -83,6 +105,9 @@ test.describe('cena 2 · princípios', () => {
     await cena(page).getByRole('button', { name: 'Próximo princípio' }).click()
     await expect(cena(page)).toHaveAttribute('data-atual', '1')
     await expect(cena(page).locator('[aria-live="polite"]')).toHaveText('Princípio 2 de 3: Materiais que envelhecem bem')
+    // o clique do mouse numa seta não pausa a troca automática (só o foco pelo teclado pausa)
+    await page.mouse.move(2, 2)
+    await expect(cena(page)).toHaveAttribute('data-auto', 'rodando')
     await expect(cena(page).locator('[data-slide-cabeca]:not([inert]) h3')).toHaveText('Materiais que envelhecem bem')
     // a troca termina e só o slide atual fica visível
     await expect.poll(() => cena(page).locator('[data-slide-cabeca][data-saindo]').count()).toBe(0)
@@ -113,6 +138,17 @@ test.describe('cena 2 · princípios', () => {
     const caixa = (await cena(page).locator('[data-slide-cabeca][data-atual] figure').boundingBox())!
     await page.mouse.move(caixa.x + caixa.width / 2, caixa.y + caixa.height / 2)
     await expect(cena(page)).toHaveAttribute('data-auto', 'parado')
+    await page.mouse.move(2, 2)
+    await expect(cena(page)).toHaveAttribute('data-auto', 'rodando')
+    // a troca automática não vai para a região aria-live
+    await expect(cena(page).locator('[aria-live="polite"]')).toHaveText('')
+    // o botão pausa e retoma
+    const pausa = cena(page).getByRole('button', { name: 'Pausar a troca automática' })
+    await pausa.click()
+    await page.mouse.move(2, 2)
+    await expect(cena(page)).toHaveAttribute('data-auto', 'parado')
+    await expect(cena(page).getByRole('button', { name: 'Retomar a troca automática' })).toHaveAttribute('aria-pressed', 'true')
+    await cena(page).getByRole('button', { name: 'Retomar a troca automática' }).click()
     await page.mouse.move(2, 2)
     await expect(cena(page)).toHaveAttribute('data-auto', 'rodando')
     // fora da tela: pausa

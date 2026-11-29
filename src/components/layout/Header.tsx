@@ -14,7 +14,8 @@ const contato = { href: '/#contato', label: 'Contato' }
 
 /**
  * Cabeçalho no padrão do Arbo: duas pílulas fixas (a marca à esquerda, a navegação e o contato à direita), em
- * vidro escuro sobre a rua (html[data-sobre-rua], posto pelo motor da rua) e em vidro claro sobre a página.
+ * vidro escuro sobre a rua (html[data-sobre-rua], posto pelo motor da rua) e em vidro claro sobre a página (e sobre
+ * o arco do semicírculo quando ele passa por trás do topo: html[data-sobre-arco], posto pela cena 1).
  * Abaixo de 1020 px os links das seções vão para um painel aberto pela pílula "Menu" (foco preso nele, Esc fecha).
  */
 export function Header() {

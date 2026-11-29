@@ -46,9 +46,12 @@ export function PrincipiosSlider({
   const raiz = useRef<HTMLElement>(null)
   const barra = useRef<HTMLSpanElement>(null)
   const vaiRef = useRef<(d: number) => void>(() => {})
+  const alternaRef = useRef<() => void>(() => {})
   const [atual, setAtual] = useState(0)
   const [anuncio, setAnuncio] = useState('')
   const [auto, setAuto] = useState(false)
+  // a pessoa pausou a troca automática pelo botão (WCAG 2.2.2)
+  const [pausado, setPausado] = useState(false)
   const fase = useIntroPhase()
 
   useEntradas(raiz)
@@ -87,14 +90,15 @@ export function PrincipiosSlider({
       pes[i].toggleAttribute('data-saindo', sim)
     }
 
-    const vai = (d: number) => {
+    /** `anuncia`: só as trocas pedidas pela pessoa vão para a região aria-live (a automática não interrompe o leitor) */
+    const vai = (d: number, anuncia: boolean) => {
       // uma troca no meio termina na hora: o clique seguinte nunca fica sem efeito
       troca?.progress(1)
       const de = idx
       const para = passo(idx, d, N)
       idx = para
       setAtual(para)
-      setAnuncio(`Princípio ${para + 1} de ${N}: ${slides[para].titulo}`)
+      setAnuncio(anuncia ? `Princípio ${para + 1} de ${N}: ${slides[para].titulo}` : '')
       const h = cabecas[para].querySelector<HTMLElement>('[data-s="h"]')!
       const foto = cabecas[para].querySelector<HTMLElement>('[data-s="foto"]')!
       const p = pes[para].querySelector<HTMLElement>('[data-s="p"]')!
@@ -134,7 +138,7 @@ export function PrincipiosSlider({
       : gsap.fromTo(
           barra.current,
           { scaleX: 0 },
-          { scaleX: 1, duration: AUTO_S, ease: 'none', paused: true, onComplete: () => (vai(1), recomeca()) },
+          { scaleX: 1, duration: AUTO_S, ease: 'none', paused: true, onComplete: () => (vai(1, false), recomeca()) },
         )
     const atualiza = () => {
       if (!enche) return
@@ -153,8 +157,13 @@ export function PrincipiosSlider({
     }
 
     vaiRef.current = (d) => {
-      vai(d)
+      vai(d, true)
       recomeca()
+    }
+    alternaRef.current = () => {
+      const sim = !motivos.has('pessoa')
+      setPausado(sim)
+      pausa('pessoa', sim)
     }
 
     const olho = new IntersectionObserver(([e]) => pausa('fora', !e.isIntersecting), { threshold: 0.5 })
@@ -162,7 +171,8 @@ export function PrincipiosSlider({
     const aba = () => pausa('aba', document.hidden)
     const entraMouse = (e: PointerEvent) => e.pointerType === 'mouse' && pausa('hover', true)
     const saiMouse = (e: PointerEvent) => e.pointerType === 'mouse' && pausa('hover', false)
-    const foco = () => pausa('foco', true)
+    // foco pelo teclado (:focus-visible) pausa; o clique do mouse numa seta não (senão a troca pararia de vez)
+    const foco = (e: FocusEvent) => pausa('foco', e.target instanceof Element && e.target.matches(':focus-visible'))
     const semFoco = (e: FocusEvent) => {
       if (!el.contains(e.relatedTarget as Node | null)) pausa('foco', false)
     }
@@ -189,6 +199,7 @@ export function PrincipiosSlider({
       enche?.kill()
       ctx.revert()
       vaiRef.current = () => {}
+      alternaRef.current = () => {}
     }
   }, [N, slides])
 
@@ -268,6 +279,18 @@ export function PrincipiosSlider({
           <button type="button" className={s.seta} aria-label="Próximo princípio" aria-controls="principios-slides" onClick={() => vaiRef.current(1)}>
             <svg viewBox="0 0 16 16" aria-hidden="true">
               <path d="m6 3 5 5-5 5" />
+            </svg>
+          </button>
+          <button
+            type="button"
+            className={s.pausa}
+            aria-label={pausado ? 'Retomar a troca automática' : 'Pausar a troca automática'}
+            aria-pressed={pausado}
+            onClick={() => alternaRef.current()}
+            data-pausa
+          >
+            <svg viewBox="0 0 16 16" aria-hidden="true">
+              {pausado ? <path d="M5 3.5v9l7-4.5z" /> : <path d="M5.5 3.5v9M10.5 3.5v9" />}
             </svg>
           </button>
         </div>

@@ -105,7 +105,7 @@
   display: flex;
   align-items: center;
   gap: 12px;
-  width: min(30vw, 560px);
+  width: clamp(380px, 30vw, 560px);
   margin: clamp(10px, 1.8svh, 18px) 0 clamp(28px, 5svh, 56px);
 }
 
@@ -138,6 +138,39 @@
   stroke-width: 1.4;
   stroke-linecap: round;
   stroke-linejoin: round;
+}
+
+/* pausar/retomar a troca automática: a pílula pequena da casa, com fio */
+.pausa {
+  display: inline-grid;
+  place-items: center;
+  flex: none;
+  width: 44px;
+  height: 44px;
+  margin-left: 4px;
+  padding: 0;
+  border: 1px solid var(--tinta-12);
+  border-radius: 999px;
+  background: none;
+  color: var(--tinta);
+  cursor: pointer;
+  transition: border-color 0.3s var(--ease);
+}
+
+.pausa svg {
+  width: 12px;
+  height: 12px;
+  fill: currentColor;
+  stroke: currentColor;
+  stroke-width: 1.6;
+  stroke-linecap: round;
+  stroke-linejoin: round;
+}
+
+@media (hover: hover) {
+  .pausa:hover {
+    border-color: var(--tinta);
+  }
 }
 
 .num {
@@ -237,5 +270,10 @@
 @media (prefers-reduced-motion: reduce) {
   .trilho {
     visibility: hidden;
+  }
+
+  /* sem troca automática, não há o que pausar */
+  .pausa {
+    display: none;
   }
 }
