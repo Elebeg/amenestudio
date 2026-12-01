@@ -93,8 +93,8 @@ export type AcaoNoAlvo =
  * O que um clique (mouse) ou toque faz. `predio` é o prédio sob o ponteiro e `projeto` o andar com projeto sob ele
  * (índice na lista de projetos da rua; null = um andar sem projeto ou fora do prédio), `card` o projeto com o card
  * aberto. Na vista geral, o prédio tocado vira o destino do passeio. Com um prédio em foco, só os andares com
- * projeto respondem: o mouse entra direto (o card já está aberto pelo hover); no toque, o 1º toque abre o card e o
- * 2º entra. Andar sem projeto não faz nada.
+ * projeto respondem: o mouse entra direto (o card já está aberto pelo hover ou sozinho); no toque, um toque no andar
+ * do card que já está na tela entra, e num andar sem o card, o 1º toque mostra o card dele e o 2º entra. Andar sem projeto não faz nada.
  */
 export function acaoNoAlvo(a: {
   ponteiro: 'mouse' | 'toque'

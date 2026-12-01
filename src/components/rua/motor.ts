@@ -104,6 +104,8 @@ const BORDA_GERAL = 96 // px (da imagem de 2560) da borda esfumada da vista gera
 const ESPERA_FRENTE = 900 // ms: sem a frente até lá, o passeio para no recorte da vista geral (Review Focus 5)
 const ESCALA_MOVENDO = 0.66 // fração da resolução do canvas no meio de um movimento (medeCanvas)
 const CONVITE = 0.6 // a opacidade do convite: o andar com projeto aceso de leve, com o prédio em foco
+const CONVITE_GERAL = 0.4 // na vista geral, os andares com projeto acesos bem de leve: a pista de onde há projeto
+const ESPERA_CARD = 500 // ms: depois de a frente ficar nítida, o andar com projeto acende e o card aparece sozinho
 const FOLGA_TOQUE = 8 // px da tela: um toque logo acima ou abaixo do andar ainda é nele (andares baixos no celular)
 const DURACAO_SOLTA = 1.1 // s: o "próximo" no último prédio rola a página para depois da rua
 const TECLAS_DE_ROLAGEM = new Set([' ', 'PageDown', 'PageUp', 'ArrowDown', 'ArrowUp', 'Home', 'End'])
@@ -257,6 +259,8 @@ export function criaMotor(refs: MotorRefs, op: MotorOpcoes) {
     poeFrente(i, 1)
     const comCard = cardDe !== null
     const r = realce
+    const eraAuto = auto
+    cancelaAuto()
     if (r !== null) acende(null, true)
     escondeConvite()
     gsap.to(pintura, {
@@ -266,7 +270,10 @@ export function criaMotor(refs: MotorRefs, op: MotorOpcoes) {
       onComplete: () => {
         if (!vivo || estado.animando || aberto || estado.foco !== i) return
         repouso(i)
-        if (r !== null) acende(r, comCard, true)
+        if (r !== null) {
+          acende(r, comCard, true)
+          auto = eraAuto
+        } else agendaAuto()
       },
     })
   }
@@ -403,7 +410,10 @@ export function criaMotor(refs: MotorRefs, op: MotorOpcoes) {
   function trava(sim: boolean) {
     if (sim === travado) return
     travado = sim
-    if (sim) soltaViagem()
+    if (sim) {
+      soltaViagem()
+      cancelaAuto()
+    }
     html.classList.toggle('travado', sim)
     const l = op.reduzido ? undefined : op.lenis()
     if (sim) {
@@ -462,6 +472,7 @@ export function criaMotor(refs: MotorRefs, op: MotorOpcoes) {
     const l = leitura()
     const y = Math.round(l.topo + l.r.height)
     if (scrollY >= y - 1) return
+    cancelaAuto()
     acende(null, true)
     const len = op.reduzido ? undefined : op.lenis()
     if (len) len.scrollTo(y, { duration: DURACAO_SOLTA, easing: suave, force: true })
@@ -497,6 +508,8 @@ export function criaMotor(refs: MotorRefs, op: MotorOpcoes) {
     }
     const d = destinoDaRolagem(atual, alvo, N)
     if (d !== null) despacha(eventoDaPosicao(d))
+    // de volta ao prédio (depois de soltar a rua, por exemplo): o card volta quando a rolagem assentar nele
+    else if (estado.foco !== null && !auto && cardDe === null) agendaAuto()
   }
 
   // ---------- a rolagem do menu e das âncoras (rolaAte) ----------
@@ -505,6 +518,9 @@ export function criaMotor(refs: MotorRefs, op: MotorOpcoes) {
     if (!vivo || aberto) return
     soltaViagem()
     terminaPasso()
+    // nada de card no caminho: ele volta no fim, se a rolagem parar no prédio (aoFimDaRolagem)
+    cancelaAuto()
+    if (realce !== null) acende(null, true)
   }
   /**
    * No fim: a rua fica no estado da posição. Fora da tela, sem animar (ninguém vê). Na tela, nunca um corte: parada
@@ -528,7 +544,10 @@ export function criaMotor(refs: MotorRefs, op: MotorOpcoes) {
     }
     if (l.fora) return
     if (p !== posicao(estado.foco)) despacha(eventoDaPosicao(p))
-    else sincroniza()
+    else {
+      sincroniza()
+      agendaAuto()
+    }
   }
 
   // ---------- passeio ----------
@@ -574,6 +593,7 @@ export function criaMotor(refs: MotorRefs, op: MotorOpcoes) {
     trava(false)
     notifica()
     void mostraConvite()
+    agendaAuto()
     const p = esperaPasso
     esperaPasso = null
     p?.()
@@ -732,7 +752,10 @@ export function criaMotor(refs: MotorRefs, op: MotorOpcoes) {
    * Pinta em `c` a versão acesa recortada pelos retângulos `rets` (da imagem em `v`): os andares que acendem. Cada
    * andar é um retângulo horizontal, então o recorte é um clip de retângulos (sem máscara, sem `filter`).
    */
-  async function pintaAndares(c: HTMLCanvasElement, i: number, rets: Ret[], vez: () => boolean) {
+  async function pintaAndares(c: HTMLCanvasElement, andares: { i: number; r: Ret }[], vez: () => boolean) {
+    if (!andares.length) return false
+    // todos na mesma imagem: os andares do prédio em foco, ou os de todos os prédios na vista geral
+    const i = andares[0].i
     const v = vista(i)
     const img = await acesa(urlAcesa(v.naFrente, i))
     if (!img || !vez()) return false
@@ -743,8 +766,8 @@ export function criaMotor(refs: MotorRefs, op: MotorOpcoes) {
     g.imageSmoothingQuality = 'high'
     g.save()
     g.beginPath()
-    for (const r of rets) {
-      const t = retNaTela(v.t, v.andar(r))
+    for (const a of andares) {
+      const t = retNaTela(v.t, vista(a.i).andar(a.r))
       g.rect(Math.round(t.x * d), Math.round(t.y * d), Math.round(t.w * d), Math.round(t.h * d))
     }
     g.clip()
@@ -754,8 +777,11 @@ export function criaMotor(refs: MotorRefs, op: MotorOpcoes) {
     return true
   }
 
-  // o convite: com o prédio parado em foco, os andares com projeto dele acesos de leve
+  // o convite: com o prédio parado em foco, os andares com projeto dele acesos de leve; na vista geral (depois da
+  // carga inicial, pistaPronta), os andares com projeto de todos os prédios, mais de leve ainda. Pintado uma vez no
+  // repouso: parado, o canvas não custa nada por quadro
   let conviteVez = 0
+  let pistaPronta = false
   function escondeConvite() {
     conviteVez++
     gsap.killTweensOf(convite)
@@ -764,24 +790,37 @@ export function criaMotor(refs: MotorRefs, op: MotorOpcoes) {
   async function mostraConvite() {
     const vez = ++conviteVez
     const f = estado.foco
-    if (f === null || estado.animando || aberto || levando) {
+    if ((f === null && !pistaPronta) || estado.animando || aberto || levando) {
       gsap.killTweensOf(convite)
       gsap.set(convite, { opacity: 0 })
       return
     }
-    const ok = await pintaAndares(convite, f, itens[f].projetos.map((p) => p.ret), () => vez === conviteVez && estado.foco === f)
+    const andares = (f === null ? itens.map((_, i) => i) : [f]).flatMap((i) => itens[i].projetos.map((p) => ({ i, r: p.ret })))
+    const ok = await pintaAndares(convite, andares, () => vez === conviteVez && estado.foco === f)
     if (!ok || vez !== conviteVez || estado.animando || aberto) return
     gsap.killTweensOf(convite)
-    gsap.fromTo(convite, { opacity: 0 }, { opacity: CONVITE, duration: op.reduzido ? 0.2 : 0.8, ease: 'power1.out' })
+    gsap.fromTo(
+      convite,
+      { opacity: 0 },
+      { opacity: f === null ? CONVITE_GERAL : CONVITE, duration: op.reduzido ? 0.2 : 0.8, ease: 'power1.out' },
+    )
   }
 
-  // o hover: o andar sob o ponteiro aceso por inteiro (na vista geral, os andares com projeto do prédio)
+  // o realce (hover, toque, teclado ou o card que aparece sozinho): os andares com projeto do prédio acesos por
+  // inteiro. Trocar o card entre dois andares do mesmo prédio não repinta (a chave é a mesma): a luz não pisca
   let luzVez = 0
+  let luzChave = ''
   async function pintaLuz(r: Realce) {
+    const chave = `${r.predio}|${estado.foco}|${usada[r.predio]}|${W}x${H}`
+    if (chave === luzChave) return
+    luzChave = chave
     const vez = ++luzVez
-    const rets = r.projeto !== null ? [projetoDe(r.projeto).ret] : itens[r.predio].projetos.map((p) => p.ret)
-    const ok = await pintaAndares(luz, r.predio, rets, () => vez === luzVez && mesmo(realce, r) && !estado.animando)
-    if (!ok) return
+    const rets = itens[r.predio].projetos.map((p) => ({ i: r.predio, r: p.ret }))
+    const ok = await pintaAndares(luz, rets, () => vez === luzVez && realce?.predio === r.predio && !estado.animando)
+    if (!ok) {
+      if (vez === luzVez) luzChave = ''
+      return
+    }
     gsap.killTweensOf(luz)
     gsap.fromTo(luz, { opacity: 0 }, { opacity: 1, duration: 0.3, ease: 'power2.out' })
   }
@@ -882,6 +921,7 @@ export function criaMotor(refs: MotorRefs, op: MotorOpcoes) {
     realce = r
     if (r === null) {
       luzVez++
+      luzChave = ''
       gsap.to(luz, { opacity: 0, duration: 0.25, ease: 'power2.out' })
       gsap.to(refs.contorno, { opacity: 0, duration: 0.2 })
       escondeCard()
@@ -899,6 +939,69 @@ export function criaMotor(refs: MotorRefs, op: MotorOpcoes) {
     else escondeCard()
     notifica()
   }
+
+  // ---------- o card que aparece sozinho ----------
+  // Parado num prédio com projeto, ~0,5 s depois de a frente ficar nítida, os andares com projeto acendem por inteiro
+  // e o card do mais próximo do centro aparece, sem hover. Fica enquanto o prédio está em foco (`auto`): sair de um
+  // andar com o mouse ou tocar fora devolve o card a esse andar. Cada agendamento tem a sua vez (autoVez): andar,
+  // entrar, a viagem do "Ver na rua", a rolagem do menu e a abertura o invalidam, e na hora ele confere tudo de novo.
+  let auto = false
+  let autoT = 0
+  let autoVez = 0
+  /** a abertura já pousou (ou não houve abertura) */
+  const introPronta = () => {
+    const v = html.dataset.intro
+    return v === undefined || v === 'pronta'
+  }
+  /** a rua cheia na tela, parada no passo dela (não saindo depois de soltar, nem entrando pela rolagem) */
+  function ruaCheia() {
+    const r = raiz.getBoundingClientRect()
+    return r.top <= 2 && r.bottom >= H - 2
+  }
+  function podeAuto() {
+    const f = estado.foco
+    return (
+      vivo && f !== null && !estado.animando && !aberto && !levando && !travado && !rolagemAuto() && introPronta() && projetosDo(f).length > 0
+    )
+  }
+  /** o andar do card padrão: o andar com projeto do prédio em foco mais perto do meio da tela (só no modo auto) */
+  function base(): Realce | null {
+    const f = estado.foco
+    if (!auto || f === null) return null
+    let melhor: number | null = null
+    let dist = Infinity
+    for (const k of projetosDo(f)) {
+      const r = andarNaTela(k)
+      const d = Math.abs(r.y + r.h / 2 - H / 2)
+      if (d < dist) {
+        dist = d
+        melhor = k
+      }
+    }
+    return melhor === null ? null : { predio: f, projeto: melhor }
+  }
+  function cancelaAuto() {
+    clearTimeout(autoT)
+    autoVez++
+    auto = false
+  }
+  function agendaAuto() {
+    clearTimeout(autoT)
+    const vez = ++autoVez
+    if (!podeAuto()) return
+    const f = estado.foco
+    autoT = window.setTimeout(() => {
+      if (vez !== autoVez || estado.foco !== f || !podeAuto() || !ruaCheia()) return
+      auto = true
+      // um andar já apontado (hover, toque, teclado) fica com o card dele
+      if (realce === null || realce.projeto === null || cardDe === null) acende(base(), true)
+    }, ESPERA_CARD)
+  }
+  // a abertura pousou com a rua parada num prédio: o card vem agora
+  const introObs = new MutationObserver(() => {
+    if (introPronta() && !auto) agendaAuto()
+  })
+  introObs.observe(html, { attributes: true, attributeFilter: ['data-intro'] })
 
   // ---------- ponteiro ----------
   /** o prédio e o andar com projeto sob o ponto da tela */
@@ -945,7 +1048,8 @@ export function criaMotor(refs: MotorRefs, op: MotorOpcoes) {
       const a = document.activeElement
       const focoNoCard = !!a && refs.cards.some((c) => c.contains(a))
       const focoNoAlvo = !!a && refs.alvos.includes(a as HTMLButtonElement)
-      if (!sobreCard && !focoNoAlvo && !focoNoCard) acende(null, true)
+      // com o card que aparece sozinho, sair do andar devolve o card ao andar dele (não o esconde)
+      if (!sobreCard && !focoNoAlvo && !focoNoCard) acende(base(), true)
     }, 220)
   }
   const naInterface = (el: EventTarget | null) => el instanceof Element && !!el.closest('[data-rua-ui]')
@@ -994,11 +1098,13 @@ export function criaMotor(refs: MotorRefs, op: MotorOpcoes) {
     if (a.tipo === 'ir') despacha({ tipo: 'ir', indice: a.indice })
     else if (a.tipo === 'entrar') entrar(a.projeto)
     else if (a.tipo === 'card') acende({ predio: predioDe(a.projeto), projeto: a.projeto }, true)
-    else if (a.tipo === 'esconde') acende(null, true)
+    else if (a.tipo === 'esconde') acende(base(), true)
   }
 
   function entrar(k: number) {
     if (!vivo || aberto || levando || estado.animando || rolagemAuto() || !entradas[k] || predioDe(k) !== estado.foco) return
+    // um card atrasado nunca aparece depois de entrar
+    cancelaAuto()
     op.aoEntrar(k)
   }
 
@@ -1108,8 +1214,10 @@ export function criaMotor(refs: MotorRefs, op: MotorOpcoes) {
   {
     const l = leitura()
     const p = Math.round(l.prog * N)
-    if (p > 0) salta(p - 1)
-    else repouso(null)
+    if (p > 0) {
+      salta(p - 1)
+      agendaAuto()
+    } else repouso(null)
   }
   // o hover responde a retângulos (sem mapa para baixar): fica pronto no primeiro tempo livre, fora da carga
   ocioso(() => {
@@ -1117,6 +1225,9 @@ export function criaMotor(refs: MotorRefs, op: MotorOpcoes) {
   }, 1200)
   // a frente do primeiro prédio chega depois da carga inicial (não disputa o LCP)
   const ociosoId = window.setTimeout(() => {
+    // a pista da vista geral (os andares com projeto de leve) também espera a carga inicial
+    pistaPronta = true
+    if (estado.foco === null && !estado.animando) void mostraConvite()
     carregaFrente(0)
     // a vista geral esfumada da caminhada também (desenhar a imagem de 2560 num canvas é uma tarefa longa)
     quandoParado(preparaGeralSuave)
@@ -1182,10 +1293,12 @@ export function criaMotor(refs: MotorRefs, op: MotorOpcoes) {
       sincroniza()
       posicionaAlvos()
       void mostraConvite()
+      agendaAuto()
       aoChegar?.()
     }
     levando = true
     // durante a viagem: sem alvo do teclado, sem realce e sem convite (o hover não responde)
+    cancelaAuto()
     acende(null, true)
     escondeAlvos()
     escondeConvite()
@@ -1227,6 +1340,7 @@ export function criaMotor(refs: MotorRefs, op: MotorOpcoes) {
     yAberto = scrollY
     clearTimeout(saida)
     clearTimeout(parado)
+    cancelaAuto()
     acende(null, true)
     escondeAlvos()
     escondeConvite()
@@ -1243,6 +1357,8 @@ export function criaMotor(refs: MotorRefs, op: MotorOpcoes) {
     repouso(estado.foco)
     trava(false)
     notifica()
+    // de volta à frente do prédio: o card volta a ficar (voltarRua já o abre; o agendado só confirma o modo)
+    agendaAuto()
   }
 
   /** "Próximo projeto" em outro prédio: anda pela rua até o prédio i (a mesma caminhada do passeio); resolve ao parar */
@@ -1310,6 +1426,8 @@ export function criaMotor(refs: MotorRefs, op: MotorOpcoes) {
       clearTimeout(limiteViagem)
       clearTimeout(saida)
       clearTimeout(parado)
+      cancelaAuto()
+      introObs.disconnect()
       cancelAnimationFrame(rz)
       pintaNoRelogio(null)
       trava(false)

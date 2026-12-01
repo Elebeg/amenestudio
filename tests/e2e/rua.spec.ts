@@ -4,7 +4,8 @@ import { prediosDoPasseio } from '../../src/content/rua'
 
 // 01 · A rua de prédios: o passeio (setas, botões, rolagem, deslize) só para nos prédios com projeto (hoje, o prédio
 // do meio); na frente dele, só o andar com projeto (o 12º, o Apartamento Brava) acende e mostra o card; os outros
-// andares não reagem. "Próximo" no último prédio solta a rua.
+// andares não reagem. Parado no prédio, o andar acende e o card aparece sozinho, sem hover (adendo de 2026-12-01).
+// "Próximo" no último prédio solta a rua.
 
 const PASSEIO = prediosDoPasseio()
 const N = PASSEIO.length
@@ -149,32 +150,64 @@ test.describe('home: a rua de prédios', () => {
     await parado(page, 0)
   })
 
-  test('hover: o 12º andar acende com o card do Apartamento Brava; o 5º não reage; o clique entra', async ({ page }) => {
+  test('sem hover: parado no prédio 3, o 12º andar acende e o card aparece sozinho; seguir adiante o esconde', async ({ page }) => {
+    await page.goto('/')
+    await pronta(page)
+    // na vista geral: a pista, o andar com projeto levemente aceso; e nenhum card
+    await expect
+      .poll(() => rua(page).locator('[data-convite]').evaluate((c) => Number(getComputedStyle(c).opacity)), { timeout: 8_000 })
+      .toBeGreaterThan(0.2)
+    await expect(card(page)).toBeHidden()
+    // o ponteiro longe do prédio: nada de hover
+    await page.mouse.move(20, 400)
+    await page.keyboard.press('ArrowRight')
+    await parado(page, 0)
+    await expect(card(page)).toBeVisible({ timeout: 3_000 })
+    await expect(card(page)).toContainText('12º andar')
+    await expect(card(page)).toContainText('Apartamento Brava')
+    // a luz do andar, por inteiro
+    await expect.poll(() => rua(page).locator('[data-luz]').evaluate((c) => Number(getComputedStyle(c).opacity))).toBe(1)
+    // o card não rouba o foco do teclado
+    expect(await page.evaluate(() => !!document.activeElement?.closest('[data-card]'))).toBe(false)
+    // o mouse passa por outro andar e sai: o card continua
+    const quinto = await andar(page, 5)
+    await page.mouse.move(quinto.x, quinto.y)
+    await page.mouse.move(20, 400)
+    await page.waitForTimeout(600)
+    await expect(card(page)).toBeVisible()
+    // seguir adiante (a rua solta): o card some
+    await page.keyboard.press('ArrowRight')
+    await expect(card(page)).toBeHidden({ timeout: 3_000 })
+    await page.waitForTimeout(1500)
+    await expect(card(page)).toBeHidden()
+  })
+
+  test('hover: o 12º andar com o card do Apartamento Brava; os outros andares não reagem; o clique entra', async ({ page }) => {
     await page.goto('/')
     await pronta(page)
     const entrou = await escutaEntrar(page)
     await page.keyboard.press('ArrowRight')
     await parado(page, 0)
-    // o convite: o andar com projeto aceso de leve, sem nada apontado
+    // o convite: o andar com projeto aceso de leve, antes do card
     await expect
       .poll(() => rua(page).locator('[data-convite]').evaluate((c) => Number(getComputedStyle(c).opacity)), { timeout: 5_000 })
       .toBeGreaterThan(0.3)
-    // outro andar do mesmo prédio: nada
+    // o card já está na tela, sozinho
+    await expect(card(page)).toBeVisible()
+    // outro andar do mesmo prédio: o clique não entra, e o card fica no 12º
     const quinto = await andar(page, 5)
     await page.mouse.move(quinto.x, quinto.y)
-    await page.waitForTimeout(500)
-    await expect(card(page)).toBeHidden()
     await page.mouse.click(quinto.x, quinto.y)
     await page.waitForTimeout(300)
     expect(await entrou()).toEqual([])
-    // os vizinhos do 12º (11º e 13º) e o céu ao lado do prédio também não: nem card, nem cursor de clique
+    await expect(card(page)).toBeVisible()
+    // os vizinhos do 12º (11º e 13º) e o céu ao lado do prédio: sem cursor de clique
     const cursor = () => rua(page).evaluate((el) => getComputedStyle(el.firstElementChild as HTMLElement).cursor)
     const box12 = (await alvo(page).boundingBox())!
     const ceu = { x: Math.min(box12.x + box12.width + 160, (page.viewportSize()?.width ?? 1280) - 20), y: box12.y - 3 * box12.height }
     for (const ponto of [await andar(page, 11), await andar(page, 13), ceu]) {
       await page.mouse.move(ponto.x, ponto.y)
       await page.waitForTimeout(400)
-      await expect(card(page)).toBeHidden()
       expect(await cursor()).not.toBe('pointer')
     }
     // o 12º: o card com tipo, nome e "Entrar no projeto"
@@ -312,22 +345,34 @@ test.describe('home: a rua no celular', () => {
     await ctx.close()
   })
 
-  test('1º toque no 12º andar mostra o card, o 2º entra; o toque em outro andar não faz nada (Review Focus 4)', async ({ browser }) => {
+  test('o card aparece sozinho; um toque no 12º andar entra; o toque em outro andar não faz nada (Review Focus 4)', async ({ browser }) => {
     const { ctx, page } = await contextoDeToque(browser)
     await abre(page)
     const entrou = await escutaEntrar(page)
     await page.getByRole('button', { name: 'Próximo prédio' }).tap()
     await parado(page, 0)
+    await expect(card(page)).toBeVisible({ timeout: 3_000 })
     const quinto = await andar(page, 5)
     await page.touchscreen.tap(quinto.x, quinto.y)
     await page.waitForTimeout(400)
-    await expect(card(page)).toBeHidden()
+    expect(await entrou()).toEqual([])
+    // o card continua no 12º
+    await expect(card(page)).toBeVisible()
     const doze = await andar(page, 12)
     await page.touchscreen.tap(doze.x, doze.y)
-    await expect(card(page)).toBeVisible()
-    expect(await entrou()).toEqual([])
-    await page.touchscreen.tap(doze.x, doze.y)
     await expect.poll(entrou).toEqual([SLUG])
+    await ctx.close()
+  })
+
+  test('um toque só em "Entrar no projeto" entra', async ({ browser }) => {
+    const { ctx, page } = await contextoDeToque(browser)
+    await abre(page)
+    await page.getByRole('button', { name: 'Próximo prédio' }).tap()
+    await parado(page, 0)
+    const botao = card(page).getByRole('button', { name: /Entrar no projeto/ })
+    await expect(botao).toBeVisible({ timeout: 3_000 })
+    await botao.tap()
+    await expect(rua(page)).toHaveAttribute('data-explorador', 'galeria', { timeout: 15_000 })
     await ctx.close()
   })
 

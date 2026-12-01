@@ -186,7 +186,7 @@ export function Rua({ itens, geral, onEntrar }: Props) {
         <div ref={frentes} className={s.frentes} />
         <canvas ref={pintura} className={s.pintura} aria-hidden="true" />
         <canvas ref={convite} className={s.luz} aria-hidden="true" data-convite />
-        <canvas ref={luz} className={s.luz} aria-hidden="true" />
+        <canvas ref={luz} className={s.luz} aria-hidden="true" data-luz />
         <div className={s.veu} aria-hidden="true" />
         <svg className={s.desenho} aria-hidden="true">
           <path ref={contorno} className={s.contorno} d="" />

@@ -31,7 +31,9 @@ async function entraNoBrava(page: Page) {
   await parado(page, 'geral')
   await page.keyboard.press('ArrowRight')
   await parado(page, 0)
-  // o Tab leva ao alvo do andar, que abre o card com "Entrar no projeto"
+  // o card aparece sozinho, sem hover
+  await expect(entrarNoBrava(page)).toBeVisible({ timeout: 3_000 })
+  // e o alvo do andar (Tab) continua levando ao "Entrar no projeto"
   await rua(page).locator('[data-rua-alvo]').focus()
   await expect(entrarNoBrava(page)).toBeVisible()
   await entrarNoBrava(page).click()
@@ -320,7 +322,8 @@ test.describe('explorador: do andar às fotos', () => {
       await expect(rua(page)).toHaveAttribute('data-hover', 'pronto', { timeout: 10_000 })
       await page.getByRole('button', { name: 'Próximo prédio' }).tap()
       await parado(page, 0)
-      await rua(page).locator('[data-rua-alvo]').focus()
+      // o card aparece sozinho: um toque só entra
+      await expect(entrarNoBrava(page)).toBeVisible({ timeout: 3_000 })
       await entrarNoBrava(page).tap()
       await noEstado(page, 'galeria')
       await expect(fotoVisivel(page)).toBeInViewport()
