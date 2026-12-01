@@ -25,7 +25,7 @@ const imagem = z.object({
   acesa1280: z.string(),
   terreo: unidade,
   /** a largura (px) do original de onde a imagem saiu: a de 2560 é ampliada dele (o zoom de entrada não passa disso) */
-  origem: z.number().positive().optional(),
+  origem: z.number().int().positive().optional(),
 })
 
 /** a imagem de perto de um projeto: o fim do zoom de entrada */
@@ -60,7 +60,10 @@ export const predioSchema = z
     vistaGeral: retangulo,
     // ret: o mesmo prédio na frente (px de width x height), para casar a dissolução com a vista geral.
     // fachada: do topo do último andar ao topo do térreo, na frente (fração); os andares são faixas iguais dentro dela.
-    frente: imagem.extend({ ret: retangulo, fachada: fracao }).optional(),
+    frente: imagem
+      .extend({ ret: retangulo, fachada: fracao })
+      .refine((f) => f.origem === undefined || f.origem <= f.width, { message: 'origem maior que a largura da imagem' })
+      .optional(),
     projetos: z.array(projetoNoAndar),
     provisoria: z.boolean(),
   })

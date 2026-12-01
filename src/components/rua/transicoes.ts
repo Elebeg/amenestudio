@@ -109,16 +109,30 @@ export function mergulha(q: Quadro, k: number, vp: Vista): Quadro {
 /** a ampliação máxima da fachada no zoom: pixels do dispositivo por pixel do original (acima disso, ela serrilha) */
 export const LIMITE_AMPLIACAO = 1.6
 
+/** a troca nunca vem antes de a fachada aproximar ao menos isto além do repouso (com densidade 2 ela já repousa além) */
+export const FOLGA_REPOUSO = 1.1
+
 /**
  * Até onde a fachada aguenta o zoom: o progresso `u` (0..1) do zoom em que ela chega a `limite` pixels do
  * dispositivo por pixel do original. `natural` é a largura (px) do original, `largura0` e `largura1` a largura com
  * que a imagem inteira é desenhada na tela (px CSS) no começo e no fim do zoom, e `dpr` a densidade do canvas. A
  * escala do zoom é interpolada em log (palco.ts: interpola), então a largura em `u` é largura0 * (largura1 /
  * largura0)^u. A imagem de perto tem de estar inteira por cima até esse ponto. 1 = a fachada aguenta o zoom todo.
+ *
+ * O limite é medido também contra o repouso: numa tela de densidade 2 a fachada parada já passa de `limite`, e a
+ * troca então vem quando ela tiver aproximado `folga` vezes além do repouso (nunca em tempo zero, no primeiro quadro).
  */
-export function progressoDoDissolve(natural: number, largura0: number, largura1: number, dpr: number, limite = LIMITE_AMPLIACAO): number {
+export function progressoDoDissolve(
+  natural: number,
+  largura0: number,
+  largura1: number,
+  dpr: number,
+  limite = LIMITE_AMPLIACAO,
+  folga = FOLGA_REPOUSO,
+): number {
   if (!(natural > 0 && largura0 > 0 && largura1 > 0 && dpr > 0)) return 1
-  const alvo = (limite * natural) / dpr // a largura desenhada (px CSS) em que a fachada chega ao limite
+  // a largura desenhada (px CSS) em que a troca tem de estar feita
+  const alvo = Math.max((limite * natural) / dpr, largura0 * folga)
   if (largura1 <= alvo) return 1
   if (largura0 >= alvo) return 0
   return clamp(Math.log(alvo / largura0) / Math.log(largura1 / largura0), 0, 1)
@@ -166,7 +180,11 @@ const ESPERA_FOTO = 2500 // ms
 const MERGULHO = 1.12 // quanto a imagem de perto ainda aproxima enquanto a foto dissolve por cima
 const CURVA_ZOOM = 'power3.inOut'
 const DISSOLVE_PERTO = 0.45 // s: a fachada dissolvendo na imagem de perto (no máximo)
-const DESFOCA_FACHADA = 0.3 // s: a fachada em volta da imagem de perto passa para a versão desfocada, até o limite
+const TROCA_MIN = 0.35 // s: a troca (o dissolve e o desfoque do entorno) nunca é mais curta que isto
+const DESFOCA_FACHADA = 0.35 // s: a fachada em volta da imagem de perto passa para a versão desfocada, até o limite
+// o quadro final passa um pouco da tela: as bordas macias da imagem de perto saem dela antes de o zoom parar, e a
+// versão inteira só entra quando as bordas já estão fora (nunca uma quina dura na tela)
+const SOBRA_FINAL = 1.03
 const MOVEL = '(max-width: 760px)'
 // tela em pé (o tablet em retrato também): o card é uma faixa de ponta a ponta embaixo da foto (explorador.module.css)
 const EM_PE = '(max-aspect-ratio: 1/1)'
@@ -202,7 +220,7 @@ function desfocada(img: CanvasImageSource, w: number, h: number, fundo = 24, top
 }
 
 /** a borda macia da imagem de perto: a fração da largura e da altura em que o alfa vai de 0 a 1 */
-const BORDA_PERTO = 0.1
+const BORDA_PERTO = 0.18
 
 /**
  * A imagem com as bordas esfumadas, em resolução cheia: uma máscara de alfa estática (pré-assada uma vez num canvas
@@ -292,11 +310,32 @@ export function criaExplorador(refs: ExploradorRefs, op: Opcoes) {
   gsap.set(camGaleria, { autoAlpha: 0 })
 
   // ---------- a imagem de perto ----------
+  // as versões desfocada e de bordas macias são canvases fora da tela do tamanho da imagem (até 2560x1440, ~15 MB
+  // cada): feitas na entrada, antes do primeiro quadro, e soltas (width = 0) quando a galeria abre e quando a rua
+  // volta (liberaCanvases)
   type Perto = {
     img: HTMLImageElement
-    borrada: HTMLCanvasElement
-    suave: HTMLCanvasElement
+    borrada: HTMLCanvasElement | null
+    suave: HTMLCanvasElement | null
     recorte: Ret
+  }
+  const pertos = new Set<Perto>()
+  const borradaDe = (pt: Perto) => (pt.borrada ??= desfocada(pt.img, pt.img.naturalWidth, pt.img.naturalHeight))
+  const suaveDe = (pt: Perto) => (pt.suave ??= esfumada(pt.img, pt.img.naturalWidth, pt.img.naturalHeight))
+  const solta = (c: HTMLCanvasElement | null) => {
+    if (c) c.width = c.height = 0
+  }
+  function liberaCanvases() {
+    for (const pt of pertos) {
+      solta(pt.borrada)
+      solta(pt.suave)
+      pt.borrada = null
+      pt.suave = null
+    }
+    for (const c of borradas.values()) solta(c)
+    for (const c of entornos.values()) solta(c)
+    borradas.clear()
+    entornos.clear()
   }
   const perto = new Map<number, Promise<Perto | null>>()
   function carregaPerto(k: number) {
@@ -308,12 +347,11 @@ export function criaExplorador(refs: ExploradorRefs, op: Opcoes) {
       img.decoding = 'async'
       img.src = motor.url(p)
       pr = img.decode().then(
-        () => ({
-          img,
-          borrada: desfocada(img, img.naturalWidth, img.naturalHeight),
-          suave: esfumada(img, img.naturalWidth, img.naturalHeight),
-          recorte: p.recorte,
-        }),
+        () => {
+          const pt: Perto = { img, borrada: null, suave: null, recorte: p.recorte }
+          pertos.add(pt)
+          return pt
+        },
         () => null,
       )
       perto.set(k, pr)
@@ -385,8 +423,23 @@ export function criaExplorador(refs: ExploradorRefs, op: Opcoes) {
     const dpr = Math.min(devicePixelRatio || 1, 2)
     const u = progressoDoDissolve(f.natural, f.w * f.q0.s, f.w * q1.s, dpr)
     const t = D * tempoDaCurva(gsap.parseEase(CURVA_ZOOM), u)
-    const dur = clamp(t, 0.25, DISSOLVE_PERTO)
-    return { u, t, dur }
+    const dur = clamp(t, TROCA_MIN, DISSOLVE_PERTO)
+    return { u, t, dur, lnR: Math.log(q1.s / f.q0.s) }
+  }
+
+  /**
+   * Na volta, o instante (s, na tl da volta) em que a fachada desce ao limite: o recuo (u de 1 a 0 em DV a partir de
+   * 0,8 s) e o mergulho que ainda desfaz (k de MERGULHO a 1, de 0,3 a 1,2 s) somam na escala. Amostrado a 240 Hz.
+   */
+  function instanteDaVolta(uL: number, lnR: number, DV: number) {
+    const e3 = gsap.parseEase(CURVA_ZOOM)
+    const e2 = gsap.parseEase('power2.out')
+    for (let t = 0.8; t <= 0.8 + DV; t += 1 / 240) {
+      const u = 1 - e3(clamp((t - 0.8) / DV, 0, 1))
+      const k = MERGULHO + (1 - MERGULHO) * e2(clamp((t - 0.3) / 0.9, 0, 1))
+      if (u * lnR + Math.log(k) <= uL * lnR) return t
+    }
+    return 0.8 + DV
   }
 
   function pintaZoom(f: Fonte, pt: Perto | null, q1: Quadro, z: Z) {
@@ -409,9 +462,9 @@ export function criaExplorador(refs: ExploradorRefs, op: Opcoes) {
       qp = pertoNaFrente(f.janela, pt.recorte, pw, ph, qf)
       const x1 = qp.x + pw * qp.s
       const y1 = qp.y + ph * qp.s
-      const sx = Math.min(-qp.x, x1 - V.w) / (BORDA_PERTO * pw * qp.s)
-      const sy = Math.min(-qp.y, y1 - V.h) / (BORDA_PERTO * ph * qp.s)
-      duro = clamp(Math.max(Math.min(sx, sy), (z.u - 0.95) / 0.05), 0, 1)
+      // a versão inteira só entra com as quatro bordas já fora da tela (pela sobra do quadro final)
+      const fora = Math.min(-qp.x, x1 - V.w, -qp.y, y1 - V.h)
+      duro = clamp(fora / (((SOBRA_FINAL - 1) / 2.5) * Math.min(V.w, V.h)), 0, 1)
     }
     const desfoca = pt ? z.desfoca : 0
     // a imagem de perto inteira cobrindo a tela: a fachada nem é pintada
@@ -473,7 +526,7 @@ export function criaExplorador(refs: ExploradorRefs, op: Opcoes) {
       const k = duro
       if (k < 1) {
         ctx.globalAlpha = z.aPerto
-        ctx.drawImage(pt.suave, 0, 0, pw, ph)
+        ctx.drawImage(suaveDe(pt), 0, 0, pw, ph)
       }
       if (k > 0) {
         ctx.globalAlpha = z.aPerto * k
@@ -481,7 +534,7 @@ export function criaExplorador(refs: ExploradorRefs, op: Opcoes) {
       }
       if (z.borra > 0) {
         ctx.globalAlpha = z.aPerto * z.borra
-        ctx.drawImage(pt.borrada, 0, 0, pw, ph)
+        ctx.drawImage(borradaDe(pt), 0, 0, pw, ph)
       }
     } else if (z.borra > 0) {
       // sem a imagem de perto: o desfoque é o da própria fachada
@@ -492,7 +545,7 @@ export function criaExplorador(refs: ExploradorRefs, op: Opcoes) {
     ctx.setTransform(1, 0, 0, 1, 0, 0)
     ctx.globalAlpha = 1
   }
-  const borradas = new WeakMap<object, HTMLCanvasElement>()
+  const borradas = new Map<object, HTMLCanvasElement>()
   /**
    * A fachada desfocada. O desfoque parte do tamanho NATURAL da imagem: a carregada pode ser a de 1280 desenhada nos
    * 2560 px da frente (passar f.w como origem recortava só um quarto dela, ampliado, e o resto da tela ficava preto).
@@ -507,7 +560,7 @@ export function criaExplorador(refs: ExploradorRefs, op: Opcoes) {
     return b
   }
   /** o entorno da imagem de perto depois da troca: a fachada só levemente fora de foco (sem lama nem breu) */
-  const entornos = new WeakMap<object, HTMLCanvasElement>()
+  const entornos = new Map<object, HTMLCanvasElement>()
   function fonteEntorno(f: Fonte) {
     let b = entornos.get(f.img as object)
     if (!b) {
@@ -540,7 +593,7 @@ export function criaExplorador(refs: ExploradorRefs, op: Opcoes) {
 
   /** o quadro final do zoom: o andar alinhado à imagem de perto, ou centrado na tela sem ela */
   function quadroFinal(f: Fonte, pt: Perto | null): Quadro {
-    if (pt) return quadroJanela(f.janela, pt.recorte, pt.img.naturalWidth, pt.img.naturalHeight, vp())
+    if (pt) return mergulha(quadroJanela(f.janela, pt.recorte, pt.img.naturalWidth, pt.img.naturalHeight, vp()), SOBRA_FINAL, vp())
     return quadroJanelaSemPerto(f.janela, vp(), movel() ? 0.92 : 0.72)
   }
 
@@ -737,6 +790,10 @@ export function criaExplorador(refs: ExploradorRefs, op: Opcoes) {
     // substitui em volta já fica pronta aqui, fora do zoom)
     const tr = pt ? troca(f, q1, D) : null
     if (tr && tr.u < 1) fonteEntorno(f)
+    if (pt) {
+      suaveDe(pt)
+      borradaDe(pt)
+    } else fonteBorrada(f)
     const z: Z = { u: 0, escurece: 0, mira: 0, aPerto: 0, borra: 0, k: 1, desfoca: 0 }
     const pinta = () => pintaZoom(f, pt, q1, z)
     pinta()
@@ -752,10 +809,11 @@ export function criaExplorador(refs: ExploradorRefs, op: Opcoes) {
       .to(z, { escurece: 0.45, duration: 0.45, ease: 'power1.out' }, 0.06)
       .to(z, { mira: 1, duration: 0.25, ease: 'power1.out' }, 0.18)
     if (tr) {
+      // a troca nunca em tempo zero: começa no primeiro quadro, no mais cedo, e dura ao menos TROCA_MIN
       t1.to(z, { aPerto: 1, duration: tr.dur, ease: 'power1.inOut' }, Math.min(D * 0.6, Math.max(0, tr.t - tr.dur)))
       if (tr.u < 1) {
         const ini = Math.max(0, tr.t - DESFOCA_FACHADA)
-        t1.to(z, { desfoca: 1, duration: tr.t - ini, ease: 'power1.inOut' }, ini)
+        t1.to(z, { desfoca: 1, duration: Math.max(TROCA_MIN, tr.t - ini), ease: 'power1.inOut' }, ini)
       }
     }
     await tl(t1)
@@ -778,11 +836,12 @@ export function criaExplorador(refs: ExploradorRefs, op: Opcoes) {
       .add(entradaCard(), 1.0)
       .call(
         () => {
-          // a galeria cobre a tela: a pintura sai de baixo dela
+          // a galeria cobre a tela: a pintura sai de baixo dela (e os canvases fora da tela são soltos)
           pintaNoRelogio(null)
           motor.pintor.mostra(false)
           pintura.style.zIndex = ''
           camGaleria.style.zIndex = ''
+          liberaCanvases()
         },
         undefined,
         1.0,
@@ -820,7 +879,13 @@ export function criaExplorador(refs: ExploradorRefs, op: Opcoes) {
     const DV = 0.95
     const tr = pt ? troca(f, q1, DV) : null
     if (tr && tr.u < 1) fonteEntorno(f)
-    const tVolta = tr ? 0.8 + DV * tempoDaCurva(gsap.parseEase(CURVA_ZOOM), 1 - tr.u) : 0.85
+    if (pt) {
+      suaveDe(pt)
+      borradaDe(pt)
+    }
+    // a fachada volta nítida quando desce ao limite (com o mergulho ainda desfazendo), e sempre antes de a câmera parar
+    const fimVolta = 0.8 + DV
+    const tVolta = tr ? Math.min(instanteDaVolta(tr.u, tr.lnR, DV), fimVolta - DESFOCA_FACHADA) : 0.85
     const z: Z = { u: 1, escurece: 0.45, mira: 0, aPerto: pt ? 1 : 0, borra: 1, k: MERGULHO, desfoca: tr && tr.u < 1 ? 1 : 0 }
     const pinta = () => pintaZoom(f, pt, q1, z)
     pinta()
@@ -847,7 +912,7 @@ export function criaExplorador(refs: ExploradorRefs, op: Opcoes) {
         0.8,
       )
       .to(z, { u: 0, duration: DV, ease: CURVA_ZOOM }, 0.8)
-      .to(z, { aPerto: 0, duration: tr ? tr.dur : 0.35, ease: 'power1.inOut' }, Math.max(0.85, tVolta))
+      .to(z, { aPerto: 0, duration: tr ? tr.dur : 0.35, ease: 'power1.inOut' }, Math.min(Math.max(0.85, tVolta), fimVolta - (tr ? tr.dur : 0.35)))
       .to(z, { desfoca: 0, duration: DESFOCA_FACHADA, ease: 'power1.inOut' }, tVolta)
       .to(z, { escurece: 0, duration: 0.5, ease: 'power1.inOut' }, 1.0)
       .to(uiRua(), { autoAlpha: 1, duration: 0.45, ease: 'power2.out' }, 1.35)
@@ -855,6 +920,8 @@ export function criaExplorador(refs: ExploradorRefs, op: Opcoes) {
     if (!vale(g)) return abandona(g)
     pintaNoRelogio(null)
     gsap.set(el, { scale: 1 })
+    // de volta à rua: os canvases fora da tela são soltos (a próxima entrada os refaz)
+    liberaCanvases()
   }
 
   async function voltarRua(comCard: boolean) {
@@ -1044,6 +1111,7 @@ export function criaExplorador(refs: ExploradorRefs, op: Opcoes) {
     projeto = null
     comodo = null
     zeraTroca()
+    liberaCanvases()
     if (tinha) motor.fechaExplorador()
     notifica()
   }

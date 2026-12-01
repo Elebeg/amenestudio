@@ -2,6 +2,7 @@ import { describe, it, expect } from 'vitest'
 import {
   EXPLORADOR_INICIAL,
   exploradorReducer,
+  FOLGA_REPOUSO,
   LIMITE_AMPLIACAO,
   mergulha,
   pertoNaFrente,
@@ -158,8 +159,19 @@ describe('progressoDoDissolve: a troca da fachada pela imagem de perto antes de 
     expect((largura(600, 11600, u2) * 2) / 1672).toBeCloseTo(LIMITE_AMPLIACAO, 6)
   })
 
-  it('já além do limite no começo: 0; nunca chega a ele: 1; dados inválidos: 1', () => {
-    expect(progressoDoDissolve(1672, 3000, 11600, 1)).toBe(0)
+  it('densidade 2, a fachada já parada além do limite: a troca ainda tem uma janela (folga sobre o repouso)', () => {
+    // 1456x840 a densidade 2: a frente de 1672 repousa a ~1500 px CSS = 3000 px do dispositivo (1,8x, acima de 1,6)
+    const u = progressoDoDissolve(1672, 1500, 11600, 2)
+    expect(u).toBeGreaterThan(0)
+    expect(largura(1500, 11600, u)).toBeCloseTo(1500 * FOLGA_REPOUSO, 6)
+    // e o celular de 390x844 com a frente de 1280
+    const um = progressoDoDissolve(1280, 1500, 13000, 2)
+    expect(um).toBeGreaterThan(0)
+    expect(largura(1500, 13000, um)).toBeCloseTo(1500 * FOLGA_REPOUSO, 6)
+  })
+
+  it('sem folga, já além do limite no começo: 0; nunca chega a ele: 1; dados inválidos: 1', () => {
+    expect(progressoDoDissolve(1672, 3000, 11600, 1, LIMITE_AMPLIACAO, 1)).toBe(0)
     expect(progressoDoDissolve(1672, 400, 1800, 1)).toBe(1)
     expect(progressoDoDissolve(0, 400, 1800, 1)).toBe(1)
     expect(progressoDoDissolve(1672, 400, 1800, 0)).toBe(1)

@@ -164,8 +164,9 @@ export function criaMotor(refs: MotorRefs, op: MotorOpcoes) {
   // ---------- resolução e formato ----------
   const dpr = () => Math.min(devicePixelRatio || 1, 2)
   // 2560 quando a tela tem pixels para isso; 1280 no resto (a 1280 é a variante nítida, a 2560 é ampliada)
-  // no celular sempre 1280 (memória e banda; a 2560 é ampliada da mesma fonte)
-  const usa2560 = () => !movel() && Math.max(W / 2560, H / 1440) * dpr() > 0.62
+  // pelos pixels do dispositivo (a cobertura da tela vezes a densidade), no celular também: um celular de densidade 2
+  // ou 3 recebe a de 2560 (a imagem de perto cobre a tela no fim do zoom e não pode chegar ampliada)
+  const usa2560 = () => Math.max(W / 2560, H / 1440) * dpr() > 0.62
   // a <picture> da vista geral já testou o AVIF: se ela o escolheu, as frentes também vão em AVIF
   const avif = () => /\.avif(\?|$)/.test(geralImg.currentSrc)
   const urlFrente = (f: { src: string; srcWebp: string; src1280: string; src1280Webp: string }) =>
@@ -259,9 +260,9 @@ export function criaMotor(refs: MotorRefs, op: MotorOpcoes) {
     poeFrente(i, 1)
     const comCard = cardDe !== null
     const r = realce
+    // o card que apareceu sozinho fica onde está durante o dissolve (o andar não sai do lugar): sem piscar
     const eraAuto = auto
-    cancelaAuto()
-    if (r !== null) acende(null, true)
+    if (r !== null && !eraAuto) acende(null, true)
     escondeConvite()
     gsap.to(pintura, {
       opacity: 0,
@@ -270,10 +271,11 @@ export function criaMotor(refs: MotorRefs, op: MotorOpcoes) {
       onComplete: () => {
         if (!vivo || estado.animando || aberto || estado.foco !== i) return
         repouso(i)
-        if (r !== null) {
-          acende(r, comCard, true)
-          auto = eraAuto
-        } else agendaAuto()
+        // o modo auto ainda valendo (nada o cancelou: rolagem do menu, viagem, entrada): só repinta a luz na frente
+        if (eraAuto && auto && realce !== null && podeAuto()) acende(realce, cardDe !== null, true)
+        // um hover de verdade volta se ainda pode; em qualquer outro caso, o agendamento confere tudo de novo
+        else if (!eraAuto && r !== null && podeAuto()) acende(r, comCard, true)
+        else if (!auto) agendaAuto()
       },
     })
   }
@@ -495,6 +497,12 @@ export function criaMotor(refs: MotorRefs, op: MotorOpcoes) {
       if (Math.abs(scrollY - yAberto) > 1) scrollTo({ top: yAberto, behavior: 'instant' as ScrollBehavior })
       return
     }
+    // rolando para além do prédio (a rua saindo da tela, por roda, dedo ou barra): o card some com o fade de sempre
+    // e volta quando a rolagem assentar de novo no prédio
+    if (!estado.animando && !travado && realce !== null && estado.foco !== null && !ruaCheia()) {
+      cancelaAuto()
+      acende(null, true)
+    }
     // a roda quieta há mais que o portão (rolagem por teclado ou barra) não espera um evento de roda para reabrir
     if (estado.animando || travado || (portao.fechado && performance.now() - portao.ultimo < PORTAO_QUIETO)) return
     const l = leitura()
@@ -697,6 +705,7 @@ export function criaMotor(refs: MotorRefs, op: MotorOpcoes) {
   /** o estado acompanha a rolagem sem animar (a rua está fora da tela) */
   function salta(foco: number | null) {
     estado = { foco, animando: false }
+    cancelaAuto()
     acende(null, true)
     if (foco !== null) usada[foco] = frenteOk[foco]
     repouso(foco)
@@ -822,7 +831,9 @@ export function criaMotor(refs: MotorRefs, op: MotorOpcoes) {
       return
     }
     gsap.killTweensOf(luz)
-    gsap.fromTo(luz, { opacity: 0 }, { opacity: 1, duration: 0.3, ease: 'power2.out' })
+    // já acesa (a mesma luz repintada, por exemplo quando a frente chega): troca no lugar, sem piscar
+    if (Number(gsap.getProperty(luz, 'opacity')) > 0.95) gsap.set(luz, { opacity: 1 })
+    else gsap.fromTo(luz, { opacity: 0 }, { opacity: 1, duration: 0.3, ease: 'power2.out' })
   }
 
   function caminhoContorno(r: Realce): string {
@@ -1073,8 +1084,11 @@ export function criaMotor(refs: MotorRefs, op: MotorOpcoes) {
   // deslize lateral no toque: anda pela rua (touch-action: pan-y no palco deixa o gesto horizontal para cá)
   let inicio: { x: number; y: number; id: number } | null = null
   let deslizou = false
+  let cardNoToque: number | null = null
   function aoDescer(e: PointerEvent) {
     tipoPonteiro = e.pointerType === 'mouse' ? 'mouse' : 'toque'
+    // o card que já estava na tela quando o dedo desceu: um card que aparece no meio do toque não faz o toque entrar
+    cardNoToque = cardDe
     if (aberto) return
     if (e.pointerType !== 'mouse' && !naInterface(e.target)) inicio = { x: e.clientX, y: e.clientY, id: e.pointerId }
   }
@@ -1094,7 +1108,8 @@ export function criaMotor(refs: MotorRefs, op: MotorOpcoes) {
   function aoClicar(e: MouseEvent) {
     if (aberto || levando || deslizou || estado.animando || rolagemAuto() || naInterface(e.target)) return
     const alvo = alvoEm(e.clientX, e.clientY)
-    const a = acaoNoAlvo({ ponteiro: tipoPonteiro, foco: estado.foco, predio: alvo.predio, projeto: alvo.projeto, card: cardDe })
+    const card = tipoPonteiro === 'toque' && cardNoToque !== cardDe ? null : cardDe
+    const a = acaoNoAlvo({ ponteiro: tipoPonteiro, foco: estado.foco, predio: alvo.predio, projeto: alvo.projeto, card })
     if (a.tipo === 'ir') despacha({ tipo: 'ir', indice: a.indice })
     else if (a.tipo === 'entrar') entrar(a.projeto)
     else if (a.tipo === 'card') acende({ predio: predioDe(a.projeto), projeto: a.projeto }, true)
@@ -1410,7 +1425,11 @@ export function criaMotor(refs: MotorRefs, op: MotorOpcoes) {
     poeFrente,
     repouso,
     /** acende o andar do projeto k com o card aberto (a volta do projeto) */
-    mostraCard: (k: number) => acende({ predio: predioDe(k), projeto: k }, true, true),
+    mostraCard: (k: number) => {
+      acende({ predio: predioDe(k), projeto: k }, true, true)
+      // de volta da galeria, o card já é o do modo auto: sair do andar não o esconde (sem piscar até o agendado)
+      if (podeAuto()) auto = true
+    },
     get aberto() {
       return aberto
     },
