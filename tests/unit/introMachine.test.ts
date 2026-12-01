@@ -10,6 +10,7 @@ import {
   markIntroSeen,
   phaseAt,
   readIntroSeen,
+  vooWindow,
 } from '@/lib/introMachine'
 
 describe('introMode', () => {
@@ -26,24 +27,24 @@ describe('introMode', () => {
 })
 
 describe('introTimeline', () => {
-  it('full: carregador 0 · letters .6 · logo 4.0 · flash 5.4 · done 6.0', () => {
+  it('full: carregador 0 · letters .6 · logo 4.0 · voo 5.6 · done 6.7', () => {
     expect(introTimeline('full')).toEqual([
       { phase: 'black', at: 0 },
       { phase: 'letters', at: 0.6 },
       { phase: 'logo', at: 4.0 },
-      { phase: 'flash', at: 5.4 },
-      { phase: 'done', at: 6.0 },
+      { phase: 'voo', at: 5.6 },
+      { phase: 'done', at: 6.7 },
     ])
   })
-  it('short: carregador 0 · logo .2 · flash 1.0 · done 1.5', () => {
+  it('short: carregador 0 · logo .2 · voo 1.1 · done 1.85', () => {
     expect(introTimeline('short')).toEqual([
       { phase: 'black', at: 0 },
       { phase: 'logo', at: 0.2 },
-      { phase: 'flash', at: 1.0 },
-      { phase: 'done', at: 1.5 },
+      { phase: 'voo', at: 1.1 },
+      { phase: 'done', at: 1.85 },
     ])
   })
-  it('reduced: carregador 0 · logo .2 · done 1.4 (sem clarão)', () => {
+  it('reduced: carregador 0 · logo .2 · done 1.4 (sem voo)', () => {
     expect(introTimeline('reduced')).toEqual([
       { phase: 'black', at: 0 },
       { phase: 'logo', at: 0.2 },
@@ -55,6 +56,17 @@ describe('introTimeline', () => {
       expect(introTimeline(m)[0].phase).toBe('black')
       expect(holdPoint(m)).toBe(introTimeline(m)[1].at)
     }
+  })
+})
+
+describe('vooWindow', () => {
+  it('o voo dura de 0,9 a 1,2 s na primeira visita e é mais curto na volta; não há voo com movimento reduzido', () => {
+    const full = vooWindow('full')!
+    const short = vooWindow('short')!
+    expect(full.to - full.from).toBeGreaterThanOrEqual(0.9)
+    expect(full.to - full.from).toBeLessThanOrEqual(1.2)
+    expect(short.to - short.from).toBeLessThan(full.to - full.from)
+    expect(vooWindow('reduced')).toBeNull()
   })
 })
 
@@ -71,7 +83,7 @@ describe('letterSchedule', () => {
 
 describe('introReducer', () => {
   it('skip de qualquer fase → done', () => {
-    for (const p of ['black', 'letters', 'logo', 'flash', 'done'] as const) {
+    for (const p of ['black', 'letters', 'logo', 'voo', 'done'] as const) {
       expect(introReducer(p, { type: 'skip' })).toBe('done')
     }
   })
@@ -80,7 +92,7 @@ describe('introReducer', () => {
     expect(introReducer('black', { type: 'tick', t: 99, mode: 'full' })).toBe('done')
     expect(introReducer('black', { type: 'tick', t: 0.3, mode: 'full' })).toBe('black')
     expect(introReducer('black', { type: 'tick', t: 0.6, mode: 'full' })).toBe('letters')
-    expect(introReducer('black', { type: 'tick', t: 1.1, mode: 'short' })).toBe('flash')
+    expect(introReducer('black', { type: 'tick', t: 1.2, mode: 'short' })).toBe('voo')
     expect(introReducer('black', { type: 'tick', t: 0, mode: 'reduced' })).toBe('black')
     expect(introReducer('black', { type: 'tick', t: 0.2, mode: 'reduced' })).toBe('logo')
     expect(introReducer('logo', { type: 'tick', t: 1.4, mode: 'reduced' })).toBe('done')

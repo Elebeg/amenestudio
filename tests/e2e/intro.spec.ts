@@ -1,75 +1,115 @@
-import { test, expect } from '@playwright/test'
+import { test, expect, type Page } from '@playwright/test'
 
 // Abertura (00): sem a fixture compartilhada, cada teste entra como primeira visita da sessão.
 
 const layer = '#amene-intro'
+const topo = '[data-logo-topo]'
+
+type Caixa = { left: number; top: number; width: number; height: number }
+type Pouso = { voo: Caixa | null; vooOpacidade: string | null; topo: Caixa; topoOpacidade: string }
+
+/**
+ * Antes da página: registra a sequência de `html[data-intro]` e, no instante do pouso (o mesmo quadro em que o
+ * atributo vira `pronta`, antes do React tirar a camada), as caixas do logotipo que voou e do logotipo do topo.
+ */
+async function observaPouso(page: Page) {
+  await page.addInitScript(() => {
+    const w = window as unknown as { __intro: string[]; __pouso: unknown }
+    w.__intro = []
+    w.__pouso = null
+    const caixa = (el: Element) => {
+      const r = el.getBoundingClientRect()
+      return { left: r.left, top: r.top, width: r.width, height: r.height }
+    }
+    new MutationObserver(() => {
+      const v = document.documentElement.getAttribute('data-intro')
+      if (v === null || w.__intro.at(-1) === v) return
+      w.__intro.push(v)
+      if (v !== 'pronta') return
+      const voo = document.querySelector('[data-logo-voo]')
+      const t = document.querySelector('[data-logo-topo]')!
+      w.__pouso = {
+        voo: voo ? caixa(voo) : null,
+        vooOpacidade: voo ? getComputedStyle(voo).opacity : null,
+        topo: caixa(t),
+        topoOpacidade: getComputedStyle(t).opacity,
+      }
+      // o <html> ainda não existe quando o script roda: observa o documento todo
+    }).observe(document, { attributes: true, subtree: true, attributeFilter: ['data-intro'] })
+  })
+}
+
+const sequencia = (page: Page) => page.evaluate(() => (window as unknown as { __intro: string[] }).__intro)
+const pouso = (page: Page) => page.evaluate(() => (window as unknown as { __pouso: Pouso | null }).__pouso)
+
+async function confereVoo(page: Page) {
+  await expect.poll(() => sequencia(page), { timeout: 20_000 }).toContain('pronta')
+  expect(await sequencia(page)).toEqual(['abrindo', 'voando', 'pronta'])
+  const p = (await pouso(page))!
+  expect(p.voo).not.toBeNull()
+  // no pouso, o que voou some no mesmo quadro em que o do topo aparece (sem transição)
+  expect(p.vooOpacidade).toBe('0')
+  expect(p.topoOpacidade).toBe('1')
+  for (const k of ['left', 'top', 'width', 'height'] as const) expect(Math.abs(p.voo![k] - p.topo[k])).toBeLessThanOrEqual(2)
+  await expect(page.locator(layer)).toHaveCount(0, { timeout: 2000 })
+  await expect(page.locator(topo)).toBeVisible()
+  await expect(page.locator(topo)).toHaveCSS('opacity', '1')
+}
 
 test.describe('abertura', () => {
-  test('primeira visita: botão "Pular abertura" é o primeiro focável; Esc encerra em < 1 s', async ({ page }) => {
+  test('primeira visita: sem "Pular", sem clarão; o AMENE voa até o logotipo do topo', async ({ page }) => {
+    await observaPouso(page)
     await page.goto('/')
-    const skip = page.getByRole('button', { name: 'Pular abertura' })
-    await expect(skip).toBeVisible()
     await expect(page.locator(layer)).toHaveAttribute('aria-hidden', 'true')
     await expect(page.locator(layer)).toHaveAttribute('data-mode', 'full')
-    // o botão fica fora da camada aria-hidden e é o primeiro focável do <body>
-    expect(await page.locator(`${layer} button, ${layer} a`).count()).toBe(0)
-    const firstFocusable = await page.evaluate(() => {
-      const el = document.body.querySelector<HTMLElement>('a[href], button, input, select, textarea, [tabindex]')
-      return el?.textContent?.trim()
-    })
-    expect(firstFocusable).toBe('Pular abertura')
+    await expect(page.getByRole('button', { name: /pular/i })).toHaveCount(0)
+    await expect(page.locator('[data-clarao]')).toHaveCount(0)
+    // o logotipo do topo fica escondido enquanto a abertura toca
+    await expect(page.locator(topo)).toHaveCSS('opacity', '0')
     // <main> nunca fica inerte
     await expect(page.locator('main')).not.toHaveAttribute('inert', /.*/)
-
-    await page.keyboard.press('Escape')
-    await expect(page.locator(layer)).toHaveCount(0, { timeout: 1000 })
-    await expect(page.locator('h1')).toBeVisible()
+    await confereVoo(page)
+    await expect(page.locator('[data-clarao]')).toHaveCount(0)
+    // a rolagem volta no fim, como antes
+    expect(await page.evaluate(() => getComputedStyle(document.documentElement).overflowY)).not.toBe('hidden')
+    await page.mouse.move(600, 400)
+    await page.mouse.wheel(0, 600)
+    await expect.poll(() => page.evaluate(() => window.scrollY)).toBeGreaterThan(0)
   })
 
-  test('recarregar na mesma sessão: modo curto, some em < 3 s sem clicar', async ({ page }) => {
+  test('390×844: o voo também pousa no logotipo do topo', async ({ page }) => {
+    await page.setViewportSize({ width: 390, height: 844 })
+    await observaPouso(page)
     await page.goto('/')
-    await page.keyboard.press('Escape')
-    await expect(page.locator(layer)).toHaveCount(0, { timeout: 1000 })
+    await expect(page.locator(layer)).toHaveAttribute('data-mode', 'full')
+    await confereVoo(page)
+  })
+
+  test('recarregar na mesma sessão: modo curto, também termina com o voo, em < 3 s', async ({ page }) => {
+    await page.goto('/')
+    await expect(page.locator(layer)).toHaveCount(0, { timeout: 20_000 })
+    await observaPouso(page)
     await page.reload()
     const l = page.locator(layer)
     await expect(l).toHaveAttribute('data-mode', 'short')
     await expect(page.locator('.falling-letter')).toHaveCount(0)
-    // "some": a abertura termina (clarão dissolvendo) em menos de 3 s (o carregador espera a rua, em cache aqui)
     await expect(page.locator(`${layer}:not([data-phase='done'])`)).toHaveCount(0, { timeout: 3000 })
-    await expect(l).toHaveCount(0, { timeout: 1500 })
+    await confereVoo(page)
     await expect(page.locator('h1')).toBeVisible()
   })
 
-  test('prefers-reduced-motion: sem letras caindo, logo com fade', async ({ page }) => {
+  test('prefers-reduced-motion: sem letras caindo nem voo; o logotipo do topo aparece com fade', async ({ page }) => {
     await page.emulateMedia({ reducedMotion: 'reduce' })
+    await observaPouso(page)
     await page.goto('/')
     await expect(page.locator(layer)).toHaveAttribute('data-mode', 'reduced')
     await expect(page.locator('.falling-letter')).toHaveCount(0)
     await expect(page.locator(layer)).toHaveCount(0, { timeout: 3000 })
-  })
-
-  test('um único evento de roda encerra a abertura e já rola a página', async ({ page }) => {
-    await page.goto('/')
-    await expect(page.locator(layer)).toHaveAttribute('data-mode', 'full')
-    await page.mouse.move(600, 400)
-    expect(await page.evaluate(() => window.scrollY)).toBe(0)
-    await page.mouse.wheel(0, 500)
-    await expect(page.locator(layer)).toHaveCount(0, { timeout: 1000 })
-    await expect.poll(() => page.evaluate(() => window.scrollY)).toBeGreaterThan(0)
-  })
-
-  test('clicar em "Pular abertura" leva o foco ao cabeçalho', async ({ page }) => {
-    await page.goto('/')
-    await page.getByRole('button', { name: 'Pular abertura' }).click()
-    await expect(page.locator(layer)).toHaveCount(0, { timeout: 1000 })
-    await expect(page.getByRole('link', { name: 'Amene, página inicial' })).toBeFocused()
-  })
-
-  test('Tab também pula a abertura', async ({ page }) => {
-    await page.goto('/')
-    await expect(page.locator(layer)).toHaveAttribute('data-mode', 'full')
-    await page.keyboard.press('Tab')
-    await expect(page.locator(layer)).toHaveCount(0, { timeout: 1000 })
+    // sem a fase de voo
+    expect(await sequencia(page)).toEqual(['abrindo', 'pronta'])
+    const t = page.locator(topo)
+    expect(parseFloat(await t.evaluate((el) => getComputedStyle(el).transitionDuration))).toBeGreaterThan(0)
+    await expect(t).toHaveCSS('opacity', '1')
   })
 
   test('sessionStorage bloqueado: trata como primeira visita, sem erro', async ({ page }) => {
@@ -84,15 +124,14 @@ test.describe('abertura', () => {
     })
     await page.goto('/')
     await expect(page.locator(layer)).toHaveAttribute('data-mode', 'full')
-    await page.keyboard.press('Escape')
-    await expect(page.locator(layer)).toHaveCount(0, { timeout: 1000 })
+    await expect(page.locator(layer)).toHaveCount(0, { timeout: 20_000 })
     expect(errors).toEqual([])
   })
 
-  test('páginas internas não têm abertura', async ({ page }) => {
+  test('páginas internas não têm abertura e o logotipo do topo aparece', async ({ page }) => {
     await page.goto('/projetos/apartamento-brava')
     await expect(page.locator('[data-intro-root]')).toHaveCount(0)
-    await expect(page.getByRole('button', { name: 'Pular abertura' })).toHaveCount(0)
+    await expect(page.locator(topo)).toHaveCSS('opacity', '1')
   })
 })
 
@@ -102,8 +141,9 @@ test.describe('abertura sem JavaScript', () => {
   test('a home rola e o conteúdo fica visível (a camada nunca prende a página)', async ({ page }) => {
     await page.goto('/')
     await expect(page.locator(layer)).toBeHidden()
-    await expect(page.getByRole('button', { name: 'Pular abertura' })).toBeHidden()
+    await expect(page.getByRole('button', { name: /pular/i })).toHaveCount(0)
     await expect(page.locator('h1')).toBeVisible()
+    await expect(page.locator(topo)).toHaveCSS('opacity', '1')
     expect(await page.evaluate(() => getComputedStyle(document.documentElement).overflowY)).not.toBe('hidden')
     await page.mouse.move(600, 400)
     await page.mouse.wheel(0, 800)

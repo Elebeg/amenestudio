@@ -53,6 +53,21 @@ function subscribe(cb: () => void) {
   }
 }
 
+/**
+ * Estado da abertura no `<html data-intro>`, para o CSS da página (o logotipo do topo, `[data-logo-topo]`, fica
+ * com opacity 0 até o pouso):
+ * - `abrindo`: a abertura toca e o logo está no centro;
+ * - `voando`: o logo voa até a barra do topo;
+ * - `pronta`: pousou (ou não houve abertura, ou ela terminou de outro jeito).
+ * Sem JavaScript o atributo nunca existe e o logotipo do topo aparece normalmente.
+ */
+export type IntroMarca = 'abrindo' | 'voando' | 'pronta'
+
+export function marcaIntro(v: IntroMarca) {
+  const html = document.documentElement
+  if (html.dataset.intro !== v) html.dataset.intro = v
+}
+
 /** No servidor e na hidratação: `black` (nada de 3D nem de botão flutuante antes da hora). */
 export function useIntroPhase(): IntroPhase {
   return useSyncExternalStore(subscribe, getIntroPhase, () => 'black')

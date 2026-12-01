@@ -85,7 +85,8 @@ export function Header() {
   return (
     <header className={styles.header} data-site-header>
       <div className={`${styles.pilula} ${styles.marca}`}>
-        <Link href="/" className={styles.logo} aria-label="Amene, página inicial">
+        {/* data-logo-topo: onde o logo da abertura pousa (fica com opacity 0 até o pouso, html[data-intro]) */}
+        <Link href="/" className={styles.logo} aria-label="Amene, página inicial" data-logo-topo>
           AMENE
         </Link>
         <span className={styles.local}>Arquitetura e interiores</span>

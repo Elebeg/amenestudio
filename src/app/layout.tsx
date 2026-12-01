@@ -58,7 +58,7 @@ export default function RootLayout({ children }: LayoutProps<"/">) {
           dangerouslySetInnerHTML={{ __html: jsonLdString(orgJsonLd(site)) }}
         />
         <SmoothScroll>
-          {/* abertura: o botão "Pular abertura" é o primeiro focável do <body> (só na home) */}
+          {/* abertura (só na home): termina com o logo voando até o do cabeçalho */}
           <Intro />
           <Header />
           {children}

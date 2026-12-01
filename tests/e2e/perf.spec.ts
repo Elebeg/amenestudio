@@ -2,7 +2,7 @@ import { test, expect } from './fixtures'
 
 /**
  * Desempenho da home. A fixture compartilhada põe a visita em modo `short` da abertura
- * (`amene:intro-seen`): só o logo e o clarão tocam, e o Canvas do amanhecer não entra.
+ * (`amene:intro-seen`): só o logo e o voo curto tocam, e o Canvas do amanhecer não entra.
  */
 test.describe('desempenho da home', () => {
   test.setTimeout(90_000)

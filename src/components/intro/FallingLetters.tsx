@@ -20,6 +20,7 @@ const SPREAD = 0.2 // afastamento extra entre as letras durante a queda (em em)
  * amortecido no pouso) e depois deslizam até o desenho do logo (espaçamento do cabeçalho).
  * Modos curto e reduzido: o logo já formado aparece (o curto com um leve assentamento,
  * o reduzido só com fade), sem nenhuma `.falling-letter`.
+ * No fim, o `[data-logo-voo]` é o que voa até a barra do topo (o voo fica em Intro.tsx).
  */
 export function FallingLetters({ mode, clock }: Props) {
   const root = useRef<HTMLDivElement>(null)
@@ -80,17 +81,21 @@ export function FallingLetters({ mode, clock }: Props) {
   const letterClass = mode === 'full' ? `falling-letter ${s.letter}` : s.letter
   return (
     <div ref={root} className={s.lockup} data-mode={mode} aria-hidden="true">
-      <div className={s.word}>
+      {/* o logo que voa até a barra do topo (Intro.tsx): mesmo desenho, em em, do logotipo do cabeçalho */}
+      <div className={s.word} data-logo-voo>
         {INTRO_LETTERS.map((l, i) => (
           <span key={i} className={letterClass} data-letter>
             {l}
           </span>
         ))}
       </div>
-      <span className={s.rule} data-rule />
-      <span className={s.caption} data-caption>
-        Arquitetura e interiores
-      </span>
+      {/* a régua e a legenda somem no começo do voo (a opacidade do grupo; as de cada peça são da linha do tempo) */}
+      <div className={s.legenda} data-legenda>
+        <span className={s.rule} data-rule />
+        <span className={s.caption} data-caption>
+          Arquitetura e interiores
+        </span>
+      </div>
     </div>
   )
 }
