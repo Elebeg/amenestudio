@@ -107,7 +107,7 @@ export function mergulha(q: Quadro, k: number, vp: Vista): Quadro {
 }
 
 /** a ampliação máxima da fachada no zoom: pixels do dispositivo por pixel do original (acima disso, ela serrilha) */
-export const LIMITE_AMPLIACAO = 1.25
+export const LIMITE_AMPLIACAO = 1.6
 
 /**
  * Até onde a fachada aguenta o zoom: o progresso `u` (0..1) do zoom em que ela chega a `limite` pixels do
@@ -176,9 +176,10 @@ const tl = (t: gsap.core.Timeline) => t.then() as Promise<unknown>
 
 /**
  * Desfoque estático: a imagem reduzida pela metade várias vezes e ampliada de volta em passos (pré-assado uma vez;
- * sem `filter`, que o Safari não tem no canvas, e nada de animar desfoque).
+ * sem `filter`, que o Safari não tem no canvas, e nada de animar desfoque). `w` e `h` são o tamanho NATURAL da imagem
+ * (o retângulo de origem do primeiro passo); `fundo` é quanto ela encolhe (o desfoque) e `topo` até onde volta.
  */
-function desfocada(img: CanvasImageSource, w: number, h: number): HTMLCanvasElement {
+function desfocada(img: CanvasImageSource, w: number, h: number, fundo = 24, topo = 3): HTMLCanvasElement {
   let src: CanvasImageSource = img
   let sw = w
   let sh = h
@@ -195,32 +196,47 @@ function desfocada(img: CanvasImageSource, w: number, h: number): HTMLCanvasElem
     return c
   }
   let c = passo(w / 2, h / 2)
-  while (sw > w / 24) c = passo(sw / 2, sh / 2)
-  while (sw < w / 3) c = passo(sw * 2, sh * 2)
+  while (sw > w / fundo) c = passo(sw / 2, sh / 2)
+  while (sw < w / topo) c = passo(sw * 2, sh * 2)
   return c
 }
 
-/** a imagem com as bordas esfumadas (rampas de alfa): pintada alinhada à frente, sem emenda dura na tela */
+/** a borda macia da imagem de perto: a fração da largura e da altura em que o alfa vai de 0 a 1 */
+const BORDA_PERTO = 0.1
+
+/**
+ * A imagem com as bordas esfumadas, em resolução cheia: uma máscara de alfa estática (pré-assada uma vez num canvas
+ * fora da tela), com a queda suave (smoothstep) em BORDA_PERTO de cada lado. Pintada alinhada à frente, ela se funde
+ * no entorno sem quina dura.
+ */
 function esfumada(img: CanvasImageSource, w: number, h: number): HTMLCanvasElement {
   const c = document.createElement('canvas')
-  c.width = Math.round(w / 2)
-  c.height = Math.round(h / 2)
+  c.width = Math.round(w)
+  c.height = Math.round(h)
   const g = c.getContext('2d')!
   g.imageSmoothingQuality = 'high'
   g.drawImage(img, 0, 0, c.width, c.height)
   g.globalCompositeOperation = 'destination-in'
   const rampa = (gr: CanvasGradient, f: number) => {
-    gr.addColorStop(0, 'rgba(0,0,0,0)')
-    gr.addColorStop(f, 'rgba(0,0,0,1)')
-    gr.addColorStop(1 - f, 'rgba(0,0,0,1)')
-    gr.addColorStop(1, 'rgba(0,0,0,0)')
+    // smoothstep em passos: a borda não tem degrau nem "joelho" visível
+    const N = 8
+    for (let i = 0; i <= N; i++) {
+      const t = i / N
+      const a = t * t * (3 - 2 * t)
+      gr.addColorStop(t * f, `rgba(0,0,0,${a})`)
+      gr.addColorStop(1 - t * f, `rgba(0,0,0,${a})`)
+    }
     g.fillStyle = gr
     g.fillRect(0, 0, c.width, c.height)
   }
-  rampa(g.createLinearGradient(0, 0, c.width, 0), 0.08)
-  rampa(g.createLinearGradient(0, 0, 0, c.height), 0.12)
+  rampa(g.createLinearGradient(0, 0, c.width, 0), BORDA_PERTO)
+  rampa(g.createLinearGradient(0, 0, 0, c.height), BORDA_PERTO)
+  g.globalCompositeOperation = 'source-over'
   return c
 }
+
+/** quanto o entorno (a fachada desfocada, depois da troca) escurece, no máximo */
+const ESCURECE_ENTORNO = 0.1
 
 export function criaExplorador(refs: ExploradorRefs, op: Opcoes) {
   const { motor, itens, reduzido } = op
@@ -393,8 +409,8 @@ export function criaExplorador(refs: ExploradorRefs, op: Opcoes) {
       qp = pertoNaFrente(f.janela, pt.recorte, pw, ph, qf)
       const x1 = qp.x + pw * qp.s
       const y1 = qp.y + ph * qp.s
-      const sx = Math.min(-qp.x, x1 - V.w) / (0.08 * pw * qp.s)
-      const sy = Math.min(-qp.y, y1 - V.h) / (0.12 * ph * qp.s)
+      const sx = Math.min(-qp.x, x1 - V.w) / (BORDA_PERTO * pw * qp.s)
+      const sy = Math.min(-qp.y, y1 - V.h) / (BORDA_PERTO * ph * qp.s)
       duro = clamp(Math.max(Math.min(sx, sy), (z.u - 0.95) / 0.05), 0, 1)
     }
     const desfoca = pt ? z.desfoca : 0
@@ -421,23 +437,25 @@ export function criaExplorador(refs: ExploradorRefs, op: Opcoes) {
         // além do limite, a fachada em volta da imagem de perto fica fora de foco (pré-assada; nada serrilha)
         ctx.setTransform(d * qf.s, 0, 0, d * qf.s, d * qf.x, d * qf.y)
         ctx.globalAlpha = desfoca
-        ctx.drawImage(fonteBorrada(f), 0, 0, f.w, f.h)
+        ctx.drawImage(fonteEntorno(f), 0, 0, f.w, f.h)
         ctx.globalAlpha = 1
       }
       const r = retNaTela(qf, f.janela)
       ctx.setTransform(1, 0, 0, 1, 0, 0)
-      if (z.escurece > 0) {
-        // o resto da fachada escurece; a varanda continua acesa
-        ctx.fillStyle = `rgba(4,7,12,${z.escurece})`
+      // o resto da fachada escurece e a varanda continua acesa; depois da troca, o entorno inteiro fica quase com o
+      // brilho da fachada (ESCURECE_ENTORNO, por igual: a imagem de perto é quem mostra a varanda)
+      const fora = z.escurece * (1 - desfoca) + ESCURECE_ENTORNO * desfoca
+      const dentro = ESCURECE_ENTORNO * desfoca
+      if (fora > 0) {
+        ctx.fillStyle = `rgba(4,7,12,${fora})`
         ctx.beginPath()
         ctx.rect(0, 0, pintura.width, pintura.height)
         ctx.rect(r.x * d, r.y * d, r.w * d, r.h * d)
         ctx.fill('evenodd')
-        // com a fachada desfocada, a varanda dela também escurece: quem mostra o andar é a imagem de perto
-        if (desfoca > 0) {
-          ctx.fillStyle = `rgba(4,7,12,${z.escurece * desfoca})`
-          ctx.fillRect(r.x * d, r.y * d, r.w * d, r.h * d)
-        }
+      }
+      if (dentro > 0) {
+        ctx.fillStyle = `rgba(4,7,12,${dentro})`
+        ctx.fillRect(r.x * d, r.y * d, r.w * d, r.h * d)
       }
       if (z.mira > 0) {
         ctx.globalAlpha = z.mira * (1 - z.aPerto)
@@ -475,11 +493,27 @@ export function criaExplorador(refs: ExploradorRefs, op: Opcoes) {
     ctx.globalAlpha = 1
   }
   const borradas = new WeakMap<object, HTMLCanvasElement>()
+  /**
+   * A fachada desfocada. O desfoque parte do tamanho NATURAL da imagem: a carregada pode ser a de 1280 desenhada nos
+   * 2560 px da frente (passar f.w como origem recortava só um quarto dela, ampliado, e o resto da tela ficava preto).
+   */
   function fonteBorrada(f: Fonte) {
     let b = borradas.get(f.img as object)
     if (!b) {
-      b = desfocada(f.img, f.w, f.h)
+      const el = f.img as HTMLImageElement
+      b = desfocada(f.img, el.naturalWidth || f.w, el.naturalHeight || f.h)
       borradas.set(f.img as object, b)
+    }
+    return b
+  }
+  /** o entorno da imagem de perto depois da troca: a fachada só levemente fora de foco (sem lama nem breu) */
+  const entornos = new WeakMap<object, HTMLCanvasElement>()
+  function fonteEntorno(f: Fonte) {
+    let b = entornos.get(f.img as object)
+    if (!b) {
+      const el = f.img as HTMLImageElement
+      b = desfocada(f.img, el.naturalWidth || f.w, el.naturalHeight || f.h, 8, 2)
+      entornos.set(f.img as object, b)
     }
     return b
   }
@@ -702,7 +736,7 @@ export function criaExplorador(refs: ExploradorRefs, op: Opcoes) {
     // a troca pela imagem de perto acontece antes de a fachada passar do limite de ampliação (e a desfocada que a
     // substitui em volta já fica pronta aqui, fora do zoom)
     const tr = pt ? troca(f, q1, D) : null
-    if (tr && tr.u < 1) fonteBorrada(f)
+    if (tr && tr.u < 1) fonteEntorno(f)
     const z: Z = { u: 0, escurece: 0, mira: 0, aPerto: 0, borra: 0, k: 1, desfoca: 0 }
     const pinta = () => pintaZoom(f, pt, q1, z)
     pinta()
@@ -785,7 +819,7 @@ export function criaExplorador(refs: ExploradorRefs, op: Opcoes) {
     // a mesma troca da entrada, ao contrário: a fachada só volta nítida quando o recuo a traz ao limite de ampliação
     const DV = 0.95
     const tr = pt ? troca(f, q1, DV) : null
-    if (tr && tr.u < 1) fonteBorrada(f)
+    if (tr && tr.u < 1) fonteEntorno(f)
     const tVolta = tr ? 0.8 + DV * tempoDaCurva(gsap.parseEase(CURVA_ZOOM), 1 - tr.u) : 0.85
     const z: Z = { u: 1, escurece: 0.45, mira: 0, aPerto: pt ? 1 : 0, borra: 1, k: MERGULHO, desfoca: tr && tr.u < 1 ? 1 : 0 }
     const pinta = () => pintaZoom(f, pt, q1, z)

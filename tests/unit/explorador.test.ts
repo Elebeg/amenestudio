@@ -143,7 +143,7 @@ describe('progressoDoDissolve: a troca da fachada pela imagem de perto antes de 
   // a largura desenhada em u, com a escala interpolada em log (palco.ts: interpola)
   const largura = (w0: number, w1: number, u: number) => w0 * (w1 / w0) ** u
 
-  it('devolve o progresso em que a fachada chega a 1,25 px do dispositivo por px do original', () => {
+  it('devolve o progresso em que a fachada chega ao limite (LIMITE_AMPLIACAO px do dispositivo por px do original)', () => {
     // a frente de 2560 (original de 1672) desenhada de ~1180 px CSS até ~11600 px CSS, numa tela de densidade 1
     const u = progressoDoDissolve(1672, 1180, 11600, 1)
     expect(u).toBeGreaterThan(0)
@@ -159,7 +159,7 @@ describe('progressoDoDissolve: a troca da fachada pela imagem de perto antes de 
   })
 
   it('já além do limite no começo: 0; nunca chega a ele: 1; dados inválidos: 1', () => {
-    expect(progressoDoDissolve(1672, 2400, 11600, 1)).toBe(0)
+    expect(progressoDoDissolve(1672, 3000, 11600, 1)).toBe(0)
     expect(progressoDoDissolve(1672, 400, 1800, 1)).toBe(1)
     expect(progressoDoDissolve(0, 400, 1800, 1)).toBe(1)
     expect(progressoDoDissolve(1672, 400, 1800, 0)).toBe(1)
