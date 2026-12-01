@@ -2,7 +2,7 @@ import { type Page } from '@playwright/test'
 import { test, expect } from './fixtures'
 
 // "Ver na rua" (nos ambientes, cena 4): a página sobe até a construção (o palco troca enquanto a rua está fora da
-// tela, sem corte) e o explorador abre no Pedra. Sem WebGL utilizável aqui: a maquete é a imagem fixa do corte.
+// tela, sem corte) e o explorador abre no Pedra, direto nas fotos.
 
 const rua = (page: Page) => page.locator('section[data-rua]')
 /** o link fica na tela presa dos ambientes: rola até o começo da cena (antes de o estúdio subir por cima) */
@@ -22,7 +22,7 @@ test.describe('ver na rua', () => {
     // o palco já está na construção antes de a rua voltar à tela
     await ver.click()
     await expect(rua(page)).toHaveAttribute('data-foco', '0', { timeout: 2_000 })
-    await expect(rua(page)).toHaveAttribute('data-explorador', 'projeto', { timeout: 15_000 })
+    await expect(rua(page)).toHaveAttribute('data-explorador', 'galeria', { timeout: 15_000 })
     await expect(rua(page)).toHaveAttribute('data-explorador-ocupado', 'false', { timeout: 15_000 })
     // a página parou dentro da rua, na posição do passo do Pedra
     const r = await rua(page).evaluate((el) => el.getBoundingClientRect().top)
@@ -56,7 +56,7 @@ test.describe('ver na rua', () => {
     await page.waitForTimeout(150)
     await page.setViewportSize({ width: 1280, height: 720 })
     // chega (pelo fim da viagem ou pelo tempo-limite) e abre o Pedra
-    await expect(rua(page)).toHaveAttribute('data-explorador', 'projeto', { timeout: 15_000 })
+    await expect(rua(page)).toHaveAttribute('data-explorador', 'galeria', { timeout: 15_000 })
     await expect(rua(page)).toHaveAttribute('data-explorador-ocupado', 'false', { timeout: 15_000 })
     await page.keyboard.press('Escape')
     await expect(rua(page)).toHaveAttribute('data-explorador', 'rua', { timeout: 15_000 })
@@ -73,7 +73,7 @@ test.describe('ver na rua', () => {
     await expect(rua(page)).toHaveAttribute('data-hover', 'pronto', { timeout: 20_000 })
     // o explorador abre pelo próprio "Ver na rua"; o pedido seguinte chega com ele aberto
     await page.evaluate(() => window.dispatchEvent(new CustomEvent('rua:ir', { detail: { construcaoId: 'predio', entrar: true }, cancelable: true })))
-    await expect(rua(page)).toHaveAttribute('data-explorador', 'projeto', { timeout: 15_000 })
+    await expect(rua(page)).toHaveAttribute('data-explorador', 'galeria', { timeout: 15_000 })
     await expect(rua(page)).toHaveAttribute('data-explorador-ocupado', 'false', { timeout: 15_000 })
     const atendido = await page.evaluate(
       () => !window.dispatchEvent(new CustomEvent('rua:ir', { detail: { construcaoId: 'sobrado' }, cancelable: true })),
@@ -92,7 +92,7 @@ test.describe('ver na rua', () => {
     await page.locator('[data-intro-root]').waitFor({ state: 'detached', timeout: 20_000 })
     const ver = await verNaRua(page)
     await ver.click()
-    await expect(rua(page)).toHaveAttribute('data-explorador', 'projeto', { timeout: 15_000 })
+    await expect(rua(page)).toHaveAttribute('data-explorador', 'galeria', { timeout: 15_000 })
     await ctx.close()
   })
 

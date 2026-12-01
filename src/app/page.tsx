@@ -26,7 +26,7 @@ export const metadata: Metadata = {
 export default function Home() {
   return (
     <main>
-      {/* 01 · A rua: o explorador (a maquete vive dentro dele); abaixo, a página clara em cenas */}
+      {/* 01 · A rua: o explorador (as fotos dos projetos vivem dentro dele); abaixo, a página clara em cenas */}
       <Rua itens={itensDaRua()} geral={geralDaRua()} />
       {/* a volta do explorador refaz as medidas de todas as cenas presas (uma vez, para a página toda) */}
       <RefreshNaVoltaDaRua />

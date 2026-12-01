@@ -1,6 +1,6 @@
 'use client'
 
-import type { RefObject } from 'react'
+import type { ReactNode, RefObject } from 'react'
 import type { RoomId } from '@/content/projetos'
 import type { ItemRua } from './itens'
 import s from './explorador.module.css'
@@ -13,14 +13,15 @@ type Props = {
   camadaRef: RefObject<HTMLDivElement | null>
   onComodo: (c: RoomId) => void
   onPasso: (d: 1 | -1) => void
-  onVoltar: () => void
+  /** o card do projeto, ao lado das fotos */
+  children?: ReactNode
 }
 
 /**
  * Estado `galeria`: a foto real do cômodo em tela cheia (duas <figure> que se alternam para o dissolve; quem
- * troca as imagens é o transicoes.ts), legenda em serifa, abas dos cômodos e "← Voltar à maquete".
+ * troca as imagens é o transicoes.ts), legenda em serifa, abas dos cômodos e o card do projeto.
  */
-export function Galeria({ item, ativo, comodo, foto, camadaRef, onComodo, onPasso, onVoltar }: Props) {
+export function Galeria({ item, ativo, comodo, foto, camadaRef, onComodo, onPasso, children }: Props) {
   const pj = item?.projeto ?? null
   const atual = pj?.comodos.find((c) => c.id === comodo) ?? null
   const total = atual?.fotos.length ?? 0
@@ -51,9 +52,6 @@ export function Galeria({ item, ativo, comodo, foto, camadaRef, onComodo, onPass
           {atual?.nome}
         </h3>
         <div className={s.galeriaNav}>
-          <button type="button" className={`${s.botao} ${s.botaoVidro}`} data-galeria-voltar onClick={onVoltar}>
-            <span aria-hidden="true">←</span> Voltar à maquete
-          </button>
           <button type="button" className={s.setaFoto} aria-label="Foto anterior" onClick={() => onPasso(-1)}>
             <span aria-hidden="true">‹</span>
           </button>
@@ -75,6 +73,7 @@ export function Galeria({ item, ativo, comodo, foto, camadaRef, onComodo, onPass
           </button>
         ))}
       </nav>
+      {children}
     </div>
   )
 }

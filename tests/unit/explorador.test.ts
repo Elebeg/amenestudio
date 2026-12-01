@@ -4,57 +4,51 @@ import {
   PERTO_JANELA,
   exploradorReducer,
   janelaNaGeral,
+  mergulha,
   pertoNaFrente,
   quadroJanela,
   quadroJanelaSemPerto,
-  retPertoNaTela,
   type ExploradorEstado,
 } from '@/components/rua/transicoes'
 import { cobre, retNaTela } from '@/components/rua/palco'
 import { itensDaRua } from '@/components/rua/itens'
 
 const rua: ExploradorEstado = EXPLORADOR_INICIAL
-const projeto: ExploradorEstado = { estado: 'projeto', ocupado: false }
 const galeria: ExploradorEstado = { estado: 'galeria', ocupado: false }
 
 describe('exploradorReducer', () => {
-  it('entra só a partir da rua e fica ocupado até o fim da transição', () => {
+  it('entra só a partir da rua, direto na galeria, e fica ocupado até o fim da transição', () => {
     const r = exploradorReducer(rua, { tipo: 'entrar' })
     expect(r.transicao).toBe('entrar')
-    expect(r.estado).toEqual({ estado: 'projeto', ocupado: true })
-    expect(exploradorReducer(projeto, { tipo: 'entrar' }).transicao).toBeNull()
+    expect(r.estado).toEqual({ estado: 'galeria', ocupado: true })
     expect(exploradorReducer(galeria, { tipo: 'entrar' }).transicao).toBeNull()
   })
 
   it('ocupado: tudo é descartado (clique duplo, Esc repetido), menos o fim e o fechamento imediato', () => {
-    const ocupado = { estado: 'projeto', ocupado: true } as const
-    for (const tipo of ['entrar', 'fotos', 'voltar', 'voltar-tudo', 'proximo'] as const) {
+    const ocupado = { estado: 'galeria', ocupado: true } as const
+    for (const tipo of ['entrar', 'voltar', 'voltar-tudo', 'proximo'] as const) {
       const r = exploradorReducer(ocupado, { tipo })
       expect(r.transicao).toBeNull()
       expect(r.estado).toBe(ocupado)
     }
-    expect(exploradorReducer(ocupado, { tipo: 'fim' }).estado).toEqual({ estado: 'projeto', ocupado: false })
+    expect(exploradorReducer(ocupado, { tipo: 'fim' }).estado).toEqual({ estado: 'galeria', ocupado: false })
     const f = exploradorReducer(ocupado, { tipo: 'fecha' })
     expect(f.transicao).toBe('fecha')
     expect(f.estado).toEqual(rua)
   })
 
-  it('voltar sobe um nível: galeria → projeto → rua; na rua não faz nada', () => {
-    expect(exploradorReducer(galeria, { tipo: 'voltar' })).toEqual({ estado: { estado: 'projeto', ocupado: true }, transicao: 'voltar-maquete' })
-    expect(exploradorReducer(projeto, { tipo: 'voltar' })).toEqual({ estado: { estado: 'rua', ocupado: true }, transicao: 'voltar-rua' })
+  it('voltar (Esc, "Voltar à rua"): da galeria, o caminho inverso até a frente; na rua não faz nada', () => {
+    expect(exploradorReducer(galeria, { tipo: 'voltar' })).toEqual({ estado: { estado: 'rua', ocupado: true }, transicao: 'voltar-rua' })
     expect(exploradorReducer(rua, { tipo: 'voltar' }).transicao).toBeNull()
   })
 
-  it('fotos e próximo projeto só a partir do projeto', () => {
-    expect(exploradorReducer(projeto, { tipo: 'fotos' }).transicao).toBe('fotos')
-    expect(exploradorReducer(galeria, { tipo: 'fotos' }).transicao).toBeNull()
-    expect(exploradorReducer(projeto, { tipo: 'proximo' })).toEqual({ estado: { estado: 'rua', ocupado: true }, transicao: 'proximo' })
+  it('próximo projeto só a partir da galeria', () => {
+    expect(exploradorReducer(galeria, { tipo: 'proximo' })).toEqual({ estado: { estado: 'rua', ocupado: true }, transicao: 'proximo' })
     expect(exploradorReducer(rua, { tipo: 'proximo' }).transicao).toBeNull()
   })
 
-  it('voltar do navegador (voltar-tudo): do projeto, o caminho inverso; da galeria, o fade direto à rua', () => {
-    expect(exploradorReducer(projeto, { tipo: 'voltar-tudo' })).toEqual({ estado: { estado: 'rua', ocupado: true }, transicao: 'voltar-rua' })
-    expect(exploradorReducer(galeria, { tipo: 'voltar-tudo' })).toEqual({ estado: { estado: 'rua', ocupado: true }, transicao: 'sair' })
+  it('voltar do navegador (voltar-tudo): da galeria, o mesmo caminho inverso', () => {
+    expect(exploradorReducer(galeria, { tipo: 'voltar-tudo' })).toEqual({ estado: { estado: 'rua', ocupado: true }, transicao: 'voltar-rua' })
     expect(exploradorReducer(rua, { tipo: 'voltar-tudo' }).transicao).toBeNull()
     expect(exploradorReducer({ estado: 'galeria', ocupado: true }, { tipo: 'voltar-tudo' }).transicao).toBeNull()
   })
@@ -91,18 +85,24 @@ describe('zoom até a janela', () => {
     expect(qp.s).toBeCloseTo(c.s, 9)
   })
 
-  it('retPertoNaTela: a varanda da imagem de perto, na tela (onde a maquete entra de frente)', () => {
-    const r = retPertoNaTela(PW, PH, vp)
-    const esperado = retNaTela(cobre(PW, PH, vp), pertoPx)
-    expect(r).toEqual(esperado)
-  })
-
   it('sem a imagem de perto: a janela fica centrada, ocupando a fração da largura pedida', () => {
     const q = quadroJanelaSemPerto(janela, vp, 0.72)
     const r = retNaTela(q, janela)
     expect(r.x + r.w / 2).toBeCloseTo(vp.w / 2, 6)
     expect(r.y + r.h / 2).toBeCloseTo(vp.h / 2, 6)
     expect(r.w).toBeLessThanOrEqual(0.72 * vp.w + 1e-6)
+  })
+
+  it('mergulha aproxima o quadro em torno do centro da tela: o ponto do centro não sai do lugar', () => {
+    const q = quadroJanela(janela, PW, PH, vp)
+    expect(mergulha(q, 1, vp)).toBe(q)
+    const m = mergulha(q, 1.12, vp)
+    expect(m.s).toBeCloseTo(q.s * 1.12, 9)
+    // o ponto da imagem que estava no centro da tela continua no centro
+    const px = (vp.w / 2 - q.x) / q.s
+    const py = (vp.h / 2 - q.y) / q.s
+    expect(m.x + px * m.s).toBeCloseTo(vp.w / 2, 6)
+    expect(m.y + py * m.s).toBeCloseTo(vp.h / 2, 6)
   })
 
   it('janelaNaGeral leva a janela da frente para a vista geral, dentro do retângulo da construção', () => {

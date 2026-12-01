@@ -2,57 +2,12 @@
 
 import { useEffect, useRef, useState, type CSSProperties } from 'react'
 import { useLenis } from '@/components/providers/SmoothScroll'
-import { detectTierInBrowser } from '@/lib/quality'
-import type { PoseApi } from '@/three/camera/PoseRig'
-import { poseCorte, type Pose } from '@/three/camera/cameraMath'
-import corteFixo from '@/content/rua/maquete-corte.json'
 import { criaMotor, type LenisMin, type Motor, type MotorVisivel } from './motor'
 import type { GeralRua, ItemRua } from './itens'
-import { criaExplorador, criaPonte, type CorteFixo, type Explorador, type ExploradorVisivel, type Ponte } from './transicoes'
+import { criaExplorador, type Explorador, type ExploradorVisivel } from './transicoes'
 import { Projeto } from './Projeto'
 import { Galeria } from './Galeria'
 import s from './rua.module.css'
-
-const CORTE = corteFixo as CorteFixo
-
-// O chunk da maquete (three, R3F, pós) fica fora da carga inicial. Ele é pedido quando a pessoa fica parada numa
-// construção com projeto (PRECARGA_MS, no tempo livre e com a rua parada: a avaliação do módulo é uma tarefa longa e
-// não pode cair no meio de uma caminhada), ou já ao apontar/focar "Entrar no projeto".
-const PRECARGA_MS = 1200
-let maquetePedida = false
-/**
- * `parada()`: true = pode ir agora; false = espere (a rua anda); null = desista (a rua saiu: desmontada). O `sinal`
- * do efeito cancela o tempo livre e o reagendamento pendentes na desmontagem.
- */
-function precarregaMaquete(pode3d: () => boolean, parada: () => boolean | null, sinal: AbortSignal) {
-  if (maquetePedida || sinal.aborted) return
-  let idle = 0
-  let espera = 0
-  const cancela = () => {
-    if (idle && 'cancelIdleCallback' in window) cancelIdleCallback(idle)
-    window.clearTimeout(espera)
-  }
-  // um ouvinte por chamada, que sai quando ela termina: cada nova tentativa traz o seu
-  sinal.addEventListener('abort', cancela, { once: true })
-  const solta = () => sinal.removeEventListener('abort', cancela)
-  const vai = () => {
-    if (maquetePedida || sinal.aborted) return solta()
-    const p = parada()
-    if (p === null) return solta()
-    if (!p) {
-      espera = window.setTimeout(() => {
-        solta()
-        precarregaMaquete(pode3d, parada, sinal)
-      }, 400)
-      return
-    }
-    solta()
-    maquetePedida = true
-    if (pode3d()) void import('@/three/camera/MaqueteScene').catch(() => (maquetePedida = false))
-  }
-  if ('requestIdleCallback' in window) idle = requestIdleCallback(vai, { timeout: 2500 })
-  else espera = globalThis.setTimeout(vai, 200) as unknown as number
-}
 
 // a vista geral cobre a tela (2:1): em tela mais larga que 2:1 ela tem a largura da tela, senão o dobro da altura
 const TAMANHOS = '(min-aspect-ratio: 2/1) 100vw, 200vh'
@@ -86,12 +41,8 @@ export function Rua({ itens, geral, onEntrar }: Props) {
   const dica = useRef<HTMLParagraphElement>(null)
   const motor = useRef<Motor | null>(null)
   const explorador = useRef<Explorador | null>(null)
-  const ponte = useRef<Ponte | null>(null)
-  const camProjeto = useRef<HTMLDivElement>(null)
   const camGaleria = useRef<HTMLDivElement>(null)
-  const apiMaquete = useRef<PoseApi | null>(null)
-  const [exp, setExp] = useState<ExploradorVisivel>({ estado: 'rua', ocupado: false, indice: null, comodo: null, foto: 0, modo: 'imagem' })
-  const [com3d, setCom3d] = useState<{ inicial: Pose; quality: 'high' | 'low' } | null>(null)
+  const [exp, setExp] = useState<ExploradorVisivel>({ estado: 'rua', ocupado: false, indice: null, comodo: null, foto: 0 })
 
   const lenis = useLenis()
   const lenisRef = useRef<LenisMin | undefined>(undefined)
@@ -105,32 +56,6 @@ export function Rua({ itens, geral, onEntrar }: Props) {
 
   useEffect(() => {
     const reduzido = matchMedia('(prefers-reduced-motion: reduce)').matches
-    // a maquete 3D: WebGL utilizável (tier ≠ none) e sem movimento reduzido; senão a imagem fixa do corte. A sonda
-    // (um contexto WebGL) roda só na primeira pergunta da ponte, quando a rua para no Pedra: fora da carga
-    const pt = criaPonte(
-      () => !reduzido && detectTierInBrowser() !== 'none',
-      () => {
-        const tier = detectTierInBrowser()
-        const quality = matchMedia('(pointer: coarse)').matches || tier === 'low' ? 'low' : 'high'
-        const vp = { w: palco.current!.clientWidth, h: palco.current!.clientHeight }
-        setCom3d({ inicial: poseCorte({ x: 0, y: 0, w: vp.w, h: vp.h }, vp), quality })
-      },
-    )
-    ponte.current = pt
-    const pode3d = () => !!ponte.current?.pode3d
-    const fim = new AbortController()
-    const parada = () => {
-      const r = raiz.current
-      if (!r || fim.signal.aborted) return null
-      return r.dataset.animando !== 'true' && r.dataset.exploradorOcupado !== 'true'
-    }
-    let demora = 0
-    // apontar ou focar "Entrar no projeto": o pedido sai na hora (no tempo livre seguinte)
-    const naIntencao = (e: Event) => {
-      if ((e.target as Element | null)?.closest?.('[data-entrar]')) precarregaMaquete(pode3d, () => (raiz.current ? true : null), fim.signal)
-    }
-    raiz.current!.addEventListener('pointerover', naIntencao)
-    raiz.current!.addEventListener('focusin', naIntencao)
     const m = criaMotor(
       {
         raiz: raiz.current!,
@@ -155,11 +80,7 @@ export function Rua({ itens, geral, onEntrar }: Props) {
         aoMudar: (v) => {
           setVis(v)
           // a construção com projeto parou na tela: a imagem de perto já pode vir
-          window.clearTimeout(demora)
-          if (v.foco !== null && !v.animando && itens[v.foco].entravel) {
-            explorador.current?.prepara(v.foco)
-            demora = window.setTimeout(() => precarregaMaquete(pode3d, parada, fim.signal), PRECARGA_MS)
-          }
+          if (v.foco !== null && !v.animando && itens[v.foco].entravel) explorador.current?.prepara(v.foco)
         },
         aoEntrar: (i) => {
           const id = itens[i].id
@@ -171,21 +92,15 @@ export function Rua({ itens, geral, onEntrar }: Props) {
     )
     motor.current = m
     const ex = criaExplorador(
-      { raiz: raiz.current!, palco: palco.current!, projeto: camProjeto.current!, galeria: camGaleria.current! },
-      { motor: m, itens, corte: CORTE, ponte: pt, reduzido, aoMudar: setExp },
+      { raiz: raiz.current!, palco: palco.current!, galeria: camGaleria.current! },
+      { motor: m, itens, reduzido, aoMudar: setExp },
     )
     explorador.current = ex
-    const el = raiz.current!
     return () => {
-      window.clearTimeout(demora)
-      fim.abort()
-      el.removeEventListener('pointerover', naIntencao)
-      el.removeEventListener('focusin', naIntencao)
       ex.destroi()
       m.destroi()
       explorador.current = null
       motor.current = null
-      ponte.current = null
     }
   }, [itens, geral])
 
@@ -241,7 +156,6 @@ export function Rua({ itens, geral, onEntrar }: Props) {
       data-animando={vis.animando ? 'true' : 'false'}
       data-explorador={exp.estado}
       data-explorador-ocupado={exp.ocupado ? 'true' : 'false'}
-      data-maquete={exp.modo}
     >
       <div ref={palco} className={s.palco}>
         <picture>
@@ -359,23 +273,6 @@ export function Rua({ itens, geral, onEntrar }: Props) {
           </button>
         </nav>
 
-        <Projeto
-          item={itemAberto}
-          numero={numAberto}
-          temProximo={idxAberto >= 0 && idxAberto < N - 1}
-          ativo={exp.estado === 'projeto' && !exp.ocupado}
-          corte={CORTE}
-          com3d={!!com3d}
-          quality={com3d?.quality ?? 'high'}
-          inicial={com3d?.inicial ?? null}
-          apiRef={apiMaquete}
-          camadaRef={camProjeto}
-          onPronta={() => apiMaquete.current && ponte.current?.pronta(apiMaquete.current)}
-          onFalha={() => ponte.current?.falha()}
-          onFotos={(c) => explorador.current?.fotos(c)}
-          onProximo={() => explorador.current?.proximo()}
-          onRua={() => explorador.current?.voltar()}
-        />
         <Galeria
           item={itemAberto}
           ativo={exp.estado === 'galeria' && !exp.ocupado}
@@ -384,8 +281,15 @@ export function Rua({ itens, geral, onEntrar }: Props) {
           camadaRef={camGaleria}
           onComodo={(c) => explorador.current?.trocaComodo(c)}
           onPasso={(d) => explorador.current?.passo(d)}
-          onVoltar={() => explorador.current?.voltar()}
-        />
+        >
+          <Projeto
+            item={itemAberto}
+            numero={numAberto}
+            temProximo={idxAberto >= 0 && idxAberto < N - 1}
+            onProximo={() => explorador.current?.proximo()}
+            onRua={() => explorador.current?.voltar()}
+          />
+        </Galeria>
       </div>
 
       <div className="sr-only">

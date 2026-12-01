@@ -1,7 +1,6 @@
-/* Estados `projeto` e `galeria` do explorador: a planta do Arbo (03) e a galeria (04), com a paleta Amene.
+/* Estado `galeria` do explorador: a galeria do Arbo (04), com o card do projeto ao lado, na paleta Amene.
    As variáveis (--noite, --vidro, --fio, --luz, --serif...) vêm da seção da rua (rua.module.css). */
 
-.projeto,
 .galeria {
   position: absolute;
   inset: 0;
@@ -9,196 +8,17 @@
   opacity: 0;
 }
 
-/* ---------- projeto ---------- */
-.projeto {
-  z-index: 5;
-  /* o fundo casa com o da cena 3D e o da imagem fixa (#08121d depois do tone mapping) */
-  background: radial-gradient(130% 100% at 36% 52%, #0e1a28 0%, #08121d 52%, #060d16 100%);
-}
-
-.maquete3d {
-  position: absolute;
-  inset: 0;
-  visibility: hidden;
-  opacity: 0;
-}
-
-.maquete3d canvas {
-  display: block;
-}
-
-.corteVista,
-.corteZoom {
-  position: absolute;
-  inset: 0;
-}
-
-.corteVista {
-  overflow: hidden;
-}
-
-.corteZoom {
-  will-change: transform;
-}
-
-.corteCena {
-  position: absolute;
-  left: 0;
-  top: 0;
-}
-
-.corte {
-  display: block;
-  width: 100%;
-  height: 100%;
-  max-width: none;
-  pointer-events: none;
-}
-
-.projeto[data-modo='3d'] .corteVista {
-  visibility: hidden;
-}
-
-.pontosFixos {
-  position: absolute;
-  inset: 0;
-}
-
-.pontos3d {
-  position: absolute;
-  inset: 0;
-  pointer-events: none;
-}
-
-.projeto:not([data-modo='3d']) .pontos3d {
-  display: none;
-}
-
-.ponto {
-  position: absolute;
-  width: 44px;
-  height: 44px;
-  margin: -22px 0 0 -22px;
-  display: grid;
-  place-items: center;
-  padding: 0;
-  border: 0;
-  background: none;
-  color: var(--off);
-  cursor: pointer;
-  transform: scale(var(--inv, 1));
-  pointer-events: auto;
-}
-
-/* os pontos 3D: o RoomLabels escreve translate(x, y) translate(-50%, -100% - 10px); a margem traz o centro do alvo
-   de volta ao ponto projetado */
-.ponto3d {
-  left: 0;
-  top: 0;
-  margin: 32px 0 0;
-}
-
-.pontoAlvo {
-  position: relative;
-  width: 13px;
-  height: 13px;
-  border-radius: 50%;
-  background: var(--off);
-  box-shadow:
-    0 0 0 3px rgba(15, 22, 32, 0.35),
-    0 2px 10px rgba(0, 0, 0, 0.4);
-  transition:
-    transform 0.35s var(--ease),
-    background-color 0.3s;
-}
-
-.pontoAlvo i {
-  position: absolute;
-  inset: -8px;
-  border-radius: 50%;
-  border: 1px solid rgba(239, 235, 229, 0.7);
-  animation: ponto 2.6s ease-out infinite;
-}
-
-.ponto:nth-child(2) .pontoAlvo i {
-  animation-delay: 0.4s;
-}
-.ponto:nth-child(3) .pontoAlvo i {
-  animation-delay: 0.8s;
-}
-.ponto:nth-child(4) .pontoAlvo i {
-  animation-delay: 1.2s;
-}
-.ponto:nth-child(5) .pontoAlvo i {
-  animation-delay: 1.6s;
-}
-.ponto:nth-child(6) .pontoAlvo i {
-  animation-delay: 2s;
-}
-
-@keyframes ponto {
-  0% {
-    transform: scale(0.5);
-    opacity: 0;
-  }
-  30% {
-    opacity: 1;
-  }
-  100% {
-    transform: scale(1.5);
-    opacity: 0;
-  }
-}
-
-.pontoRotulo {
-  position: absolute;
-  left: 50%;
-  bottom: calc(100% - 2px);
-  padding: 7px 11px;
-  background: var(--vidro);
-  border: 1px solid var(--fio);
-  -webkit-backdrop-filter: blur(10px);
-  backdrop-filter: blur(10px);
-  font-size: 10.5px;
-  font-weight: 600;
-  letter-spacing: 0.14em;
-  text-transform: uppercase;
-  white-space: nowrap;
-  opacity: 0;
-  transform: translate(-50%, 6px);
-  transition:
-    opacity 0.3s var(--ease),
-    transform 0.3s var(--ease);
-  pointer-events: none;
-}
-
-.ponto:hover .pontoAlvo,
-.ponto:focus-visible .pontoAlvo {
-  transform: scale(1.35);
-  background: var(--luz);
-}
-
-.ponto:hover .pontoRotulo,
-.ponto:focus-visible .pontoRotulo {
-  opacity: 1;
-  transform: translate(-50%, 0);
-}
-
-.ponto:focus-visible {
-  outline: none;
-}
-
-/* ---------- card do projeto ---------- */
+/* ---------- card do projeto (à direita das fotos, entre o topo e as abas) ---------- */
 .card {
   position: absolute;
   right: var(--margem);
   top: calc(var(--header-h, 4.5rem) + 12px);
-  bottom: 24px;
+  bottom: calc(var(--margem) + 112px);
   z-index: 2;
-  width: clamp(340px, 27vw, 400px);
+  width: clamp(320px, 26vw, 380px);
   height: fit-content;
-  max-height: calc(100% - var(--header-h, 4.5rem) - 36px);
-  margin-block: auto;
+  max-height: calc(100% - var(--header-h, 4.5rem) - var(--margem) - 124px);
+  margin: 0 0 auto;
   overflow-y: auto;
   overscroll-behavior: contain;
   padding: 26px 28px 28px;
@@ -275,73 +95,13 @@
   color: rgba(239, 235, 229, 0.78);
 }
 
-.comodos {
-  margin: 20px 0 0;
-  padding: 0;
-  list-style: none;
-  border-top: 1px solid var(--fio);
-}
-
-.comodos button {
-  width: 100%;
-  display: flex;
-  align-items: center;
-  gap: 14px;
-  padding: 11px 0;
-  border: 0;
-  border-bottom: 1px solid var(--fio);
-  background: none;
-  color: var(--off);
-  font: 500 13.5px/1.3 var(--sans);
-  text-align: left;
-  cursor: pointer;
-  transition:
-    color 0.3s,
-    padding 0.35s var(--ease);
-}
-
-.comodoNum {
-  font-size: 10px;
-  font-weight: 600;
-  letter-spacing: 0.12em;
-  opacity: 0.5;
-}
-
-.comodoSeta {
-  margin-left: auto;
-  opacity: 0;
-  transform: translateX(-6px);
-  transition:
-    opacity 0.3s,
-    transform 0.35s var(--ease);
-}
-
-.comodos button:hover,
-.comodos button:focus-visible {
-  color: var(--luz);
-  padding-left: 4px;
-  outline: none;
-}
-
-.comodos button:hover .comodoSeta,
-.comodos button:focus-visible .comodoSeta {
-  opacity: 1;
-  transform: none;
-}
-
 .acoes {
   display: flex;
-  flex-direction: column;
   gap: 10px;
   margin-top: 22px;
 }
 
-.acoesLinha {
-  display: flex;
-  gap: 10px;
-}
-
-.acoesLinha .botao {
+.acoes .botao {
   flex: 1;
 }
 
@@ -561,7 +321,7 @@
 }
 
 /* pressionado: a resposta aparece no quadro do toque, antes de a transição começar (a ida não anima; a volta sim).
-   Só cor: a área de toque não encolhe com o dedo apertado (o ponto da maquete escala o miolo, não o botão) */
+   Só cor: a área de toque não encolhe com o dedo apertado */
 .botao:active {
   border-color: var(--off);
   background-color: rgba(239, 235, 229, 0.2);
@@ -572,21 +332,10 @@
   background-color: #ddd6cc;
 }
 
-.comodos button:active {
-  color: var(--luz);
-  transition-duration: 0s;
-}
-
 .setaFoto:active,
 .abas button:active {
   border-color: var(--off);
   background-color: rgba(239, 235, 229, 0.18);
-  transition-duration: 0s;
-}
-
-.ponto:active .pontoAlvo {
-  transform: scale(0.85);
-  background: var(--luz);
   transition-duration: 0s;
 }
 
@@ -599,14 +348,6 @@
   .cardTitulo {
     margin: 10px 0 12px;
     font-size: 38px;
-  }
-
-  .comodos {
-    margin-top: 14px;
-  }
-
-  .comodos button {
-    padding-block: 8px;
   }
 
   .acoes {
@@ -632,20 +373,8 @@
 /* ---------- celular ---------- */
 @media (max-width: 760px) {
   .card {
-    top: min(calc(var(--header-h, 4.5rem) + 62vw + 12px), 48svh);
-    left: 0;
-    right: 0;
-    bottom: 0;
-    width: auto;
-    height: auto;
-    max-height: none;
-    margin: 0;
+    width: 300px;
     padding: 18px 16px 0;
-    border: 0;
-    border-top: 1px solid var(--fio);
-    background: rgba(12, 18, 26, 0.94);
-    -webkit-backdrop-filter: none;
-    backdrop-filter: none;
   }
 
   .cardTitulo {
@@ -662,23 +391,9 @@
     border-top: 1px solid var(--fio);
   }
 
-  .acoesLinha .botao {
+  .acoes .botao {
     padding: 0 10px;
     font-size: 13px;
-  }
-
-  .ponto {
-    width: 40px;
-    height: 40px;
-  }
-
-  .pontoAlvo {
-    width: 11px;
-    height: 11px;
-  }
-
-  .pontoRotulo {
-    display: none;
   }
 
   .legenda {
@@ -718,7 +433,7 @@
   }
 }
 
-/* ---------- tela em pé: a foto inteira, de ponta a ponta na largura, com a legenda logo abaixo ---------- */
+/* ---------- tela em pé: a foto de ponta a ponta na largura, a legenda logo abaixo e o card embaixo dela ---------- */
 @media (max-aspect-ratio: 1/1) {
   .galeria {
     display: flex;
@@ -729,10 +444,9 @@
   .fotos {
     position: relative;
     inset: auto;
-    flex: 1 1 auto;
+    flex: 0 0 auto;
     width: 100%;
-    max-height: 62svh;
-    margin-top: auto;
+    height: min(44svh, 90vw);
   }
 
   .fotoImg,
@@ -754,21 +468,43 @@
     left: auto;
     right: auto;
     bottom: auto;
-    margin-bottom: auto;
-    padding: 20px var(--margem) 0;
+    padding: 14px var(--margem) 0;
+  }
+
+  .galeriaNome {
+    margin: 6px 0 12px;
+  }
+
+  /* o card ocupa o resto da tela (rola por dentro, com as ações presas embaixo) */
+  .card {
+    position: relative;
+    inset: auto;
+    flex: 1 1 auto;
+    width: auto;
+    height: auto;
+    min-height: 0;
+    max-height: none;
+    margin: 12px 0 0;
+    padding: 16px var(--margem) 0;
+    border: 0;
+    border-top: 1px solid var(--fio);
+    background: rgba(12, 18, 26, 0.94);
+    -webkit-backdrop-filter: none;
+    backdrop-filter: none;
+  }
+
+  .acoes {
+    position: sticky;
+    bottom: 0;
+    margin: 16px calc(-1 * var(--margem)) 0;
+    padding: 12px var(--margem);
+    background: rgb(12, 18, 26);
+    border-top: 1px solid var(--fio);
   }
 }
 
 @media (prefers-reduced-motion: reduce) {
-  .pontoAlvo i {
-    animation: none;
-  }
-
-  .comodos button,
-  .comodoSeta,
-  .botao,
-  .pontoAlvo,
-  .pontoRotulo {
+  .botao {
     transition: none;
   }
 }

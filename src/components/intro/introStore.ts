@@ -7,7 +7,7 @@ import type { IntroPhase } from '@/lib/introMachine'
 export const INTRO_LAYER_ID = 'amene-intro'
 
 /**
- * Fase da abertura compartilhada com o resto da página (maquete da #casa, botão do WhatsApp).
+ * Fase da abertura compartilhada com o resto da página (a rua da #casa, botão do WhatsApp).
  * Antes de qualquer `setIntroPhase`, a fase inicial vem do DOM: se a camada da abertura veio
  * no HTML (home, primeira carga), a abertura está em curso; senão, não há abertura (`done`).
  */
@@ -31,8 +31,7 @@ export function setIntroPhase(next: IntroPhase) {
 
 /**
  * A camada da abertura já saiu do DOM (ou nunca existiu)? `done` chega antes: a saída ainda
- * dissolve por ~1 s com o canvas do amanhecer montado. A maquete espera por isto para não
- * abrir um segundo contexto WebGL por cima do primeiro.
+ * dissolve por ~1 s com o canvas do amanhecer montado.
  */
 let gone: boolean | null = null
 
