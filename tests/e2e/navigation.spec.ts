@@ -269,14 +269,15 @@ test.describe('menu e âncoras rolam até a seção', () => {
   test('uma roda de 30 px para baixo no meio da rua, durante a rolagem automática, não devolve a página ao topo', async ({ page }) => {
     await page.goto('/')
     await expect(rua(page)).toHaveAttribute('data-hover', 'pronto', { timeout: 10_000 })
-    // a roda sai no primeiro quadro em que a página já rolou um pouco e a rua ainda cobre a tela
+    // a roda sai no primeiro quadro em que a página já rolou e a rua ainda cobre a tela (a viagem curta, até
+    // "Princípios", logo depois da rua, passa por ela devagar o bastante para um quadro cair lá dentro)
     await page.evaluate(() => {
       const sec = document.querySelector<HTMLElement>('section[data-rua]')!
       const w = window as unknown as { __roda: { y: number } | null; __depois: number[] }
       w.__roda = null
       w.__depois = []
       const quadro = () => {
-        if (!w.__roda && scrollY > 40 && sec.getBoundingClientRect().bottom > innerHeight + 10) {
+        if (!w.__roda && scrollY > 2 && sec.getBoundingClientRect().bottom > innerHeight + 10) {
           w.__roda = { y: scrollY }
           sec.dispatchEvent(new WheelEvent('wheel', { deltaY: 30, deltaMode: 0, bubbles: true, cancelable: true }))
         } else if (w.__roda) w.__depois.push(scrollY)
@@ -284,7 +285,7 @@ test.describe('menu e âncoras rolam até a seção', () => {
       }
       requestAnimationFrame(quadro)
     })
-    await contatoNoTopo(page).click()
+    await page.locator('[data-site-header] nav > ul').getByRole('link', { name: 'Princípios' }).click()
     await expect.poll(() => page.evaluate(() => !!(window as unknown as { __roda: unknown }).__roda), { timeout: 5_000 }).toBe(true)
     await expect(rua(page)).toHaveAttribute('data-animando', 'false', { timeout: 10_000 })
     const yFinal = await assentada(page)
@@ -292,7 +293,7 @@ test.describe('menu e âncoras rolam até a seção', () => {
       const w = window as unknown as { __roda: { y: number }; __depois: number[] }
       return { roda: w.__roda, depois: w.__depois }
     })
-    expect(roda.y).toBeGreaterThan(40)
+    expect(roda.y).toBeGreaterThan(2)
     // nunca de volta ao topo: a página segue para baixo (o passeio leva ao prédio 3, ou a rolagem continua)
     expect(Math.min(...depois)).toBeGreaterThan(10)
     expect(yFinal).toBeGreaterThan(10)
@@ -321,5 +322,23 @@ test.describe('menu e âncoras rolam até a seção', () => {
     expect(reg.mudancas.filter((m) => m.nome === 'data-foco' && Math.abs(m.y - yFinal) > 2)).toEqual([])
     expect(await contatoNaTela(page)).toBe(true)
     await expect(page.locator('#contato')).toBeFocused()
+  })
+
+  test('um link para outra rota no meio da rolagem automática: a página nova abre no topo', async ({ page }) => {
+    await page.goto('/')
+    await expect(rua(page)).toHaveAttribute('data-hover', 'pronto', { timeout: 10_000 })
+    // aos 400 ms da viagem até o contato, o clique em "Privacidade" (rodapé, Link do Next)
+    await page.evaluate(() => {
+      addEventListener(
+        'click',
+        () => setTimeout(() => document.querySelector<HTMLAnchorElement>('footer a[href="/privacidade"]')!.click(), 400),
+        { capture: true, once: true },
+      )
+    })
+    await contatoNoTopo(page).click()
+    await expect(page).toHaveURL(/\/privacidade$/, { timeout: 10_000 })
+    await expect(page.locator('main:visible h1')).toBeVisible()
+    expect(await assentada(page)).toBe(0)
+    await expect(page.locator('html')).not.toHaveAttribute('data-rolagem-auto')
   })
 })

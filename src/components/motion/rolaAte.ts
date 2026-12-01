@@ -204,6 +204,19 @@ export async function rolaAte(alvo: HTMLElement | string, opts: { foco?: boolean
     )
     // troca de rota (voltar do navegador, saída da página): a viagem não continua na página nova
     addEventListener('popstate', interrompe, sinal)
+    // um link para outra rota: a viagem para antes da navegação (senão o Lenis escreve mais um quadro dela depois de
+    // o Next rolar a página nova ao topo)
+    addEventListener(
+      'click',
+      (e) => {
+        if (e.button !== 0 || e.metaKey || e.ctrlKey || e.shiftKey || e.altKey) return
+        const a = e.target instanceof Element ? e.target.closest<HTMLAnchorElement>('a[href]') : null
+        if (!a || (a.target && a.target !== '_self') || a.hasAttribute('download')) return
+        const u = new URL(a.href, location.href)
+        if (u.origin === location.origin && u.pathname !== rota) interrompe()
+      },
+      sinal,
+    )
     addEventListener('pagehide', interrompe, sinal)
     const dur = duracaoRolagem(y - scrollY)
     lenis.scrollTo(y, { duration: dur, easing: curvaRolagem, force: true, userData: minhaViagem, onComplete: () => fim(false) })
