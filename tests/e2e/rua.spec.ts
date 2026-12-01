@@ -165,6 +165,16 @@ test.describe('home: a rua de prédios', () => {
     await page.mouse.click(quinto.x, quinto.y)
     await page.waitForTimeout(300)
     expect(await entrou()).toEqual([])
+    // os vizinhos do 12º (11º e 13º) e o céu ao lado do prédio também não: nem card, nem cursor de clique
+    const cursor = () => rua(page).evaluate((el) => getComputedStyle(el.firstElementChild as HTMLElement).cursor)
+    const box12 = (await alvo(page).boundingBox())!
+    const ceu = { x: Math.min(box12.x + box12.width + 160, (page.viewportSize()?.width ?? 1280) - 20), y: box12.y - 3 * box12.height }
+    for (const ponto of [await andar(page, 11), await andar(page, 13), ceu]) {
+      await page.mouse.move(ponto.x, ponto.y)
+      await page.waitForTimeout(400)
+      await expect(card(page)).toBeHidden()
+      expect(await cursor()).not.toBe('pointer')
+    }
     // o 12º: o card com tipo, nome e "Entrar no projeto"
     const doze = await andar(page, 12)
     await page.mouse.move(doze.x, doze.y)

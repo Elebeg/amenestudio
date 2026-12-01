@@ -33,7 +33,6 @@ function decodifica(img: HTMLImageElement): Promise<void> {
   })
 }
 
-/**
 /** quanto a fila espera depois da carga da página, se a pessoa não mexer em nada antes */
 const ESPERA_INICIO = 4000 // ms
 const GESTOS = ['wheel', 'touchstart', 'pointerdown', 'keydown', 'scroll'] as const

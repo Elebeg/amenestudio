@@ -145,6 +145,10 @@ test.describe('explorador: do andar às fotos', () => {
     await expect(galeria(page).getByRole('heading', { level: 3, name: INICIAL.nome })).toBeVisible()
     await expect(fotoVisivel(page)).toHaveAttribute('alt', new RegExp(`^${INICIAL.nome}, ${BRAVA.nome}(, foto 1 de|$)`))
     if (INICIAL.fotos.length > 1) await expect(galeria(page)).toContainText(`1 / ${INICIAL.fotos.length}`)
+    // e a galeria não ficou presa na troca velha: a seta ainda anda para a foto seguinte
+    await page.unroute('**/_next/image**')
+    await page.keyboard.press('ArrowRight')
+    await expect(galeria(page)).toContainText(`2 / ${INICIAL.fotos.length}`)
   })
 
   test('âncora da nav com o explorador aberto fecha o explorador antes de rolar (Review Focus 3)', async ({ page }) => {

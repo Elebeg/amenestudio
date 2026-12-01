@@ -575,6 +575,7 @@ export function criaExplorador(refs: ExploradorRefs, op: Opcoes) {
   async function entrar(k: number) {
     const g = geracao
     const i = predioDe(k)
+    zeraTroca()
     projeto = k
     comodo = null
     foto = 0
@@ -662,6 +663,7 @@ export function criaExplorador(refs: ExploradorRefs, op: Opcoes) {
   // -- voltar à rua (e o começo do "Próximo projeto") --
   async function fechaGaleria(k: number) {
     const g = geracao
+    zeraTroca()
     const i = predioDe(k)
     const ac = reduzido ? null : await acesaDe(k)
     if (!vale(g)) return abandona(g)
@@ -826,6 +828,15 @@ export function criaExplorador(refs: ExploradorRefs, op: Opcoes) {
 
   /** troca de foto (ou de cômodo) por dissolve, as duas <figure> se alternando */
   let pendente: { c: RoomId; n: number } | null = null
+  /**
+   * Toda transição (entrar, voltar, fechar) começa sem troca de foto em curso: a troca que estava esperando a foto
+   * sai pela geração (vale(g)) e não pode deixar `trocando` preso, senão as setas e as abas param nas visitas
+   * seguintes à galeria.
+   */
+  function zeraTroca() {
+    trocando = false
+    pendente = null
+  }
   async function trocaFoto(c: RoomId, n: number) {
     if (st.estado !== 'galeria' || st.ocupado) return
     // no meio de um dissolve, fica só o último pedido (sem fila): ele roda quando o atual termina
@@ -895,8 +906,7 @@ export function criaExplorador(refs: ExploradorRefs, op: Opcoes) {
     st = EXPLORADOR_INICIAL
     projeto = null
     comodo = null
-    trocando = false
-    pendente = null
+    zeraTroca()
     if (tinha) motor.fechaExplorador()
     notifica()
   }
