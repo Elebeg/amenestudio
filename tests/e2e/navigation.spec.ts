@@ -71,9 +71,6 @@ test.describe('cabeçalhos de cache', () => {
     const photo = await request.get(`${PROJECT}/IMG_4736.webp`)
     expect(photo.status()).toBe(200)
     expect(photo.headers()['cache-control'] ?? '').toContain('max-age=86400')
-
-    const texture = await request.get('/textures/stone-muted.webp')
-    expect(texture.headers()['cache-control'] ?? '').toContain('max-age=86400')
   })
 
   test('o payload RSC do projeto e o 404 de projeto também ficam fora', async ({ request }) => {

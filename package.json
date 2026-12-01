@@ -10,7 +10,6 @@
     "test": "vitest run",
     "test:e2e": "playwright test",
     "photos": "node scripts/optimize-photos.mjs",
-    "textures": "node scripts/crop-textures.mjs",
     "rua:prepara": "node scripts/rua/prepara.mjs",
     "rua:conferencia": "node scripts/rua/conferencia.mjs",
     "check:publicar": "vitest run --config vitest.publicar.config.ts"

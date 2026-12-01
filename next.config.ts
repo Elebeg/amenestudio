@@ -11,11 +11,10 @@ const nextConfig: NextConfig = {
     return [{ source: "/projetos/apartamento-pedra", destination: "/projetos/apartamento-brava", permanent: true }];
   },
   async headers() {
-    // texturas e fotos em /public não têm hash no nome: cache de um dia, revalidando em segundo plano.
+    // as fotos dos projetos em /public não têm hash no nome: cache de um dia, revalidando em segundo plano.
     // Só os arquivos de imagem: a página /projetos/<slug>, o payload RSC e o 404 ficam com o padrão do Next.
     // Trocar uma foto exige nome novo (ver docs/fase-2-notas.md).
     return [
-      { source: "/textures/:file(.*\\.webp)", headers: longCache },
       { source: "/projetos/:slug/:file(.*\\.webp)", headers: longCache },
     ];
   },
