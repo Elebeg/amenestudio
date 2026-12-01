@@ -121,3 +121,10 @@ A maquete 3D, a imagem fixa do corte e o estado intermediário "projeto com maqu
 - A régua com um prédio só.
 - O tratamento do "apagado".
 - Se o clique usa `ids.bin` por andar ou os retângulos.
+
+## Adendo (2026-12-01, aprovado pelo cliente): o projeto se mostra sem hover
+O cliente notou que o visitante não sabe que há um projeto até passar o mouse. Decidido:
+- Quando o passeio para num prédio com projeto, o andar com projeto acende por inteiro e o card (andar · tipo · nome · "Entrar no projeto") aparece sozinho, ligado ao andar pelo fio, ~0,5 s depois de a frente ficar nítida. Fica enquanto se está nesse prédio; hover/toque continuam funcionando, mas não são necessários. Com mais de um andar com projeto no mesmo prédio, mostra o card do mais próximo do centro e os outros andares acesos; hover troca o card.
+- Celular: com o card já visível, um toque em "Entrar no projeto" ou no andar entra (um toque só).
+- Vista geral: o andar com projeto fica levemente aceso como pista.
+- Ao sair do prédio (rolar adiante/voltar), o card some com o mesmo fade de hoje. Movimento reduzido: aparece com fade simples.
