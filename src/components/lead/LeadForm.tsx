@@ -126,11 +126,9 @@ export function LeadForm({ tom = 'claro' }: { tom?: 'claro' | 'escuro' } = {}) {
             {instagram}
           </>
         ) : (
+          // sem número de WhatsApp: nenhum botão nem promessa, só o caminho que existe hoje
           <>
-            <button type="submit" disabled className={s.enviar}>
-              Contato direto em breve
-            </button>
-            <p className={s.aviso}>Enquanto isso, fale com a gente pelo Instagram.</p>
+            <p className={s.aviso}>Fale com a gente pelo Instagram.</p>
             {instagram}
           </>
         )}
