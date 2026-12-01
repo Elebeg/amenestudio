@@ -58,3 +58,24 @@ export function vooTransform(de: Caixa, para: Caixa, p: number): { x: number; y:
     scale: 1 + (alvo - 1) * e,
   }
 }
+
+/** Cor RGBA, componentes 0..255 e alfa 0..1. */
+export type Rgba = [number, number, number, number]
+
+/** Lê `rgb(...)`/`rgba(...)` do getComputedStyle (com vírgulas ou espaços); `null` em outro formato. */
+export function parseRgba(css: string): Rgba | null {
+  const m = /^rgba?\(\s*([\d.]+)[\s,]+([\d.]+)[\s,]+([\d.]+)(?:\s*[,/]\s*([\d.]+)(%?))?\s*\)$/.exec(css.trim())
+  if (!m) return null
+  const a = m[4] === undefined ? 1 : m[5] ? Number(m[4]) / 100 : Number(m[4])
+  return [Number(m[1]), Number(m[2]), Number(m[3]), a]
+}
+
+/** Mistura linear de `a` para `b` em `e` (0..1). */
+export function mixRgba(a: Rgba, b: Rgba, e: number): Rgba {
+  return [0, 1, 2, 3].map((i) => a[i] + (b[i] - a[i]) * e) as Rgba
+}
+
+export function rgbaCss(c: Rgba): string {
+  const r = (v: number) => Math.round(v)
+  return `rgba(${r(c[0])}, ${r(c[1])}, ${r(c[2])}, ${Math.round(c[3] * 1000) / 1000})`
+}

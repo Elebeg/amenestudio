@@ -60,12 +60,31 @@ function subscribe(cb: () => void) {
  * - `voando`: o logo voa até a barra do topo;
  * - `pronta`: pousou (ou não houve abertura, ou ela terminou de outro jeito).
  * Sem JavaScript o atributo nunca existe e o logotipo do topo aparece normalmente.
+ *
+ * Enquanto a abertura cobre a página (`abrindo` e `voando`), o cabeçalho, o `<main>` e o rodapé ficam `inert`: o Tab
+ * não leva a alvos escondidos pela camada e o Enter não navega por trás dela. Só sai o `inert` posto aqui
+ * (`data-intro-inert`), nunca um que a página já tinha; `pronta` chega por todos os caminhos de saída (pouso,
+ * `done` por qualquer caminho, tempo-limite e desmontagem).
  */
 export type IntroMarca = 'abrindo' | 'voando' | 'pronta'
+
+const COBERTOS = '[data-site-header], main, [data-rodape]'
 
 export function marcaIntro(v: IntroMarca) {
   const html = document.documentElement
   if (html.dataset.intro !== v) html.dataset.intro = v
+  if (v === 'pronta') {
+    document.querySelectorAll('[data-intro-inert]').forEach((el) => {
+      el.removeAttribute('inert')
+      el.removeAttribute('data-intro-inert')
+    })
+    return
+  }
+  document.querySelectorAll(COBERTOS).forEach((el) => {
+    if (el.hasAttribute('inert')) return
+    el.setAttribute('inert', '')
+    el.setAttribute('data-intro-inert', '')
+  })
 }
 
 /** No servidor e na hidratação: `black` (nada de 3D nem de botão flutuante antes da hora). */

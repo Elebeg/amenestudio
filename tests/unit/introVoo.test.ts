@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest'
-import { cubicBezier, vooEase, vooTransform } from '@/lib/introVoo'
+import { cubicBezier, mixRgba, parseRgba, rgbaCss, vooEase, vooTransform } from '@/lib/introVoo'
 
 describe('cubicBezier', () => {
   it('começa em 0, termina em 1 e é simétrica na curva do voo', () => {
@@ -34,5 +34,21 @@ describe('vooTransform', () => {
   it('progresso fora de 0..1 fica preso nas pontas', () => {
     expect(vooTransform(de, para, 1.4)).toEqual(vooTransform(de, para, 1))
     expect(vooTransform(de, para, -1)).toEqual(vooTransform(de, para, 0))
+  })
+})
+
+describe('cor do voo', () => {
+  it('lê rgb e rgba do getComputedStyle', () => {
+    expect(parseRgba('rgb(239, 235, 229)')).toEqual([239, 235, 229, 1])
+    expect(parseRgba('rgba(28, 25, 22, 0.5)')).toEqual([28, 25, 22, 0.5])
+    expect(parseRgba('rgb(28 25 22 / 50%)')).toEqual([28, 25, 22, 0.5])
+    expect(parseRgba('color(srgb 1 0 0)')).toBeNull()
+  })
+  it('mistura do creme até a tinta e termina exatamente na cor do topo', () => {
+    const creme = parseRgba('rgb(239, 235, 229)')!
+    const tinta = parseRgba('rgb(28, 25, 22)')!
+    expect(rgbaCss(mixRgba(creme, tinta, 0))).toBe('rgba(239, 235, 229, 1)')
+    expect(rgbaCss(mixRgba(creme, tinta, 1))).toBe('rgba(28, 25, 22, 1)')
+    expect(mixRgba(creme, tinta, 0.5)[0]).toBeCloseTo(133.5, 6)
   })
 })

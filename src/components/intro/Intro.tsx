@@ -6,7 +6,7 @@ import { gsap } from 'gsap'
 import { startIntroClock } from '@/lib/introClock'
 import { useLenis } from '@/components/providers/SmoothScroll'
 import { introMode, introReducer, markIntroSeen, readIntroSeen, vooWindow, type IntroMode } from '@/lib/introMachine'
-import { vooEase, vooTransform, type Caixa } from '@/lib/introVoo'
+import { mixRgba, parseRgba, rgbaCss, vooEase, vooTransform, type Caixa, type Rgba } from '@/lib/introVoo'
 import { FallingLetters } from './FallingLetters'
 import { INTRO_LAYER_ID, marcaIntro, setIntroGone, setIntroPhase } from './introStore'
 import s from './intro.module.css'
@@ -113,8 +113,8 @@ function IntroRun() {
   const ready = useRef(false)
   const layer = useRef<HTMLDivElement>(null)
   const veil = useRef<HTMLDivElement>(null)
-  /** o quadro do voo, chamado pelo relógio a cada tique (null sem voo) */
-  const voo = useRef<((t: number) => void) | null>(null)
+  /** o voo: `quadro` é chamado pelo relógio a cada tique; `pousa` encerra um voo começado (null sem voo) */
+  const voo = useRef<{ quadro: (t: number) => void; pousa: () => void } | null>(null)
   const lenis = useLenis()
   const done = phase === 'done'
   const exit: Exit | null = !done || !mode ? null : pousou ? 'voo' : 'fade'
@@ -148,7 +148,8 @@ function IntroRun() {
   // o voo (FLIP): o logo do centro vai até a caixa do logotipo do topo, medida quando o voo começa (e de novo se a
   // janela mudar de tamanho ou as fontes trocarem); ao mesmo tempo o véu sobre a rua some. Posicionado pelo relógio,
   // como as letras: `?abertura=6.2` congela o meio do voo. No pouso, no mesmo quadro: o logo do centro some e o do
-  // topo aparece (html[data-intro=pronta]).
+  // topo aparece (html[data-intro=pronta]). A cor (e a sombra) do logo também vai até a do topo: com a página rolada
+  // a pílula é clara e o logo do topo é tinta, não creme.
   useEffect(() => {
     const janela = mode ? vooWindow(mode) : null
     const root = layer.current
@@ -158,6 +159,9 @@ function IntroRun() {
     const legenda = root.querySelector<HTMLElement>('[data-legenda]')
     let de: Caixa | null = null
     let para: Caixa | null = null
+    let corDe: Rgba | null = null
+    let corPara: Rgba | null = null
+    let sombraPara = 1
     let veuBase = 0
     let comecou = false
     let fim = false
@@ -168,11 +172,20 @@ function IntroRun() {
       de = caixa(word.getBoundingClientRect())
       word.style.transform = antes
       para = alvo ? caixa(alvo.getBoundingClientRect()) : null
+      if (!corDe) {
+        const cor = word.style.color
+        word.style.color = ''
+        corDe = parseRgba(getComputedStyle(word).color)
+        word.style.color = cor
+      }
+      const st = alvo ? getComputedStyle(alvo) : null
+      corPara = st ? parseRgba(st.color) : null
+      sombraPara = st && st.textShadow !== 'none' ? 1 : 0
     }
     const remede = () => {
       de = null
     }
-    voo.current = (t) => {
+    const quadro = (t: number) => {
       if (fim || t < janela.from) return
       if (!comecou) {
         comecou = true
@@ -186,11 +199,14 @@ function IntroRun() {
       }
       if (!de) mede()
       const p = Math.min((t - janela.from) / (janela.to - janela.from), 1)
+      const e = vooEase(p)
       if (de && para) {
         const { x, y, scale } = vooTransform(de, para, p)
         word.style.transform = `translate3d(${x}px, ${y}px, 0) scale(${scale})`
       }
-      v.style.opacity = String(veuBase * (1 - vooEase(p)))
+      if (corDe && corPara) word.style.color = rgbaCss(mixRgba(corDe, corPara, e))
+      word.style.setProperty('--sombra', String(1 + (sombraPara - 1) * e))
+      v.style.opacity = String(veuBase * (1 - e))
       if (legenda) legenda.style.opacity = String(Math.max(0, 1 - p / LEGENDA_SAI))
       if (p >= 1) {
         fim = true
@@ -199,9 +215,22 @@ function IntroRun() {
         setPousou(true)
       }
     }
+    voo.current = {
+      quadro,
+      // o voo já começou e precisa acabar agora (tempo-limite): pousa direto, sem dois logos na tela
+      pousa: () => {
+        if (comecou && !fim) quadro(janela.to)
+      },
+    }
     return () => {
       voo.current = null
       window.removeEventListener('resize', remede)
+      // os estilos do voo saem com ele (no Fast Refresh o efeito roda de novo sobre o mesmo DOM)
+      if (!comecou) return
+      v.style.transition = ''
+      v.style.opacity = ''
+      for (const prop of ['transform', 'opacity', 'will-change', 'color', '--sombra']) word.style.removeProperty(prop)
+      legenda?.style.removeProperty('opacity')
     }
   }, [mode])
 
@@ -217,11 +246,14 @@ function IntroRun() {
       onTick: (t) => {
         clock.current = t
         // o voo antes da fase: o pouso (logo trocado) e o `done` saem no mesmo tique
-        voo.current?.(t)
+        voo.current?.quadro(t)
         dispatch({ type: 'tick', t, mode })
       },
-      // tempo-limite: encerra com o fade simples
-      onFailsafe: () => dispatch({ type: 'skip' }),
+      // tempo-limite: se o voo já começou, pousa primeiro; senão, o fade simples
+      onFailsafe: () => {
+        voo.current?.pousa()
+        dispatch({ type: 'skip' })
+      },
       maxHold: MAX_HOLD,
       failsafeMs: FAILSAFE_MS,
     })

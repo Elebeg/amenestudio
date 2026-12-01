@@ -6,7 +6,15 @@ const layer = '#amene-intro'
 const topo = '[data-logo-topo]'
 
 type Caixa = { left: number; top: number; width: number; height: number }
-type Pouso = { voo: Caixa | null; vooOpacidade: string | null; topo: Caixa; topoOpacidade: string }
+type Pouso = {
+  voo: Caixa | null
+  vooOpacidade: string | null
+  vooCor: string | null
+  topo: Caixa
+  topoOpacidade: string
+  topoCor: string
+  scrollY: number
+}
 
 /**
  * Antes da página: registra a sequência de `html[data-intro]` e, no instante do pouso (o mesmo quadro em que o
@@ -31,8 +39,11 @@ async function observaPouso(page: Page) {
       w.__pouso = {
         voo: voo ? caixa(voo) : null,
         vooOpacidade: voo ? getComputedStyle(voo).opacity : null,
+        vooCor: voo ? getComputedStyle(voo).color : null,
         topo: caixa(t),
         topoOpacidade: getComputedStyle(t).opacity,
+        topoCor: getComputedStyle(t).color,
+        scrollY: window.scrollY,
       }
       // o <html> ainda não existe quando o script roda: observa o documento todo
     }).observe(document, { attributes: true, subtree: true, attributeFilter: ['data-intro'] })
@@ -41,6 +52,7 @@ async function observaPouso(page: Page) {
 
 const sequencia = (page: Page) => page.evaluate(() => (window as unknown as { __intro: string[] }).__intro)
 const pouso = (page: Page) => page.evaluate(() => (window as unknown as { __pouso: Pouso | null }).__pouso)
+const rgb = (css: string) => (css.match(/[\d.]+/g) ?? []).slice(0, 3).map(Number)
 
 async function confereVoo(page: Page) {
   await expect.poll(() => sequencia(page), { timeout: 20_000 }).toContain('pronta')
@@ -51,6 +63,9 @@ async function confereVoo(page: Page) {
   expect(p.vooOpacidade).toBe('0')
   expect(p.topoOpacidade).toBe('1')
   for (const k of ['left', 'top', 'width', 'height'] as const) expect(Math.abs(p.voo![k] - p.topo[k])).toBeLessThanOrEqual(2)
+  // e a cor: o logo chega com a cor do topo (creme sobre a rua, tinta sobre a pílula clara), sem virar no pouso
+  const [a, b] = [rgb(p.vooCor!), rgb(p.topoCor)]
+  for (let i = 0; i < 3; i++) expect(Math.abs(a[i] - b[i])).toBeLessThanOrEqual(2)
   await expect(page.locator(layer)).toHaveCount(0, { timeout: 2000 })
   await expect(page.locator(topo)).toBeVisible()
   await expect(page.locator(topo)).toHaveCSS('opacity', '1')
@@ -66,9 +81,9 @@ test.describe('abertura', () => {
     await expect(page.locator('[data-clarao]')).toHaveCount(0)
     // o logotipo do topo fica escondido enquanto a abertura toca
     await expect(page.locator(topo)).toHaveCSS('opacity', '0')
-    // <main> nunca fica inerte
-    await expect(page.locator('main')).not.toHaveAttribute('inert', /.*/)
     await confereVoo(page)
+    // o inert da abertura saiu de tudo
+    await expect(page.locator('[data-intro-inert], [data-site-header][inert], main[inert], [data-rodape][inert]')).toHaveCount(0)
     await expect(page.locator('[data-clarao]')).toHaveCount(0)
     // a rolagem volta no fim, como antes
     expect(await page.evaluate(() => getComputedStyle(document.documentElement).overflowY)).not.toBe('hidden')
@@ -83,6 +98,54 @@ test.describe('abertura', () => {
     await page.goto('/')
     await expect(page.locator(layer)).toHaveAttribute('data-mode', 'full')
     await confereVoo(page)
+  })
+
+  test('durante a abertura o Tab não chega ao cabeçalho nem à página (inert); no fim, volta', async ({ page }) => {
+    await page.goto('/')
+    await expect(page.locator(layer)).toHaveAttribute('data-mode', 'full')
+    await expect(page.locator('html')).toHaveAttribute('data-intro', 'abrindo')
+    for (const sel of ['[data-site-header]', 'main', '[data-rodape]']) await expect(page.locator(sel)).toHaveAttribute('inert', '')
+    for (let i = 0; i < 4; i++) {
+      await page.keyboard.press('Tab')
+      const foco = await page.evaluate(() => {
+        const a = document.activeElement
+        return a && a !== document.body ? `${a.tagName} ${a.textContent?.trim().slice(0, 30)}` : null
+      })
+      expect(foco).toBeNull()
+    }
+    // Enter não navega por trás da camada
+    await page.keyboard.press('Enter')
+    expect(await page.evaluate(() => window.scrollY)).toBe(0)
+    await expect(page.locator('html')).toHaveAttribute('data-intro', 'pronta', { timeout: 20_000 })
+    for (const sel of ['[data-site-header]', 'main', '[data-rodape]']) await expect(page.locator(sel)).not.toHaveAttribute('inert', /.*/)
+    await page.keyboard.press('Tab')
+    await expect.poll(() => page.evaluate(() => document.activeElement?.tagName)).not.toBe('BODY')
+  })
+
+  test('janela redimensionada no meio do voo (1456 → 390): o destino é refeito e o pouso bate', async ({ page }) => {
+    await page.setViewportSize({ width: 1456, height: 840 })
+    await observaPouso(page)
+    await page.goto('/')
+    await expect(page.locator('html')).toHaveAttribute('data-intro', 'voando', { timeout: 20_000 })
+    await page.setViewportSize({ width: 390, height: 844 })
+    await confereVoo(page)
+    expect((await pouso(page))!.topo.width).toBeLessThan(80) // o logotipo do celular (18 px), não o da mesa
+  })
+
+  test('recarregar com a página rolada: o logo chega com a cor do topo (tinta sobre a pílula clara)', async ({ page }) => {
+    await page.goto('/')
+    await expect(page.locator(layer)).toHaveCount(0, { timeout: 20_000 })
+    await page.evaluate(() => window.scrollTo(0, 4000))
+    await expect.poll(() => page.evaluate(() => window.scrollY)).toBeGreaterThan(3000)
+    await page.waitForTimeout(400)
+    await observaPouso(page)
+    await page.reload()
+    await expect(page.locator(layer)).toHaveAttribute('data-mode', 'short')
+    await confereVoo(page)
+    const p = (await pouso(page))!
+    // o cenário vale: a rolagem foi restaurada e o logo do topo não é o creme da abertura
+    expect(p.scrollY).toBeGreaterThan(1000)
+    expect(rgb(p.topoCor)).not.toEqual([239, 235, 229])
   })
 
   test('recarregar na mesma sessão: modo curto, também termina com o voo, em < 3 s', async ({ page }) => {
