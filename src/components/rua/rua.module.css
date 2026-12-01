@@ -20,8 +20,8 @@
   --sans: var(--ff-texto);
 
   position: relative;
-  /* a seção fica presa (sticky) enquanto a rolagem anda: um passo por construção */
-  height: calc(100svh + var(--passos, 5) * 55svh);
+  /* a seção fica presa (sticky) enquanto a rolagem anda: um passo por prédio do passeio */
+  height: calc(100svh + var(--passos, 1) * 55svh);
   color: var(--off);
   background: var(--noite);
   font-family: var(--sans);
@@ -97,8 +97,9 @@
   opacity: 0;
 }
 
-.contorno[data-forma='ret'] {
-  stroke: rgba(239, 235, 229, 0.55);
+/* o andar com projeto na frente: um fio fino em volta da faixa acesa */
+.contorno[data-forma='andar'] {
+  stroke: rgba(239, 235, 229, 0.85);
 }
 
 .fio {
@@ -116,7 +117,7 @@
   fill: var(--off);
 }
 
-/* o alvo do teclado: invisível ao mouse, o foco dele é o contorno da construção */
+/* o alvo do teclado: invisível ao mouse, o foco dele é o contorno do andar */
 .alvo {
   position: absolute;
   z-index: 2;
@@ -177,11 +178,6 @@
   font-weight: 400;
   line-height: 1.02;
   letter-spacing: -0.01em;
-}
-
-.card[data-em-breve] .cardNome {
-  font-style: italic;
-  color: rgba(239, 235, 229, 0.64);
 }
 
 .cardDetalhes {

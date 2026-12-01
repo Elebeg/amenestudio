@@ -1,10 +1,11 @@
 'use client'
 
-import type { ItemRua } from './itens'
+import type { ProjetoRua } from './itens'
 import s from './explorador.module.css'
 
 type Props = {
-  item: ItemRua | null
+  projeto: ProjetoRua | null
+  /** onde ele fica: "12º andar" */
   numero: string
   temProximo: boolean
   onProximo: () => void
@@ -13,10 +14,11 @@ type Props = {
 
 /**
  * O card do projeto, junto das fotos na galeria (à direita; no celular, embaixo da foto): nome, detalhes,
- * conceito, "Voltar à rua" e "Próximo projeto". As transições (transicoes.ts) animam a entrada e a saída dele.
+ * conceito, "Voltar à rua" e "Próximo projeto" (só quando há outro andar com projeto na rua). As transições
+ * (transicoes.ts) animam a entrada e a saída dele.
  */
-export function Projeto({ item, numero, temProximo, onProximo, onRua }: Props) {
-  const pj = item?.projeto ?? null
+export function Projeto({ projeto, numero, temProximo, onProximo, onRua }: Props) {
+  const pj = projeto
   return (
     <aside className={s.card} data-card-projeto data-rola aria-labelledby="projeto-titulo">
       <p className={s.cardTopo}>

@@ -2,11 +2,11 @@
 
 import type { ReactNode, RefObject } from 'react'
 import type { RoomId } from '@/content/projetos'
-import type { ItemRua } from './itens'
+import type { ProjetoRua } from './itens'
 import s from './explorador.module.css'
 
 type Props = {
-  item: ItemRua | null
+  projeto: ProjetoRua | null
   ativo: boolean
   comodo: RoomId | null
   foto: number
@@ -21,8 +21,8 @@ type Props = {
  * Estado `galeria`: a foto real do cômodo em tela cheia (duas <figure> que se alternam para o dissolve; quem
  * troca as imagens é o transicoes.ts), legenda em serifa, abas dos cômodos e o card do projeto.
  */
-export function Galeria({ item, ativo, comodo, foto, camadaRef, onComodo, onPasso, children }: Props) {
-  const pj = item?.projeto ?? null
+export function Galeria({ projeto, ativo, comodo, foto, camadaRef, onComodo, onPasso, children }: Props) {
+  const pj = projeto
   const atual = pj?.comodos.find((c) => c.id === comodo) ?? null
   const total = atual?.fotos.length ?? 0
   return (

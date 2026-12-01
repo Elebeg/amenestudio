@@ -59,7 +59,7 @@ export function AmbientesAbas({
   projeto,
   comodos,
 }: {
-  projeto: { nome: string; href: string; construcaoId: string | null }
+  projeto: { nome: string; href: string; naRua: string | null }
   comodos: Comodo[]
 }) {
   const N = comodos.length
@@ -346,8 +346,8 @@ export function AmbientesAbas({
               <span className={s.contagem} aria-hidden="true">
                 {dois(atual + 1)} / {dois(N)}
               </span>
-              {projeto.construcaoId && (
-                <VerNaRua construcaoId={projeto.construcaoId} entrar className={s.link}>
+              {projeto.naRua && (
+                <VerNaRua projeto={projeto.naRua} entrar className={s.link}>
                   Ver na rua <span aria-hidden="true">↑</span>
                 </VerNaRua>
               )}

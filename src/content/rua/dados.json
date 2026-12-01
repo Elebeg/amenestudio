@@ -1,343 +1,87 @@
 {
   "vistaGeral": {
     "src": "/rua/vista-geral-2560.avif",
-    "width": 2560,
-    "height": 1280,
-    "provisoria": false,
     "srcWebp": "/rua/vista-geral-2560.webp",
     "src1280": "/rua/vista-geral-1280.avif",
     "src1280Webp": "/rua/vista-geral-1280.webp",
     "acesa": "/rua/vista-geral-acesa-2560.webp",
-    "acesa1280": "/rua/vista-geral-acesa-1280.webp"
+    "acesa1280": "/rua/vista-geral-acesa-1280.webp",
+    "width": 2560,
+    "height": 1099,
+    "terreo": 0.805,
+    "provisoria": false
   },
-  "construcoes": [
+  "predios": [
     {
-      "id": "predio",
+      "id": "predio-1",
       "ordem": 1,
-      "tipo": "predio-residencial",
-      "rotulo": "Apartamento Brava",
-      "status": "projeto",
-      "projetoSlug": "apartamento-brava",
-      "vistaGeral": {
-        "x": 147,
-        "y": 306,
-        "w": 442,
-        "h": 765
-      },
-      "frente": {
-        "src": "/rua/frente-predio-2560.avif",
-        "width": 2560,
-        "height": 1440,
-        "ret": {
-          "x": 1382,
-          "y": 135,
-          "w": 628,
-          "h": 1124
-        },
-        "srcWebp": "/rua/frente-predio-2560.webp",
-        "src1280": "/rua/frente-predio-1280.avif",
-        "src1280Webp": "/rua/frente-predio-1280.webp",
-        "acesa": "/rua/frente-predio-acesa-2560.webp",
-        "acesa1280": "/rua/frente-predio-acesa-1280.webp"
-      },
-      "mascara": {
-        "poligono": [
-          [
-            147,
-            1071
-          ],
-          [
-            147,
-            358
-          ],
-          [
-            173,
-            358
-          ],
-          [
-            173,
-            335
-          ],
-          [
-            224,
-            335
-          ],
-          [
-            224,
-            306
-          ],
-          [
-            372,
-            306
-          ],
-          [
-            372,
-            325
-          ],
-          [
-            508,
-            325
-          ],
-          [
-            508,
-            346
-          ],
-          [
-            589,
-            346
-          ],
-          [
-            589,
-            1071
-          ]
-        ]
-      },
-      "janela": {
-        "x": 0.5413,
-        "y": 0.356,
-        "w": 0.1794,
-        "h": 0.085,
-        "perto": "/rua/perto-predio-2560.avif",
-        "pertoWebp": "/rua/perto-predio-2560.webp",
-        "perto1280": "/rua/perto-predio-1280.avif",
-        "perto1280Webp": "/rua/perto-predio-1280.webp"
-      },
+      "rotulo": "Prédio 1",
+      "andares": 15,
+      "vistaGeral": { "x": 281, "y": 288, "w": 334, "h": 705 },
+      "projetos": [],
       "provisoria": false
     },
     {
-      "id": "casa-terrea",
+      "id": "predio-2",
       "ordem": 2,
-      "tipo": "casa-terrea",
-      "rotulo": "Casa térrea",
-      "status": "em-breve",
-      "vistaGeral": {
-        "x": 592,
-        "y": 854,
-        "w": 415,
-        "h": 217
-      },
-      "frente": {
-        "src": "/rua/frente-casa-terrea-2560.avif",
-        "width": 2560,
-        "height": 1440,
-        "ret": {
-          "x": 697,
-          "y": 524,
-          "w": 1539,
-          "h": 602
-        },
-        "srcWebp": "/rua/frente-casa-terrea-2560.webp",
-        "src1280": "/rua/frente-casa-terrea-1280.avif",
-        "src1280Webp": "/rua/frente-casa-terrea-1280.webp",
-        "acesa": "/rua/frente-casa-terrea-acesa-2560.webp",
-        "acesa1280": "/rua/frente-casa-terrea-acesa-1280.webp"
-      },
-      "mascara": {
-        "poligono": [
-          [
-            592,
-            1071
-          ],
-          [
-            592,
-            883
-          ],
-          [
-            649,
-            883
-          ],
-          [
-            693,
-            854
-          ],
-          [
-            938,
-            854
-          ],
-          [
-            981,
-            883
-          ],
-          [
-            1007,
-            883
-          ],
-          [
-            1007,
-            1071
-          ]
-        ]
-      },
+      "rotulo": "Prédio 2",
+      "andares": 10,
+      "vistaGeral": { "x": 698, "y": 555, "w": 326, "h": 437 },
+      "projetos": [],
       "provisoria": false
     },
     {
-      "id": "sobrado",
+      "id": "predio-3",
       "ordem": 3,
-      "tipo": "sobrado",
-      "rotulo": "Sobrado",
-      "status": "em-breve",
-      "vistaGeral": {
-        "x": 1166,
-        "y": 735,
-        "w": 326,
-        "h": 344
-      },
+      "rotulo": "Prédio 3",
+      "andares": 22,
+      "vistaGeral": { "x": 1180, "y": 21, "w": 292, "h": 975 },
       "frente": {
-        "src": "/rua/frente-sobrado-2560.avif",
+        "src": "/rua/frente-predio-3-2560.avif",
+        "srcWebp": "/rua/frente-predio-3-2560.webp",
+        "src1280": "/rua/frente-predio-3-1280.avif",
+        "src1280Webp": "/rua/frente-predio-3-1280.webp",
+        "acesa": "/rua/frente-predio-3-acesa-2560.webp",
+        "acesa1280": "/rua/frente-predio-3-acesa-1280.webp",
         "width": 2560,
         "height": 1440,
-        "ret": {
-          "x": 1108,
-          "y": 311,
-          "w": 1001,
-          "h": 810
-        },
-        "srcWebp": "/rua/frente-sobrado-2560.webp",
-        "src1280": "/rua/frente-sobrado-1280.avif",
-        "src1280Webp": "/rua/frente-sobrado-1280.webp",
-        "acesa": "/rua/frente-sobrado-acesa-2560.webp",
-        "acesa1280": "/rua/frente-sobrado-acesa-1280.webp"
+        "ret": { "x": 1047, "y": 20, "w": 455, "h": 1370 },
+        "fachada": { "x": 0.4097, "y": 0.0106, "w": 0.1758, "h": 0.8183 },
+        "terreo": 0.847
       },
-      "mascara": {
-        "poligono": [
-          [
-            1166,
-            1079
-          ],
-          [
-            1166,
-            735
-          ],
-          [
-            1492,
-            735
-          ],
-          [
-            1492,
-            1079
-          ]
-        ]
-      },
+      "projetos": [
+        {
+          "andar": 12,
+          "slug": "apartamento-brava",
+          "comodo": "living",
+          "perto": {
+            "src": "/rua/perto-brava-2560.avif",
+            "srcWebp": "/rua/perto-brava-2560.webp",
+            "src1280": "/rua/perto-brava-1280.avif",
+            "src1280Webp": "/rua/perto-brava-1280.webp",
+            "recorte": { "x": 0.0287, "y": 0.3316, "w": 0.8804, "h": 0.5292 },
+            "trecho": { "x": 0.4097, "w": 0.11 }
+          }
+        }
+      ],
       "provisoria": false
     },
     {
-      "id": "comercial",
+      "id": "predio-4",
       "ordem": 4,
-      "tipo": "comercial",
-      "rotulo": "Estúdio comercial",
-      "status": "em-breve",
-      "vistaGeral": {
-        "x": 1631,
-        "y": 753,
-        "w": 340,
-        "h": 324
-      },
-      "frente": {
-        "src": "/rua/frente-comercial-2560.avif",
-        "width": 2560,
-        "height": 1440,
-        "ret": {
-          "x": 1179,
-          "y": 346,
-          "w": 897,
-          "h": 830
-        },
-        "srcWebp": "/rua/frente-comercial-2560.webp",
-        "src1280": "/rua/frente-comercial-1280.avif",
-        "src1280Webp": "/rua/frente-comercial-1280.webp",
-        "acesa": "/rua/frente-comercial-acesa-2560.webp",
-        "acesa1280": "/rua/frente-comercial-acesa-1280.webp"
-      },
-      "mascara": {
-        "poligono": [
-          [
-            1631,
-            1077
-          ],
-          [
-            1631,
-            753
-          ],
-          [
-            1971,
-            753
-          ],
-          [
-            1971,
-            1077
-          ]
-        ]
-      },
+      "rotulo": "Prédio 4",
+      "andares": 15,
+      "vistaGeral": { "x": 1640, "y": 258, "w": 337, "h": 734 },
+      "projetos": [],
       "provisoria": false
     },
     {
-      "id": "pergolado",
+      "id": "predio-5",
       "ordem": 5,
-      "tipo": "casa-pergolado",
-      "rotulo": "Casa com pergolado",
-      "status": "em-breve",
-      "vistaGeral": {
-        "x": 2075,
-        "y": 805,
-        "w": 433,
-        "h": 263
-      },
-      "frente": {
-        "src": "/rua/frente-pergolado-2560.avif",
-        "width": 2560,
-        "height": 1440,
-        "ret": {
-          "x": 980,
-          "y": 380,
-          "w": 1248,
-          "h": 769
-        },
-        "srcWebp": "/rua/frente-pergolado-2560.webp",
-        "src1280": "/rua/frente-pergolado-1280.avif",
-        "src1280Webp": "/rua/frente-pergolado-1280.webp",
-        "acesa": "/rua/frente-pergolado-acesa-2560.webp",
-        "acesa1280": "/rua/frente-pergolado-acesa-1280.webp"
-      },
-      "mascara": {
-        "poligono": [
-          [
-            2075,
-            1068
-          ],
-          [
-            2075,
-            843
-          ],
-          [
-            2136,
-            843
-          ],
-          [
-            2254,
-            805
-          ],
-          [
-            2381,
-            805
-          ],
-          [
-            2460,
-            846
-          ],
-          [
-            2468,
-            866
-          ],
-          [
-            2508,
-            912
-          ],
-          [
-            2508,
-            1068
-          ]
-        ]
-      },
+      "rotulo": "Prédio 5",
+      "andares": 9,
+      "vistaGeral": { "x": 2076, "y": 567, "w": 361, "h": 425 },
+      "projetos": [],
       "provisoria": false
     }
   ]

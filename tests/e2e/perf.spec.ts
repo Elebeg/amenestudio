@@ -33,7 +33,7 @@ test.describe('desempenho da home', () => {
     // o tempo em que a pré-carga da maquete pedia o chunk, parada no Brava
     await page.waitForTimeout(2500)
     await rua.locator('[data-rua-alvo]').focus()
-    await rua.locator('[data-card="predio"]').getByRole('button', { name: /Entrar no projeto/ }).click()
+    await rua.locator('[data-card="apartamento-brava"]').getByRole('button', { name: /Entrar no projeto/ }).click()
     await expect(rua).toHaveAttribute('data-explorador', 'galeria', { timeout: 30_000 })
     await expect(rua).toHaveAttribute('data-explorador-ocupado', 'false', { timeout: 30_000 })
     await Promise.all(pending)

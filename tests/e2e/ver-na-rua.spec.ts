@@ -1,8 +1,8 @@
 import { type Page } from '@playwright/test'
 import { test, expect } from './fixtures'
 
-// "Ver na rua" (nos ambientes, cena 4): a página sobe até a construção (o palco troca enquanto a rua está fora da
-// tela, sem corte) e o explorador abre no Brava, direto nas fotos.
+// "Ver na rua" (nos ambientes, cena 4): a página sobe até o prédio do Brava (o palco troca enquanto a rua está fora
+// da tela, sem corte) e o explorador abre no 12º andar, direto nas fotos.
 
 const rua = (page: Page) => page.locator('section[data-rua]')
 /** o link fica na tela presa dos ambientes: rola até o começo da cena (antes de o estúdio subir por cima) */
@@ -19,7 +19,7 @@ test.describe('ver na rua', () => {
     await expect(rua(page)).toHaveAttribute('data-hover', 'pronto', { timeout: 20_000 })
     const ver = await verNaRua(page)
     await expect.poll(() => page.evaluate(() => scrollY)).toBeGreaterThan(1000)
-    // o palco já está na construção antes de a rua voltar à tela
+    // o palco já está no prédio antes de a rua voltar à tela
     await ver.click()
     await expect(rua(page)).toHaveAttribute('data-foco', '0', { timeout: 2_000 })
     await expect(rua(page)).toHaveAttribute('data-explorador', 'galeria', { timeout: 15_000 })
@@ -62,26 +62,30 @@ test.describe('ver na rua', () => {
     await expect(rua(page)).toHaveAttribute('data-explorador', 'rua', { timeout: 15_000 })
     await expect(rua(page)).toHaveAttribute('data-explorador-ocupado', 'false', { timeout: 15_000 })
     await expect(rua(page)).toHaveAttribute('data-animando', 'false', { timeout: 10_000 })
-    // a rua não ficou presa na viagem: a seta anda para a construção seguinte
-    await page.keyboard.press('ArrowRight')
-    await expect(rua(page)).toHaveAttribute('data-foco', '1', { timeout: 10_000 })
+    // a rua não ficou presa na viagem: a seta anda (de volta à vista geral)
+    await page.keyboard.press('ArrowLeft')
+    await expect(rua(page)).toHaveAttribute('data-foco', 'geral', { timeout: 10_000 })
     await expect(page.locator('html')).not.toHaveClass(/travado/)
   })
 
-  test('com o explorador aberto, "Ver na rua" fecha e viaja (nunca um clique sem efeito)', async ({ page }) => {
+  test('com o explorador aberto, "Ver na rua" fecha e para em frente ao prédio (nunca um clique sem efeito)', async ({ page }) => {
     await page.goto('/')
     await expect(rua(page)).toHaveAttribute('data-hover', 'pronto', { timeout: 20_000 })
     // o explorador abre pelo próprio "Ver na rua"; o pedido seguinte chega com ele aberto
-    await page.evaluate(() => window.dispatchEvent(new CustomEvent('rua:ir', { detail: { construcaoId: 'predio', entrar: true }, cancelable: true })))
+    await page.evaluate(() => window.dispatchEvent(new CustomEvent('rua:ir', { detail: { projeto: 'apartamento-brava', entrar: true }, cancelable: true })))
     await expect(rua(page)).toHaveAttribute('data-explorador', 'galeria', { timeout: 15_000 })
     await expect(rua(page)).toHaveAttribute('data-explorador-ocupado', 'false', { timeout: 15_000 })
     const atendido = await page.evaluate(
-      () => !window.dispatchEvent(new CustomEvent('rua:ir', { detail: { construcaoId: 'sobrado' }, cancelable: true })),
+      () => !window.dispatchEvent(new CustomEvent('rua:ir', { detail: { projeto: 'apartamento-brava' }, cancelable: true })),
     )
     expect(atendido).toBe(true)
     await expect(rua(page)).toHaveAttribute('data-explorador', 'rua', { timeout: 15_000 })
-    await expect(rua(page)).toHaveAttribute('data-foco', '2', { timeout: 15_000 })
+    await expect(rua(page)).toHaveAttribute('data-foco', '0', { timeout: 15_000 })
+    await expect(rua(page)).toHaveAttribute('data-explorador-ocupado', 'false', { timeout: 15_000 })
     await expect(page.locator('html')).not.toHaveClass(/travado/)
+    // sem `entrar`, o foco vai para o alvo do andar (o card do Brava abre)
+    await expect(rua(page).locator('[data-rua-alvo="apartamento-brava"]')).toBeFocused()
+    await expect(rua(page).locator('[data-card="apartamento-brava"]')).toBeVisible()
   })
 
   test('com movimento reduzido vai direto (sem viagem longa) e também abre', async ({ browser }) => {

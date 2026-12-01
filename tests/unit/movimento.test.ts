@@ -118,6 +118,26 @@ describe('precarregaNoTempoLivre', () => {
     expect(await amb.tempoLivre()).toBe(false) // fila vazia: nada agendado
   })
 
+  it('só começa depois da carga da página e do primeiro gesto: as fotos de baixo não entram na carga inicial', async () => {
+    const amb = ambiente()
+    const ouvintes = new Map<string, () => void>()
+    vi.stubGlobal('document', { readyState: 'loading' })
+    vi.stubGlobal('addEventListener', (tipo: string, f: () => void) => ouvintes.set(tipo, f))
+    vi.stubGlobal('removeEventListener', () => {})
+    precarregaNoTempoLivre(['a.webp'])
+    await amb.assenta()
+    expect(amb.ociosos).toHaveLength(0) // nem pediu o tempo livre ainda
+    // a página carregou: ainda espera o primeiro gesto (ou o tempo-limite)
+    ouvintes.get('load')!()
+    await amb.assenta()
+    expect(amb.ociosos).toHaveLength(0)
+    // a pessoa rolou: a fila começa
+    ouvintes.get('wheel')!()
+    await amb.assenta()
+    await amb.tempoLivre()
+    expect(amb.criadas.map((c) => c.src)).toEqual(['a.webp'])
+  })
+
   it('pede baixa prioridade e decodificação assíncrona', async () => {
     const amb = ambiente()
     const vistas: Array<{ decoding: string; fetchPriority: string }> = []

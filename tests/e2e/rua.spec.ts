@@ -1,14 +1,18 @@
 import { type Page, type Browser } from '@playwright/test'
 import { test, expect } from './fixtures'
-import { RUA } from '../../src/content/rua'
+import { prediosDoPasseio } from '../../src/content/rua'
 
-// 01 · A rua: o passeio (setas, botões, rolagem, deslize), o hover com card e as entradas rápidas durante a
-// transição (Review Focus 1, 2 e 4).
+// 01 · A rua de prédios: o passeio (setas, botões, rolagem, deslize) só para nos prédios com projeto (hoje, o prédio
+// do meio); na frente dele, só o andar com projeto (o 12º, o Apartamento Brava) acende e mostra o card; os outros
+// andares não reagem. "Próximo" no último prédio solta a rua.
 
-const IDS = RUA.construcoes.map((c) => c.id)
-const N = IDS.length
+const PASSEIO = prediosDoPasseio()
+const N = PASSEIO.length
+const SLUG = 'apartamento-brava'
 
 const rua = (page: Page) => page.locator('section[data-rua]')
+const card = (page: Page) => rua(page).locator(`[data-card="${SLUG}"]`)
+const alvo = (page: Page) => rua(page).locator(`[data-rua-alvo="${SLUG}"]`)
 
 /** espera o passeio parar com o foco dado ('geral' ou o índice) */
 async function parado(page: Page, foco: number | 'geral') {
@@ -21,65 +25,69 @@ async function pronta(page: Page) {
   await parado(page, 'geral')
 }
 
-/** conta os eventos `rua:entrar` (a R3 abre o explorador neles) */
+/** conta os eventos `rua:entrar` (o explorador abre neles) */
 async function escutaEntrar(page: Page) {
   await page.evaluate(() => {
     const w = window as unknown as { __entrou: string[] }
     w.__entrou = []
-    document.addEventListener('rua:entrar', (e) => w.__entrou.push((e as CustomEvent).detail.construcaoId))
+    document.addEventListener('rua:entrar', (e) => w.__entrou.push((e as CustomEvent).detail.projeto))
   })
   return () => page.evaluate(() => (window as unknown as { __entrou: string[] }).__entrou)
 }
 
-/** centro da construção em foco na tela (o alvo do teclado cobre o retângulo dela) */
-async function centroDoFoco(page: Page) {
-  const box = (await rua(page).locator('button[aria-label$="entrar no projeto"], button[aria-label$="em breve"]').first().boundingBox())!
-  return { x: box.x + box.width / 2, y: box.y + box.height * 0.55 }
+/**
+ * Onde fica um andar na tela, a partir do alvo do 12º (o botão do teclado cobre exatamente a faixa dele): os
+ * andares são faixas iguais, o 1 embaixo.
+ */
+async function andar(page: Page, n: number) {
+  const box = (await alvo(page).boundingBox())!
+  return { x: box.x + box.width * 0.3, y: box.y + box.height / 2 + (12 - n) * box.height }
 }
 
-test.describe('home: a rua', () => {
-  test('título real no h1, régua com as 5 construções e "Role para caminhar"', async ({ page }) => {
+/** o topo e a base da seção da rua na tela */
+const bordas = (page: Page) => rua(page).evaluate((el) => ({ top: el.getBoundingClientRect().top, bottom: el.getBoundingClientRect().bottom }))
+
+test.describe('home: a rua de prédios', () => {
+  test('título no h1, "Role para caminhar" e, com um prédio só no passeio, a régua só com as setas', async ({ page }) => {
     await page.goto('/')
     await expect(page.locator('h1')).toHaveCount(1)
-    await expect(page.locator('h1')).toContainText('Uma rua, um projeto em cada casa.')
-    const regua = page.getByRole('navigation', { name: 'Caminhar pela rua' })
-    await expect(regua.locator('ol button')).toHaveCount(N)
     await expect(rua(page).getByText('Role para caminhar')).toBeVisible()
     await expect(rua(page).locator('img').first()).toHaveAttribute('fetchpriority', 'high')
+    const regua = page.getByRole('navigation', { name: 'Caminhar pela rua' })
+    await expect(regua.locator('ol')).toHaveCount(N > 1 ? 1 : 0)
+    await expect(regua.getByRole('button', { name: 'Próximo prédio' })).toBeVisible()
+    // nada de "Em breve" em lugar nenhum
+    await expect(rua(page)).not.toContainText(/em breve/i)
   })
 
-  test('setas do teclado andam da 1ª à 5ª construção e voltam à vista geral', async ({ page }) => {
+  test('a seta para a direita leva ao prédio 3; outra seta solta a rua e a página segue para as cenas', async ({ page }) => {
     await page.goto('/')
     await pronta(page)
-    for (let i = 0; i < N; i++) {
-      await page.keyboard.press('ArrowRight')
-      await parado(page, i)
-      await expect(page.getByRole('navigation', { name: 'Caminhar pela rua' }).locator('ol button').nth(i)).toHaveAttribute('aria-current', 'step')
-    }
-    // na última, seguir não faz nada
     await page.keyboard.press('ArrowRight')
-    await page.waitForTimeout(200)
-    await parado(page, N - 1)
-    for (let i = N - 2; i >= 0; i--) {
-      await page.keyboard.press('ArrowLeft')
-      await parado(page, i)
-    }
+    await parado(page, 0)
+    // a esquerda volta à vista geral, e a direita de novo ao prédio
     await page.keyboard.press('ArrowLeft')
+    await parado(page, 'geral')
+    await page.keyboard.press('ArrowRight')
+    await parado(page, 0)
+    // no último prédio do passeio: a rua solta (a página rola até o fim dela)
+    await page.keyboard.press('ArrowRight')
+    await expect.poll(async () => (await bordas(page)).bottom, { timeout: 10_000 }).toBeLessThanOrEqual(2)
+    await expect(rua(page)).toHaveAttribute('data-foco', '0')
+    await expect(page.locator('html')).not.toHaveClass(/travado/)
+  })
+
+  test('os botões ‹ › andam pela rua', async ({ page }) => {
+    await page.goto('/')
+    await pronta(page)
+    await page.getByRole('button', { name: 'Próximo prédio' }).click()
+    await parado(page, 0)
+    await expect(page.getByRole('button', { name: 'Seguir para a página' })).toBeVisible()
+    await page.getByRole('button', { name: 'Voltar à vista geral' }).click()
     await parado(page, 'geral')
   })
 
-  test('os botões ‹ › e a régua andam pela rua', async ({ page }) => {
-    await page.goto('/')
-    await pronta(page)
-    await page.getByRole('button', { name: 'Próxima construção' }).click()
-    await parado(page, 0)
-    await page.getByRole('navigation', { name: 'Caminhar pela rua' }).locator('ol button').nth(3).click()
-    await parado(page, 3)
-    await page.getByRole('button', { name: 'Construção anterior' }).click()
-    await parado(page, 2)
-  })
-
-  test('rolar anda pela rua; rolagem forte durante a transição não pula construções (Review Focus 1)', async ({ page }) => {
+  test('rolar anda pela rua; rolagem forte durante a transição não pula nada (Review Focus 1)', async ({ page }) => {
     await page.goto('/')
     await pronta(page)
     // registra cada mudança de (foco, animando) da seção
@@ -92,13 +100,12 @@ test.describe('home: a rua', () => {
       })
     })
     const passos = () => page.evaluate(() => (window as unknown as { __passos: string[] }).__passos)
-    const box = (await rua(page).boundingBox())!
-    await page.mouse.move(box.width / 2, 300)
+    // o ponteiro fora do prédio do passeio (o hover na vista geral também atualiza a seção)
+    await page.mouse.move(40, 300)
     await page.mouse.wheel(0, 160)
     await expect(rua(page)).toHaveAttribute('data-animando', 'true', { timeout: 5_000 })
     await expect(rua(page)).toHaveAttribute('data-foco', '0')
     // a transição está rodando: tudo isto tem de ser descartado
-    // (só no começo dela: uma seta ou um entalhe de roda depois do fim, com a roda quieta, é um gesto novo e anda)
     const inicio = Date.now()
     for (let k = 0; k < 4; k++) {
       if (Date.now() - inicio > 600 || (await rua(page).getAttribute('data-animando')) !== 'true') break
@@ -109,21 +116,18 @@ test.describe('home: a rua', () => {
     await parado(page, 0)
     await page.waitForTimeout(600)
     const p = await passos()
-    // a primeira transição terminou na 1ª construção, sem ser desviada pelas entradas do meio
+    // a primeira transição terminou no prédio, sem ser desviada pelas entradas do meio
     expect(p.find((x) => x.endsWith(':false'))).toBe('0:false')
-    // e nenhuma construção foi pulada: o foco só muda de uma em uma
     const focos = p.map((x) => x.split(':')[0]).map((f) => (f === 'geral' ? -1 : Number(f)))
     for (let k = 1; k < focos.length; k++) expect(Math.abs(focos[k] - focos[k - 1])).toBeLessThanOrEqual(1)
-    await parado(page, 0)
-    // e rolar de volta, da primeira, leva à vista geral
+    // e rolar de volta leva à vista geral
     await page.mouse.wheel(0, -160)
     await parado(page, 'geral')
   })
 
-  test('inércia do trackpad: um gesto só anda uma construção, mesmo com a inércia passando do fim da transição', async ({ page }) => {
+  test('inércia do trackpad: um gesto só anda um passo, mesmo com a inércia passando do fim da transição', async ({ page }) => {
     await page.goto('/')
     await pronta(page)
-    // um gesto de trackpad: começa forte e decai por ~2,6 s (passa do fim da transição), sem pausa entre eventos
     await page.evaluate(
       () =>
         new Promise<void>((fim) => {
@@ -143,63 +147,56 @@ test.describe('home: a rua', () => {
     await parado(page, 0)
   })
 
-  test('hover na construção em foco: luz, contorno e card com "Entrar no projeto"; o clique entra', async ({ page }) => {
+  test('hover: o 12º andar acende com o card do Apartamento Brava; o 5º não reage; o clique entra', async ({ page }) => {
     await page.goto('/')
     await pronta(page)
     const entrou = await escutaEntrar(page)
     await page.keyboard.press('ArrowRight')
     await parado(page, 0)
-    const c = await centroDoFoco(page)
-    await page.mouse.move(c.x, c.y)
-    const card = rua(page).locator(`[data-card="${IDS[0]}"]`)
-    await expect(card).toBeVisible()
-    await expect(card).toContainText('Apartamento')
-    await expect(card).toContainText('Apartamento Brava')
-    await expect(card.getByRole('button', { name: /Entrar no projeto/ })).toBeVisible()
-    await page.mouse.click(c.x, c.y)
-    await expect.poll(entrou).toEqual([IDS[0]])
-    // o explorador abre (R3); Esc volta à rua com o card aberto e o foco em "Entrar no projeto"
+    // o convite: o andar com projeto aceso de leve, sem nada apontado
+    await expect
+      .poll(() => rua(page).locator('[data-convite]').evaluate((c) => Number(getComputedStyle(c).opacity)), { timeout: 5_000 })
+      .toBeGreaterThan(0.3)
+    // outro andar do mesmo prédio: nada
+    const quinto = await andar(page, 5)
+    await page.mouse.move(quinto.x, quinto.y)
+    await page.waitForTimeout(500)
+    await expect(card(page)).toBeHidden()
+    await page.mouse.click(quinto.x, quinto.y)
+    await page.waitForTimeout(300)
+    expect(await entrou()).toEqual([])
+    // o 12º: o card com tipo, nome e "Entrar no projeto"
+    const doze = await andar(page, 12)
+    await page.mouse.move(doze.x, doze.y)
+    await expect(card(page)).toBeVisible()
+    await expect(card(page)).toContainText('12º andar')
+    await expect(card(page)).toContainText('Apartamento')
+    await expect(card(page)).toContainText('Apartamento Brava')
+    await expect(card(page).getByRole('button', { name: /Entrar no projeto/ })).toBeVisible()
+    await page.mouse.click(doze.x, doze.y)
+    await expect.poll(entrou).toEqual([SLUG])
+    // entrar leva à galeria; Esc volta à rua com o card aberto
     await expect(rua(page)).toHaveAttribute('data-explorador', 'galeria', { timeout: 15_000 })
     await expect(rua(page)).toHaveAttribute('data-explorador-ocupado', 'false', { timeout: 15_000 })
     await page.keyboard.press('Escape')
     await expect(rua(page)).toHaveAttribute('data-explorador', 'rua', { timeout: 15_000 })
     await expect(rua(page)).toHaveAttribute('data-explorador-ocupado', 'false', { timeout: 15_000 })
     // o botão do card também entra
-    await card.getByRole('button', { name: /Entrar no projeto/ }).click()
-    await expect.poll(entrou).toEqual([IDS[0], IDS[0]])
+    await card(page).getByRole('button', { name: /Entrar no projeto/ }).click()
+    await expect.poll(entrou).toEqual([SLUG, SLUG])
   })
 
-  test('"Em breve": card sem botão e o clique não abre nada (Review Focus 2)', async ({ page }) => {
-    await page.goto('/')
-    await pronta(page)
-    const entrou = await escutaEntrar(page)
-    await page.getByRole('navigation', { name: 'Caminhar pela rua' }).locator('ol button').nth(2).click()
-    await parado(page, 2)
-    const c = await centroDoFoco(page)
-    await page.mouse.move(c.x, c.y)
-    const card = rua(page).locator(`[data-card="${IDS[2]}"]`)
-    await expect(card).toBeVisible()
-    await expect(card).toContainText('Em breve')
-    await expect(card.getByRole('button')).toHaveCount(0)
-    const url = page.url()
-    await page.mouse.click(c.x, c.y)
-    await page.waitForTimeout(400)
-    expect(await entrou()).toEqual([])
-    expect(page.url()).toBe(url)
-    await parado(page, 2)
-  })
-
-  test('teclado: Tab chega à construção em foco, mostra o card e Enter entra', async ({ page }) => {
+  test('teclado: o Tab chega ao andar com projeto, mostra o card e Enter entra', async ({ page }) => {
     await page.goto('/')
     await pronta(page)
     const entrou = await escutaEntrar(page)
     await page.keyboard.press('ArrowRight')
     await parado(page, 0)
-    const alvo = rua(page).getByRole('button', { name: /entrar no projeto$/ })
-    await alvo.focus()
-    await expect(rua(page).locator(`[data-card="${IDS[0]}"]`)).toBeVisible()
+    await expect(alvo(page)).toHaveAccessibleName(/Apartamento Brava, 12º andar: entrar no projeto/)
+    await alvo(page).focus()
+    await expect(card(page)).toBeVisible()
     await page.keyboard.press('Enter')
-    await expect.poll(entrou).toEqual([IDS[0]])
+    await expect.poll(entrou).toEqual([SLUG])
   })
 
   test('teclado: Tab do alvo ao "Entrar no projeto" mantém o card aberto e o foco no botão', async ({ page }) => {
@@ -207,47 +204,45 @@ test.describe('home: a rua', () => {
     await pronta(page)
     await page.keyboard.press('ArrowRight')
     await parado(page, 0)
-    await rua(page).getByRole('button', { name: /entrar no projeto$/ }).focus()
-    const card = rua(page).locator(`[data-card="${IDS[0]}"]`)
-    await expect(card).toBeVisible()
+    await alvo(page).focus()
+    await expect(card(page)).toBeVisible()
     await page.keyboard.press('Tab')
-    const botao = card.getByRole('button', { name: /Entrar no projeto/ })
+    const botao = card(page).getByRole('button', { name: /Entrar no projeto/ })
     await expect(botao).toBeFocused()
     await page.waitForTimeout(500)
     await expect(botao).toBeVisible()
     await expect(botao).toBeFocused()
   })
 
-  test('sem a frente de uma construção, o passeio para no recorte da vista geral (Review Focus 5)', async ({ page }) => {
-    await page.route('**/rua/frente-sobrado-*', (r) => r.abort())
+  test('sem a frente, o passeio para no recorte da vista geral e o andar ainda responde (Review Focus 5)', async ({ page }) => {
+    await page.route('**/rua/frente-predio-3-*', (r) => r.abort())
     await page.goto('/')
     await pronta(page)
-    await page.getByRole('navigation', { name: 'Caminhar pela rua' }).locator('ol button').nth(2).click()
-    await parado(page, 2)
+    await page.keyboard.press('ArrowRight')
+    await parado(page, 0)
     // a pintura (canvas) segura o recorte da vista geral no lugar da frente
     await expect(rua(page).locator('canvas').first()).toHaveCSS('visibility', 'visible')
-    const c = await centroDoFoco(page)
-    await page.mouse.move(c.x, c.y)
-    await expect(rua(page).locator(`[data-card="${IDS[2]}"]`)).toBeVisible()
-    // e segue andando
-    await page.keyboard.press('ArrowRight')
-    await parado(page, 3)
+    const doze = await andar(page, 12)
+    await page.mouse.move(doze.x, doze.y)
+    await expect(card(page)).toBeVisible()
+    // e volta à vista geral
+    await page.keyboard.press('ArrowLeft')
+    await parado(page, 'geral')
     await expect(rua(page).locator('canvas').first()).toHaveCSS('visibility', 'hidden')
   })
 
   test('a frente que chega depois da espera entra por dissolve no repouso', async ({ page }) => {
-    await page.route('**/rua/frente-sobrado-*', async (r) => {
+    await page.route('**/rua/frente-predio-3-*', async (r) => {
       await new Promise((ok) => setTimeout(ok, 2500))
       await r.continue()
     })
     await page.goto('/')
     await pronta(page)
-    await page.getByRole('navigation', { name: 'Caminhar pela rua' }).locator('ol button').nth(2).click()
-    await parado(page, 2)
-    // parou no recorte da vista geral (canvas) e, quando a frente chega, ela toma o lugar
+    await page.keyboard.press('ArrowRight')
+    await parado(page, 0)
     await expect(rua(page).locator('canvas').first()).toHaveCSS('visibility', 'visible')
     await expect(rua(page).locator('canvas').first()).toHaveCSS('visibility', 'hidden', { timeout: 8_000 })
-    await expect(rua(page).locator('img[alt="Fachada: Sobrado"]')).toBeVisible()
+    await expect(rua(page).locator('img[alt="Fachada: Prédio 3"]')).toBeVisible()
   })
 
   test('movimento reduzido: só fades, e o passeio funciona igual', async ({ browser }) => {
@@ -265,10 +260,13 @@ test.describe('home: a rua', () => {
     await parado(page, 0)
     // nenhum quadro pintado no canvas: a frente entrou por fade, no lugar
     await expect(rua(page).locator('canvas').first()).toHaveCSS('visibility', 'hidden')
-    await page.keyboard.press('ArrowRight')
-    await parado(page, 1)
     await page.keyboard.press('Escape')
     await parado(page, 'geral')
+    // e a rua solta direto, sem viagem
+    await page.keyboard.press('ArrowRight')
+    await parado(page, 0)
+    await page.keyboard.press('ArrowRight')
+    await expect.poll(async () => (await bordas(page)).bottom, { timeout: 5_000 }).toBeLessThanOrEqual(2)
     await ctx.close()
   })
 })
@@ -291,30 +289,33 @@ async function abre(page: Page) {
 }
 
 test.describe('home: a rua no celular', () => {
-  test('390px sem rolagem horizontal, na vista geral e numa construção', async ({ browser }) => {
+  test('390px sem rolagem horizontal, na vista geral e no prédio', async ({ browser }) => {
     const { ctx, page } = await contextoDeToque(browser)
     await abre(page)
     const sobra = () => page.evaluate(() => document.documentElement.scrollWidth - window.innerWidth)
     expect(await sobra()).toBeLessThanOrEqual(0)
-    await page.getByRole('button', { name: 'Próxima construção' }).tap()
+    await page.getByRole('button', { name: 'Próximo prédio' }).tap()
     await parado(page, 0)
     expect(await sobra()).toBeLessThanOrEqual(0)
     await ctx.close()
   })
 
-  test('1º toque mostra o card, o 2º entra (Review Focus 4)', async ({ browser }) => {
+  test('1º toque no 12º andar mostra o card, o 2º entra; o toque em outro andar não faz nada (Review Focus 4)', async ({ browser }) => {
     const { ctx, page } = await contextoDeToque(browser)
     await abre(page)
     const entrou = await escutaEntrar(page)
-    await page.getByRole('button', { name: 'Próxima construção' }).tap()
+    await page.getByRole('button', { name: 'Próximo prédio' }).tap()
     await parado(page, 0)
-    const c = await centroDoFoco(page)
-    const card = rua(page).locator(`[data-card="${IDS[0]}"]`)
-    await page.touchscreen.tap(c.x, c.y)
-    await expect(card).toBeVisible()
+    const quinto = await andar(page, 5)
+    await page.touchscreen.tap(quinto.x, quinto.y)
+    await page.waitForTimeout(400)
+    await expect(card(page)).toBeHidden()
+    const doze = await andar(page, 12)
+    await page.touchscreen.tap(doze.x, doze.y)
+    await expect(card(page)).toBeVisible()
     expect(await entrou()).toEqual([])
-    await page.touchscreen.tap(c.x, c.y)
-    await expect.poll(entrou).toEqual([IDS[0]])
+    await page.touchscreen.tap(doze.x, doze.y)
+    await expect.poll(entrou).toEqual([SLUG])
     await ctx.close()
   })
 
@@ -331,11 +332,9 @@ test.describe('home: a rua no celular', () => {
       }, dx)
     await desliza(-160)
     await parado(page, 0)
-    await desliza(-160)
-    await parado(page, 1)
     await desliza(160)
-    await parado(page, 0)
-    // a rolagem só assenta no passo da construção (não sai da rua)
+    await parado(page, 'geral')
+    // a rolagem só assenta no passo do prédio (não sai da rua)
     const depois = await page.evaluate(() => window.scrollY)
     const curso = await rua(page).evaluate((el) => el.getBoundingClientRect().height - window.innerHeight)
     expect(depois - antes).toBeLessThan(curso)

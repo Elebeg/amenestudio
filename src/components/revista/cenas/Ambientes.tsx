@@ -1,5 +1,5 @@
 import { getPhoto, getProject } from '@/content/projetos'
-import { itensDaRua } from '@/components/rua/itens'
+import { predioDoProjeto } from '@/content/rua'
 import { AmbientesAbas, type Comodo } from './AmbientesAbas'
 
 const SLUG = 'apartamento-brava'
@@ -20,6 +20,7 @@ export function Ambientes() {
       foto: { src: f.src, width: f.width, height: f.height, blurDataURL: f.blurDataURL, alt: `${r.nome} do ${projeto.nome}` },
     }
   })
-  const brava = itensDaRua().find((it) => it.projeto?.slug === SLUG)
-  return <AmbientesAbas projeto={{ nome: projeto.nome, href: `/projetos/${SLUG}`, construcaoId: brava?.id ?? null }} comodos={comodos} />
+  // "Ver na rua" só quando o projeto está num andar da rua
+  const naRua = predioDoProjeto(SLUG) ? SLUG : null
+  return <AmbientesAbas projeto={{ nome: projeto.nome, href: `/projetos/${SLUG}`, naRua }} comodos={comodos} />
 }

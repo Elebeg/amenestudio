@@ -128,23 +128,6 @@
   border-color: var(--off);
 }
 
-.botaoCheio {
-  border-color: var(--off);
-  background: var(--off);
-  color: var(--tinta);
-}
-
-.botaoCheio:hover {
-  background: #fff;
-}
-
-.botaoVidro {
-  background: rgba(7, 11, 17, 0.74);
-  border-color: var(--fio);
-  -webkit-backdrop-filter: blur(10px);
-  backdrop-filter: blur(10px);
-}
-
 .botao:focus-visible,
 .setaFoto:focus-visible,
 .abas button:focus-visible {
@@ -253,11 +236,6 @@
   gap: 8px;
 }
 
-.galeriaNav .botao {
-  height: 44px;
-  padding: 0 20px;
-}
-
 .setaFoto {
   display: inline-flex;
   align-items: center;
@@ -292,7 +270,8 @@
 }
 
 .abas button {
-  height: 40px;
+  /* 44 px: a altura mínima de um alvo de toque */
+  height: 44px;
   padding: 0 16px;
   border: 1px solid var(--fio);
   background: rgba(7, 11, 17, 0.74);
@@ -320,16 +299,12 @@
   border-color: var(--off);
 }
 
-/* pressionado: a resposta aparece no quadro do toque, antes de a transição começar (a ida não anima; a volta sim).
+/* pressionado: a resposta aparece no quadro do toque, antes de a transição começar.
    Só cor: a área de toque não encolhe com o dedo apertado */
 .botao:active {
   border-color: var(--off);
   background-color: rgba(239, 235, 229, 0.2);
   transition-duration: 0s;
-}
-
-.botaoCheio:active {
-  background-color: #ddd6cc;
 }
 
 .setaFoto:active,
