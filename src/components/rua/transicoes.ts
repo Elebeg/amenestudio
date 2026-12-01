@@ -75,7 +75,7 @@ const pertoPx = (recorte: Ret, pw: number, ph: number): Ret => ({
 })
 
 /** a imagem de perto parada: cobre a tela (centrada) */
-export const quadroPerto = (pw: number, ph: number, vp: Vista): Quadro => cobre(pw, ph, vp, 0.5, 0.5)
+const quadroPerto = (pw: number, ph: number, vp: Vista): Quadro => cobre(pw, ph, vp, 0.5, 0.5)
 
 /**
  * Fim do zoom: a frente no quadro em que o alvo (o andar, px da frente) coincide com o mesmo andar na imagem de

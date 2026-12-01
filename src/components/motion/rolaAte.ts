@@ -34,10 +34,10 @@ const PX_POR_SEGUNDO = 2400
 const ESPERA_TRAVA_MS = 2500 // teto da espera pelo fim de um passo da rua (html.travado)
 
 /** easeOutCubic */
-export const curvaRolagem = (t: number) => 1 - Math.pow(1 - t, 3)
+const curvaRolagem = (t: number) => 1 - Math.pow(1 - t, 3)
 
 /** a duração da rolagem para a distância (px): proporcional, entre 0,6 e 1,6 s */
-export const duracaoRolagem = (distancia: number) =>
+const duracaoRolagem = (distancia: number) =>
   Math.min(DURACAO_MAX, Math.max(DURACAO_MIN, Math.abs(distancia) / PX_POR_SEGUNDO))
 
 // o Lenis da página (posto pelo SmoothScroll; undefined sob movimento reduzido, quando ele é destruído)

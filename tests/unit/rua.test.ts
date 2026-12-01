@@ -1,13 +1,13 @@
 import { existsSync } from 'node:fs'
 import { join } from 'node:path'
 import { describe, it, expect } from 'vitest'
-import { RUA, andaresDe, getPredio, predioDoProjeto, prediosDoPasseio, provisorias } from '@/content/rua'
+import { RUA, andaresDe, predioDoProjeto, prediosDoPasseio, provisorias } from '@/content/rua'
 import { ruaSchema } from '@/content/rua/schema'
 import dados from '@/content/rua/dados.json'
 import { getProject } from '@/content/projetos'
 
 const { width: W, height: H } = RUA.vistaGeral
-const predio3 = getPredio('predio-3')!
+const predio3 = RUA.predios.find((p) => p.id === 'predio-3')!
 
 describe('rua de prédios: dados', () => {
   it('5 prédios na ordem, com 15, 10, 22, 15 e 9 andares', () => {
@@ -21,7 +21,6 @@ describe('rua de prédios: dados', () => {
     expect(r.predio.id).toBe('predio-3')
     expect(r.andar).toBe(12)
     expect(predioDoProjeto('nao-existe')).toBeUndefined()
-    expect(getPredio('nada')).toBeUndefined()
   })
 
   it('andaresDe(prédio 3): 22 faixas sem sobreposição que cobrem a fachada, o 1 embaixo', () => {

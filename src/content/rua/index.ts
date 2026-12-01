@@ -3,10 +3,6 @@ import { ruaSchema, type Predio, type RetanguloFracao, type Rua } from './schema
 
 export const RUA: Rua = ruaSchema.parse(dados)
 
-export function getPredio(id: string): Predio | undefined {
-  return RUA.predios.find((p) => p.id === id)
-}
-
 /**
  * Os andares do prédio, na frente (fração da imagem da frente): faixas horizontais iguais dentro de `fachada`, o 1
  * embaixo. Sem frente, nenhum.
