@@ -14,6 +14,8 @@ export type FrenteRua = {
   acesa1280: string
   width: number
   height: number
+  /** a largura do original (px): a de 2560 é ampliada dele */
+  origem: number | null
   /** o prédio na frente (px), o mesmo retângulo de `vistaGeral` na vista geral */
   ret: Ret
 }
@@ -138,6 +140,7 @@ export function itensDaRua(): ItemRua[] {
         src1280Webp: f.src1280Webp,
         acesa: f.acesa,
         acesa1280: f.acesa1280,
+        origem: f.origem ?? null,
         width: f.width,
         height: f.height,
         ret: f.ret,

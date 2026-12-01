@@ -2,8 +2,11 @@ import { describe, it, expect } from 'vitest'
 import {
   EXPLORADOR_INICIAL,
   exploradorReducer,
+  LIMITE_AMPLIACAO,
   mergulha,
   pertoNaFrente,
+  progressoDoDissolve,
+  tempoDaCurva,
   quadroJanela,
   quadroJanelaSemPerto,
   type ExploradorEstado,
@@ -133,5 +136,44 @@ describe('dados do projeto na rua', () => {
     expect(brava.comodos[0].id).not.toBe('living')
     // sem nulos e sem "A definir"
     expect(brava.detalhes.every((d) => d && !/a definir/i.test(d))).toBe(true)
+  })
+})
+
+describe('progressoDoDissolve: a troca da fachada pela imagem de perto antes de ela serrilhar', () => {
+  // a largura desenhada em u, com a escala interpolada em log (palco.ts: interpola)
+  const largura = (w0: number, w1: number, u: number) => w0 * (w1 / w0) ** u
+
+  it('devolve o progresso em que a fachada chega a 1,25 px do dispositivo por px do original', () => {
+    // a frente de 2560 (original de 1672) desenhada de ~1180 px CSS até ~11600 px CSS, numa tela de densidade 1
+    const u = progressoDoDissolve(1672, 1180, 11600, 1)
+    expect(u).toBeGreaterThan(0)
+    expect(u).toBeLessThan(0.5)
+    expect((largura(1180, 11600, u) * 1) / 1672).toBeCloseTo(LIMITE_AMPLIACAO, 6)
+  })
+
+  it('numa tela de densidade 2 a troca vem antes', () => {
+    const u1 = progressoDoDissolve(1672, 600, 11600, 1)
+    const u2 = progressoDoDissolve(1672, 600, 11600, 2)
+    expect(u2).toBeLessThan(u1)
+    expect((largura(600, 11600, u2) * 2) / 1672).toBeCloseTo(LIMITE_AMPLIACAO, 6)
+  })
+
+  it('já além do limite no começo: 0; nunca chega a ele: 1; dados inválidos: 1', () => {
+    expect(progressoDoDissolve(1672, 2400, 11600, 1)).toBe(0)
+    expect(progressoDoDissolve(1672, 400, 1800, 1)).toBe(1)
+    expect(progressoDoDissolve(0, 400, 1800, 1)).toBe(1)
+    expect(progressoDoDissolve(1672, 400, 1800, 0)).toBe(1)
+  })
+
+  it('o limite pode ser outro', () => {
+    const u = progressoDoDissolve(1000, 500, 8000, 1, 2)
+    expect(largura(500, 8000, u) / 1000).toBeCloseTo(2, 6)
+  })
+
+  it('tempoDaCurva inverte uma curva crescente', () => {
+    const quad = (t: number) => t * t
+    expect(tempoDaCurva(quad, 0.25)).toBeCloseTo(0.5, 6)
+    const p3 = (t: number) => (t < 0.5 ? 4 * t ** 3 : 1 - (-2 * t + 2) ** 3 / 2)
+    expect(p3(tempoDaCurva(p3, 0.3))).toBeCloseTo(0.3, 6)
   })
 })

@@ -43,6 +43,7 @@
         "src1280Webp": "/rua/frente-predio-3-1280.webp",
         "acesa": "/rua/frente-predio-3-acesa-2560.webp",
         "acesa1280": "/rua/frente-predio-3-acesa-1280.webp",
+        "origem": 1672,
         "width": 2560,
         "height": 1440,
         "ret": { "x": 1047, "y": 20, "w": 455, "h": 1370 },

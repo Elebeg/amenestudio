@@ -24,6 +24,8 @@ const imagem = z.object({
   acesa: z.string(),
   acesa1280: z.string(),
   terreo: unidade,
+  /** a largura (px) do original de onde a imagem saiu: a de 2560 é ampliada dele (o zoom de entrada não passa disso) */
+  origem: z.number().positive().optional(),
 })
 
 /** a imagem de perto de um projeto: o fim do zoom de entrada */
