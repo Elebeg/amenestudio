@@ -91,6 +91,15 @@ test('o endereço antigo (apartamento-pedra) redireciona de forma permanente par
   await expect(page.locator('h1')).toHaveText('Apartamento Brava')
 })
 
+test('as fotos do endereço antigo (apartamento-pedra) redirecionam de forma permanente para as do Brava', async ({ request }) => {
+  const res = await request.get('/projetos/apartamento-pedra/IMG_4736.webp', { maxRedirects: 0 })
+  expect(res.status()).toBe(308)
+  expect(res.headers()['location']).toMatch(/\/projetos\/apartamento-brava\/IMG_4736\.webp$/)
+  const foto = await request.get('/projetos/apartamento-pedra/IMG_4736.webp')
+  expect(foto.status()).toBe(200)
+  expect(foto.headers()['content-type']).toContain('image/webp')
+})
+
 // Menu e âncoras rolam até a seção (rolaAte, pelo Lenis) e a rua não anda no caminho: nada de passeio nem de troca
 // de prédio por causa da rolagem automática (Review Focus 2). Com movimento reduzido, o salto é direto.
 test.describe('menu e âncoras rolam até a seção', () => {
