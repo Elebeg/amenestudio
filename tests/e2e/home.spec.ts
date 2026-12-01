@@ -126,7 +126,7 @@ test.describe('home: seções institucionais', () => {
     await ctx.close()
   })
 
-  test('celular: Menu, Contato e as marcas da régua têm alvo de toque de 44 px', async ({ browser }) => {
+  test('celular: Menu, Contato e as setas da régua têm alvo de toque de 44 px; sem marcas com um prédio só', async ({ browser }) => {
     const ctx = await browser.newContext({ viewport: { width: 375, height: 812 } })
     const page = await ctx.newPage()
     await page.addInitScript(() => sessionStorage.setItem('amene:intro-seen', '1'))
@@ -149,9 +149,11 @@ test.describe('home: seções institucionais', () => {
     for (const sel of ['[data-site-header] button[aria-controls]', '[data-site-header] nav > ul a[href="/#contato"]']) {
       for (const t of await alvo(sel)) expect(t.h, sel).toBeGreaterThanOrEqual(44)
     }
-    const marcas = await alvo('[data-rua-regua] ol button')
-    expect(marcas.length).toBeGreaterThan(0)
-    for (const t of marcas) {
+    // com um prédio só no passeio, a régua não tem marcas: ficam as duas setas, cada uma com alvo de 44 px
+    await expect(page.locator('[data-rua-regua] ol button')).toHaveCount(0)
+    const setas = await alvo('[data-rua-regua] > button')
+    expect(setas.length).toBe(2)
+    for (const t of setas) {
       expect(t.w).toBeGreaterThanOrEqual(44)
       expect(t.h).toBeGreaterThanOrEqual(44)
     }

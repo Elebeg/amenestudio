@@ -43,6 +43,7 @@ import {
   type PasseioEvento,
 } from './passeio'
 import { geralParaFrente, retEm, retNaGeral } from './hover'
+import { ATRIBUTO_ROLAGEM, EVENTO_FIM, EVENTO_INICIO } from '@/components/motion/rolaAte'
 
 export type LenisMin = {
   stop(): void
@@ -474,6 +475,8 @@ export function criaMotor(refs: MotorRefs, op: MotorOpcoes) {
     cabecalho()
     // "Ver na rua" (levaPara): a página sobe até o prédio já posto no palco; nada anda no caminho
     if (levando) return
+    // o menu ou uma âncora rolando a página (rolaAte): a rua não anda no caminho; acompanha no fim (aoFimDaRolagem)
+    if (html.hasAttribute(ATRIBUTO_ROLAGEM)) return
     // explorador aberto: a página fica onde estava (a barra de rolagem do desktop não tira o palco do lugar)
     if (aberto) {
       if (Math.abs(scrollY - yAberto) > 1) scrollTo({ top: yAberto, behavior: 'instant' as ScrollBehavior })
@@ -492,6 +495,24 @@ export function criaMotor(refs: MotorRefs, op: MotorOpcoes) {
     }
     const d = destinoDaRolagem(atual, alvo, N)
     if (d !== null) despacha(eventoDaPosicao(d))
+  }
+
+  // ---------- a rolagem do menu e das âncoras (rolaAte) ----------
+  /** antes de rolar: um passo em curso vai direto ao fim (a página travada não rola) e uma viagem sai */
+  function aoInicioDaRolagem() {
+    if (!vivo || aberto) return
+    soltaViagem()
+    terminaPasso()
+  }
+  /** no fim: a rua fica no estado da posição, sem animar; parada dentro da rua, a rolagem assenta no passo */
+  function aoFimDaRolagem(e: Event) {
+    if (!vivo || aberto || levando || estado.animando || travado) return
+    cabecalho()
+    const interrompida = (e as CustomEvent<{ interrompida?: boolean }>).detail?.interrompida === true
+    const l = leitura()
+    const p = Math.round(l.prog * N)
+    if (p !== posicao(estado.foco)) salta(p === 0 ? null : p - 1)
+    if (!interrompida && !l.fora) sincroniza()
   }
 
   // ---------- passeio ----------
@@ -1044,6 +1065,8 @@ export function criaMotor(refs: MotorRefs, op: MotorOpcoes) {
   addEventListener('wheel', filtraRoda, { capture: true, passive: false, signal: ctl.signal })
   addEventListener('keydown', aoTeclar, sinal)
   addEventListener('scroll', aoRolar, { passive: true, signal: ctl.signal })
+  addEventListener(EVENTO_INICIO, aoInicioDaRolagem, sinal)
+  addEventListener(EVENTO_FIM, aoFimDaRolagem, sinal)
   addEventListener('resize', aoRedimensionar, sinal)
 
   // ---------- "Ver na rua" (R4): da lista de projetos, a página sobe e para em frente ao prédio ----------

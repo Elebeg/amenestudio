@@ -93,3 +93,136 @@ test('o endereço antigo (apartamento-pedra) redireciona de forma permanente par
   await expect(page).toHaveURL(/\/projetos\/apartamento-brava$/)
   await expect(page.locator('h1')).toHaveText('Apartamento Brava')
 })
+
+// Menu e âncoras rolam até a seção (rolaAte, pelo Lenis) e a rua não anda no caminho: nada de passeio nem de troca
+// de prédio por causa da rolagem automática (Review Focus 2). Com movimento reduzido, o salto é direto.
+test.describe('menu e âncoras rolam até a seção', () => {
+  const rua = (page: Page) => page.locator('section[data-rua]')
+  const contatoNoTopo = (page: Page) => page.locator('[data-site-header] nav > ul').getByRole('link', { name: 'Contato' })
+
+  type Quadro = { t: number; y: number; explorador: string | null }
+  type Mudanca = { t: number; y: number; nome: string; valor: string | null }
+  type Registro = { y0: number; t0: number; amostras: number[]; quadros: Quadro[]; mudancas: Mudanca[]; focoInicial: string | null }
+
+  /** grava a rolagem a partir do próximo clique: amostras aos 100, 200 e 300 ms, cada quadro e cada mudança da rua */
+  const gravaRolagem = (page: Page, amostrasMs = [100, 200, 300]) =>
+    page.evaluate((amostrasMs) => {
+      const sec = document.querySelector('section[data-rua]')!
+      const reg: Registro = { y0: scrollY, t0: 0, amostras: [], quadros: [], mudancas: [], focoInicial: sec.getAttribute('data-foco') }
+      ;(window as unknown as { __rolagem: Registro }).__rolagem = reg
+      addEventListener(
+        'click',
+        () => {
+          reg.t0 = performance.now()
+          for (const ms of amostrasMs) setTimeout(() => reg.amostras.push(scrollY), ms)
+        },
+        { capture: true, once: true },
+      )
+      new MutationObserver((ms) => {
+        for (const m of ms)
+          reg.mudancas.push({ t: performance.now(), y: scrollY, nome: m.attributeName!, valor: sec.getAttribute(m.attributeName!) })
+      }).observe(sec, { attributes: true, attributeFilter: ['data-animando', 'data-foco'] })
+      const quadro = () => {
+        reg.quadros.push({ t: performance.now(), y: scrollY, explorador: sec.getAttribute('data-explorador') })
+        if (reg.quadros.length < 1500) requestAnimationFrame(quadro)
+      }
+      requestAnimationFrame(quadro)
+    }, amostrasMs)
+  const registro = (page: Page) => page.evaluate(() => (window as unknown as { __rolagem: Registro }).__rolagem)
+
+  const contatoNaTela = (page: Page) =>
+    page.evaluate(() => {
+      const r = document.querySelector('#contato')!.getBoundingClientRect()
+      return r.top < innerHeight && r.bottom > 0
+    })
+
+  /** espera a rolagem assentar (o mesmo scrollY por 400 ms) e devolve onde ela parou */
+  async function assentada(page: Page) {
+    let antes = -1
+    await expect
+      .poll(
+        async () => {
+          const y = await page.evaluate(() => scrollY)
+          const igual = y === antes
+          antes = y
+          return igual
+        },
+        { timeout: 10_000, intervals: [400] },
+      )
+      .toBe(true)
+    return antes
+  }
+
+  test('do topo, "Contato" rola pela rua até o rodapé sem a rua andar; o foco vai para a seção', async ({ page }) => {
+    await page.goto('/')
+    await expect(rua(page)).toHaveAttribute('data-hover', 'pronto', { timeout: 10_000 })
+    await expect(rua(page)).toHaveAttribute('data-foco', 'geral')
+    expect(await page.evaluate(() => scrollY)).toBe(0)
+    await gravaRolagem(page)
+    await contatoNoTopo(page).click()
+    const yFinal = await assentada(page)
+    const reg = await registro(page)
+
+    // rolou de verdade: as três amostras ficam no meio do caminho (pelo menos 300 ms de rolagem)
+    expect(reg.amostras).toHaveLength(3)
+    for (const y of reg.amostras) {
+      expect(y).toBeGreaterThan(reg.y0 + 1)
+      expect(y).toBeLessThan(yFinal - 1)
+    }
+    // a rua não andou: nenhum passo e nenhuma troca de prédio antes de a rolagem chegar
+    expect(reg.mudancas.filter((m) => m.nome === 'data-animando' && m.valor === 'true')).toEqual([])
+    expect(reg.mudancas.filter((m) => m.nome === 'data-foco' && Math.abs(m.y - yFinal) > 2)).toEqual([])
+    await expect(rua(page)).toHaveAttribute('data-animando', 'false')
+
+    expect(await contatoNaTela(page)).toBe(true)
+    await expect(page.locator('#contato')).toBeFocused()
+    await expect(page.locator('#contato')).toHaveAttribute('tabindex', '-1')
+    await expect(page.locator('html')).not.toHaveAttribute('data-rolagem-auto')
+    await expect(page.locator('html')).not.toHaveClass(/travado/)
+    expect(page.url()).toMatch(/#contato$/)
+  })
+
+  test('com movimento reduzido, "Contato" salta direto', async ({ page }) => {
+    await page.emulateMedia({ reducedMotion: 'reduce' })
+    await page.goto('/')
+    await expect(rua(page)).toHaveAttribute('data-hover', 'pronto', { timeout: 10_000 })
+    await gravaRolagem(page, [60])
+    await contatoNoTopo(page).click()
+    const yFinal = await assentada(page)
+    const reg = await registro(page)
+    // aos 60 ms do clique a página já está no destino
+    expect(Math.abs(reg.amostras[0] - yFinal)).toBeLessThanOrEqual(2)
+    expect(await contatoNaTela(page)).toBe(true)
+    await expect(page.locator('#contato')).toBeFocused()
+    expect(reg.mudancas.filter((m) => m.nome === 'data-animando' && m.valor === 'true')).toEqual([])
+  })
+
+  test('com o explorador aberto, a âncora fecha o explorador antes de rolar', async ({ page }) => {
+    await page.goto('/')
+    await expect(rua(page)).toHaveAttribute('data-hover', 'pronto', { timeout: 10_000 })
+    await page.keyboard.press('ArrowRight')
+    await expect(rua(page)).toHaveAttribute('data-foco', '0', { timeout: 10_000 })
+    await expect(rua(page)).toHaveAttribute('data-animando', 'false', { timeout: 10_000 })
+    await rua(page).locator('[data-rua-alvo]').focus()
+    const entrar = rua(page).locator('[data-card="apartamento-brava"]').getByRole('button', { name: /Entrar no projeto/ })
+    await entrar.click()
+    await expect(rua(page)).toHaveAttribute('data-explorador', 'galeria', { timeout: 15_000 })
+    await expect(rua(page)).toHaveAttribute('data-explorador-ocupado', 'false', { timeout: 15_000 })
+
+    await gravaRolagem(page)
+    await contatoNoTopo(page).click()
+    await assentada(page)
+    const reg = await registro(page)
+    // o primeiro quadro em que a página saiu do lugar já tem o explorador fechado
+    const saiu = reg.quadros.find((q) => q.t >= reg.t0 && Math.abs(q.y - reg.y0) > 2)
+    expect(saiu, 'a página rolou').toBeTruthy()
+    expect(saiu!.explorador).toBe('rua')
+    // e ela rolou (não saltou): houve quadros no meio do caminho
+    const yFinal = reg.quadros[reg.quadros.length - 1].y
+    expect(reg.quadros.filter((q) => q.y > reg.y0 + 2 && q.y < yFinal - 2).length).toBeGreaterThan(5)
+    expect(reg.mudancas.filter((m) => m.nome === 'data-animando' && m.valor === 'true')).toEqual([])
+    expect(await contatoNaTela(page)).toBe(true)
+    await expect(page.locator('[data-galeria]')).toBeHidden()
+    await expect(page.locator('html')).not.toHaveClass(/travado/)
+  })
+})

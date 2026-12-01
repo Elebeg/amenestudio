@@ -14,20 +14,14 @@ const links = [
 const contato = { href: '/#contato', label: 'Contato' }
 
 /**
- * Depois de um link do menu do celular: o foco vai para a seção da âncora (tabindex -1, sem rolar: a rolagem é da
- * âncora), para o teclado seguir dali e não do topo. Seção que não está nesta página (link para a home a partir de
- * outra rota): o foco fica no botão "Menu", não cai no body com o painel escondido.
+ * Depois de um link do menu do celular. Seção desta página: a âncora rola até ela e leva o foco junto (rolaAte, ao
+ * chegar: tabindex -1, sem rolar), para o teclado seguir dali e não do topo. Seção que não está nesta página (link
+ * para a home a partir de outra rota): o foco fica no botão "Menu", não cai no body com o painel escondido.
  */
 function focaSecao(href: string, reserva: HTMLElement | null) {
   const u = new URL(href, location.href)
   const alvo = u.pathname === location.pathname && u.hash ? document.getElementById(decodeURIComponent(u.hash.slice(1))) : null
-  if (!alvo) {
-    reserva?.focus()
-    return
-  }
-  if (!alvo.hasAttribute('tabindex')) alvo.setAttribute('tabindex', '-1')
-  // depois do clique (e de quem o repassa, como o explorador da rua aberto): o foco não disputa com eles
-  requestAnimationFrame(() => alvo.focus({ preventScroll: true }))
+  if (!alvo) reserva?.focus()
 }
 
 /**
