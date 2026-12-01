@@ -61,30 +61,47 @@ function subscribe(cb: () => void) {
  * - `pronta`: pousou (ou não houve abertura, ou ela terminou de outro jeito).
  * Sem JavaScript o atributo nunca existe e o logotipo do topo aparece normalmente.
  *
- * Enquanto a abertura cobre a página (`abrindo` e `voando`), o cabeçalho, o `<main>` e o rodapé ficam `inert`: o Tab
- * não leva a alvos escondidos pela camada e o Enter não navega por trás dela. Só sai o `inert` posto aqui
- * (`data-intro-inert`), nunca um que a página já tinha; `pronta` chega por todos os caminhos de saída (pouso,
- * `done` por qualquer caminho, tempo-limite e desmontagem).
+ * Enquanto a abertura cobre a página (`abrindo` e `voando`), um só `keydown` em captura na window barra as teclas de
+ * navegação (Tab, Enter, espaço, setas, PageUp/PageDown, Home/End, Escape): o Tab não leva a alvos escondidos pela
+ * camada, o Enter não navega por trás dela e os atalhos da rua nunca rodam (nem devolvem a rolagem ao Lenis). O
+ * ponteiro já é barrado pela própria camada. Nada de `inert` no cabeçalho, no `<main>` e no rodapé: trocá-lo custa um
+ * recálculo de estilo da página inteira, duas vezes. `pronta` chega por todos os caminhos de saída (pouso, `done` por
+ * qualquer caminho, tempo-limite e desmontagem) e tira o listener.
  */
 export type IntroMarca = 'abrindo' | 'voando' | 'pronta'
 
-const COBERTOS = '[data-site-header], main, [data-rodape]'
+const TECLAS_BARRADAS = new Set([
+  'Tab',
+  'Enter',
+  ' ',
+  'Spacebar',
+  'ArrowUp',
+  'ArrowDown',
+  'ArrowLeft',
+  'ArrowRight',
+  'PageUp',
+  'PageDown',
+  'Home',
+  'End',
+  'Escape',
+])
+
+function barraTecla(e: KeyboardEvent) {
+  if (!TECLAS_BARRADAS.has(e.key)) return
+  e.preventDefault()
+  e.stopImmediatePropagation()
+}
+
+let barrando = false
 
 export function marcaIntro(v: IntroMarca) {
   const html = document.documentElement
   if (html.dataset.intro !== v) html.dataset.intro = v
-  if (v === 'pronta') {
-    document.querySelectorAll('[data-intro-inert]').forEach((el) => {
-      el.removeAttribute('inert')
-      el.removeAttribute('data-intro-inert')
-    })
-    return
-  }
-  document.querySelectorAll(COBERTOS).forEach((el) => {
-    if (el.hasAttribute('inert')) return
-    el.setAttribute('inert', '')
-    el.setAttribute('data-intro-inert', '')
-  })
+  const barra = v !== 'pronta'
+  if (barra === barrando) return
+  barrando = barra
+  if (barra) window.addEventListener('keydown', barraTecla, true)
+  else window.removeEventListener('keydown', barraTecla, true)
 }
 
 /** No servidor e na hidratação: `black` (nada de 3D nem de botão flutuante antes da hora). */

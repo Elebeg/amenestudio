@@ -82,8 +82,8 @@ test.describe('abertura', () => {
     // o logotipo do topo fica escondido enquanto a abertura toca
     await expect(page.locator(topo)).toHaveCSS('opacity', '0')
     await confereVoo(page)
-    // o inert da abertura saiu de tudo
-    await expect(page.locator('[data-intro-inert], [data-site-header][inert], main[inert], [data-rodape][inert]')).toHaveCount(0)
+    // a abertura não deixa inert em nada da página
+    await expect(page.locator('[data-site-header][inert], main[inert], [data-rodape][inert]')).toHaveCount(0)
     await expect(page.locator('[data-clarao]')).toHaveCount(0)
     // a rolagem volta no fim, como antes
     expect(await page.evaluate(() => getComputedStyle(document.documentElement).overflowY)).not.toBe('hidden')
@@ -100,11 +100,12 @@ test.describe('abertura', () => {
     await confereVoo(page)
   })
 
-  test('durante a abertura o Tab não chega ao cabeçalho nem à página (inert); no fim, volta', async ({ page }) => {
+  test('durante a abertura o teclado não age por trás da camada (Tab, Enter, setas); no fim, volta', async ({ page }) => {
     await page.goto('/')
     await expect(page.locator(layer)).toHaveAttribute('data-mode', 'full')
     await expect(page.locator('html')).toHaveAttribute('data-intro', 'abrindo')
-    for (const sel of ['[data-site-header]', 'main', '[data-rodape]']) await expect(page.locator(sel)).toHaveAttribute('inert', '')
+    // sem inert na página: quem barra é o teclado em captura
+    for (const sel of ['[data-site-header]', 'main', '[data-rodape]']) await expect(page.locator(sel)).not.toHaveAttribute('inert', /.*/)
     for (let i = 0; i < 4; i++) {
       await page.keyboard.press('Tab')
       const foco = await page.evaluate(() => {
@@ -113,13 +114,43 @@ test.describe('abertura', () => {
       })
       expect(foco).toBeNull()
     }
-    // Enter não navega por trás da camada
+    // Enter não navega nem rola por trás da camada
     await page.keyboard.press('Enter')
     expect(await page.evaluate(() => window.scrollY)).toBe(0)
+    expect(new URL(page.url()).pathname).toBe('/')
+    // a seta não anda a rua por baixo (nem devolve a rolagem ao Lenis)
+    const rua = page.locator('[data-foco]').first()
+    const focoAntes = await rua.getAttribute('data-foco')
+    await page.keyboard.press('ArrowRight')
+    await page.keyboard.press('Escape')
+    await page.waitForTimeout(1200)
+    await expect(page.locator('html')).toHaveAttribute('data-intro', 'abrindo')
+    expect(await rua.getAttribute('data-foco')).toBe(focoAntes)
+    expect(await page.evaluate(() => window.scrollY)).toBe(0)
+    await page.mouse.move(600, 400)
+    await page.mouse.wheel(0, 600)
+    await page.waitForTimeout(400)
+    expect(await page.evaluate(() => window.scrollY)).toBe(0)
     await expect(page.locator('html')).toHaveAttribute('data-intro', 'pronta', { timeout: 20_000 })
-    for (const sel of ['[data-site-header]', 'main', '[data-rodape]']) await expect(page.locator(sel)).not.toHaveAttribute('inert', /.*/)
     await page.keyboard.press('Tab')
     await expect.poll(() => page.evaluate(() => document.activeElement?.tagName)).not.toBe('BODY')
+  })
+
+  test('durante a abertura a camada barra o clique nos links por trás dela', async ({ page }) => {
+    await page.goto('/')
+    await expect(page.locator(layer)).toHaveAttribute('data-mode', 'full')
+    await expect(page.locator('html')).toHaveAttribute('data-intro', 'abrindo')
+    const link = page.locator('[data-site-header] a[href]').first()
+    const caixa = (await link.boundingBox())!
+    const x = caixa.x + caixa.width / 2
+    const y = caixa.y + caixa.height / 2
+    // o ponto do link é da camada, não do link
+    const dono = await page.evaluate(([px, py]) => document.elementFromPoint(px, py)?.closest('#amene-intro') !== null, [x, y])
+    expect(dono).toBe(true)
+    await page.mouse.click(x, y)
+    await page.waitForTimeout(500)
+    expect(new URL(page.url()).pathname).toBe('/')
+    expect(await page.evaluate(() => window.scrollY)).toBe(0)
   })
 
   test('janela redimensionada no meio do voo (1456 → 390): o destino é refeito e o pouso bate', async ({ page }) => {
