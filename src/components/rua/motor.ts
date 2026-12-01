@@ -43,7 +43,7 @@ import {
   type PasseioEvento,
 } from './passeio'
 import { geralParaFrente, retEm, retNaGeral } from './hover'
-import { ATRIBUTO_ROLAGEM, EVENTO_FIM, EVENTO_INICIO } from '@/components/motion/rolaAte'
+import { ATRIBUTO_ROLAGEM, EVENTO_FIM, EVENTO_INICIO, interrompeRolagemAuto } from '@/components/motion/rolaAte'
 
 export type LenisMin = {
   stop(): void
@@ -512,7 +512,7 @@ export function criaMotor(refs: MotorRefs, op: MotorOpcoes) {
    * dali como numa rolagem à mão; logo abaixo da rua (a faixa de baixo ainda sob o cabeçalho), o estado fica.
    */
   function aoFimDaRolagem(e: Event) {
-    if (!vivo || aberto || levando || estado.animando || travado) return
+    if (!vivo || aberto || levando || assumindo || estado.animando || travado) return
     cabecalho()
     const interrompida = (e as CustomEvent<{ interrompida?: boolean }>).detail?.interrompida === true
     const l = leitura()
@@ -1122,6 +1122,9 @@ export function criaMotor(refs: MotorRefs, op: MotorOpcoes) {
     quandoParado(preparaGeralSuave)
   }, 1800)
 
+  /** "Ver na rua" interrompendo uma rolagem do menu: o fim dela não move a rua (a viagem decide) */
+  let assumindo = false
+
   /** encerra a viagem em curso sem chegar (o explorador abriu, a página travou) */
   function soltaViagem() {
     if (!levando) return
@@ -1133,6 +1136,15 @@ export function criaMotor(refs: MotorRefs, op: MotorOpcoes) {
   /** Pede a viagem até o prédio i. Devolve false só se não há como ir (índice inválido ou explorador aberto). */
   function levaPara(i: number, aoChegar?: () => void): boolean {
     if (!vivo || aberto || i < 0 || i >= N) return false
+    if (rolagemAuto()) {
+      // o menu ou uma âncora rolando a página: a viagem assume (a rolagem para onde está, sem a rua andar no fim dela)
+      assumindo = true
+      try {
+        interrompeRolagemAuto()
+      } finally {
+        assumindo = false
+      }
+    }
     if (levando) {
       // uma viagem nova substitui a anterior (o onComplete dela é ignorado pela geração)
       soltaViagem()

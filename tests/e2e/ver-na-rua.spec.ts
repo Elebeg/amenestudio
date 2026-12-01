@@ -88,6 +88,45 @@ test.describe('ver na rua', () => {
     await expect(rua(page).locator('[data-card="apartamento-brava"]')).toBeVisible()
   })
 
+  test('no meio da rolagem do menu, "Ver na rua" interrompe a rolagem e abre o Brava', async ({ page }) => {
+    await page.goto('/')
+    await expect(rua(page)).toHaveAttribute('data-hover', 'pronto', { timeout: 20_000 })
+    await expect(rua(page)).toHaveAttribute('data-foco', 'geral')
+    // o pedido do "Ver na rua" sai no primeiro quadro da rolagem automática, com a rua ainda na tela
+    await page.evaluate(() => {
+      const w = window as unknown as { __pedido: { naTela: boolean; atendido: boolean } | null }
+      w.__pedido = null
+      const sec = document.querySelector('section[data-rua]')!
+      const aoRolar = () => {
+        if (!document.documentElement.hasAttribute('data-rolagem-auto') || scrollY < 1) return
+        removeEventListener('scroll', aoRolar)
+        const r = sec.getBoundingClientRect()
+        const pedido = new CustomEvent('rua:ir', { detail: { projeto: 'apartamento-brava', entrar: true }, cancelable: true })
+        const atendido = !dispatchEvent(pedido)
+        w.__pedido = { naTela: r.bottom > 0 && r.top < innerHeight, atendido }
+      }
+      addEventListener('scroll', aoRolar)
+    })
+    // "Contato" do topo: a rolagem automática passa pela rua
+    await page.locator('[data-site-header] nav > ul').getByRole('link', { name: 'Contato' }).click()
+    const lePedido = () => page.evaluate(() => (window as unknown as { __pedido: { naTela: boolean; atendido: boolean } | null }).__pedido)
+    await expect.poll(lePedido).not.toBeNull()
+    expect(await lePedido()).toEqual({ naTela: true, atendido: true })
+    // a rolagem do menu acabou ali e a viagem levou ao Brava, com o explorador aberto
+    await expect(page.locator('html')).not.toHaveAttribute('data-rolagem-auto')
+    await expect(rua(page)).toHaveAttribute('data-foco', '0', { timeout: 10_000 })
+    await expect(rua(page)).toHaveAttribute('data-explorador', 'galeria', { timeout: 15_000 })
+    await expect(rua(page)).toHaveAttribute('data-explorador-ocupado', 'false', { timeout: 15_000 })
+    // a página parou dentro da rua, não no rodapé
+    const r = await rua(page).evaluate((el) => {
+      const b = el.getBoundingClientRect()
+      return { top: b.top, bottom: b.bottom }
+    })
+    expect(r.top).toBeLessThanOrEqual(1)
+    expect(r.bottom).toBeGreaterThan(0)
+    await expect(page.locator('[data-card-projeto]')).toBeVisible()
+  })
+
   test('com movimento reduzido vai direto (sem viagem longa) e também abre', async ({ browser }) => {
     const ctx = await browser.newContext({ reducedMotion: 'reduce' })
     const page = await ctx.newPage()

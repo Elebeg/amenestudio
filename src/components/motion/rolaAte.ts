@@ -99,6 +99,18 @@ const campo = (t: EventTarget | null) =>
 
 let geracao = 0
 let encerraAtual: (() => void) | null = null
+/** para a rolagem em curso onde ela está (o Lenis solta a animação), como uma interrupção do usuário */
+let interrompeAtual: (() => void) | null = null
+
+/**
+ * Outra viagem assume a página (o "Ver na rua" da rua): a rolagem automática em curso para onde está e termina como
+ * interrompida (o atributo sai e `rolagem-auto:fim` é avisado já, de forma síncrona); uma que ainda espera a rua
+ * destravar não começa.
+ */
+export function interrompeRolagemAuto() {
+  geracao++
+  interrompeAtual?.()
+}
 
 /**
  * Rola a página até `alvo` (o elemento, ou o seu id, com ou sem '#'; '#top' sem elemento é o topo). Resolve quando a
@@ -140,6 +152,7 @@ export async function rolaAte(alvo: HTMLElement | string, opts: { foco?: boolean
       ctl.abort()
       desliga()
       if (encerraAtual === substitui) encerraAtual = null
+      if (interrompeAtual === encerra || interrompeAtual === interrompe) interrompeAtual = null
       pronto()
       if (substituida) return
       html.removeAttribute(ATRIBUTO_ROLAGEM)
@@ -160,6 +173,8 @@ export async function rolaAte(alvo: HTMLElement | string, opts: { foco?: boolean
     const encerra = () => fim(true)
     const substitui = () => fim(true, true)
     encerraAtual = substitui
+    let interrompe = encerra
+    interrompeAtual = encerra
 
     if (!lenis || Math.abs(scrollY - y) <= 1) {
       // movimento reduzido (ou sem Lenis): o salto é direto; o evento de rolagem chega no quadro seguinte
@@ -172,7 +187,7 @@ export async function rolaAte(alvo: HTMLElement | string, opts: { foco?: boolean
     const minhaViagem = { rolaAte: minha }
     const chegou = () => Math.abs(scrollY - y) <= 1
     /** o usuário assumiu: a viagem para onde está (o Lenis segue a partir dali) */
-    const interrompe = () => {
+    interrompe = () => {
       encerra()
       // parar e soltar o Lenis zera a animação (reset) sem mexer na rolagem
       if (lenis.userData === minhaViagem && lenis.isScrolling === 'smooth') {
@@ -180,6 +195,7 @@ export async function rolaAte(alvo: HTMLElement | string, opts: { foco?: boolean
         lenis.start()
       }
     }
+    interrompeAtual = interrompe
     // O Lenis abandonou a viagem: a roda (ou o dedo) que ele segue troca a viagem por outra (userData novo) ou a
     // rolagem passa a nativa. Uma roda que ele ignora (pinça, gesto horizontal, data-lenis-prevent, portão da rua)
     // não muda nada disso: a viagem continua com a rua quieta.
