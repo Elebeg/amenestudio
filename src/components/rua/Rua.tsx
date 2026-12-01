@@ -240,7 +240,7 @@ export function Rua({ itens, geral, onEntrar }: Props) {
           <p className={s.sobre}>Amene · Arquitetura e interiores</p>
           <h1 id="rua-titulo" className={s.titulo}>
             <span className="sr-only">Amene, arquitetura e interiores: </span>
-            Uma rua, <em>um projeto</em> em cada casa.
+            Uma rua, <em>um projeto</em> em cada andar.
           </h1>
         </div>
         <p ref={dica} className={s.dica}>

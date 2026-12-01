@@ -51,6 +51,8 @@ test.describe('home: a rua de prédios', () => {
   test('título no h1, "Role para caminhar" e, com um prédio só no passeio, a régua só com as setas', async ({ page }) => {
     await page.goto('/')
     await expect(page.locator('h1')).toHaveCount(1)
+    await expect(page.locator('h1')).toContainText('Uma rua, um projeto em cada andar.')
+    await expect(page.locator('h1 em')).toHaveText('um projeto')
     await expect(rua(page).getByText('Role para caminhar')).toBeVisible()
     await expect(rua(page).locator('img').first()).toHaveAttribute('fetchpriority', 'high')
     const regua = page.getByRole('navigation', { name: 'Caminhar pela rua' })
