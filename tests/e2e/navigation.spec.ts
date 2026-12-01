@@ -225,4 +225,101 @@ test.describe('menu e âncoras rolam até a seção', () => {
     await expect(page.locator('[data-galeria]')).toBeHidden()
     await expect(page.locator('html')).not.toHaveClass(/travado/)
   })
+
+  /** grava cada troca de `data-foco`, com o `data-animando` da hora e se a rua estava na tela */
+  const gravaTrocas = (page: Page) =>
+    page.evaluate(() => {
+      const sec = document.querySelector('section[data-rua]')!
+      const trocas: { foco: string | null; animando: string | null; naTela: boolean }[] = []
+      const animou: boolean[] = []
+      ;(window as unknown as { __trocas: typeof trocas; __animou: boolean[] }).__trocas = trocas
+      ;(window as unknown as { __animou: boolean[] }).__animou = animou
+      new MutationObserver((ms) => {
+        for (const m of ms) {
+          if (m.attributeName === 'data-animando' && sec.getAttribute('data-animando') === 'true') animou.push(true)
+          if (m.attributeName !== 'data-foco') continue
+          const r = sec.getBoundingClientRect()
+          trocas.push({ foco: sec.getAttribute('data-foco'), animando: sec.getAttribute('data-animando'), naTela: r.bottom > 0 && r.top < innerHeight })
+        }
+      }).observe(sec, { attributes: true, attributeFilter: ['data-animando', 'data-foco'] })
+    })
+
+  test('do rodapé, "Voltar ao topo" chega à rua no prédio 3 e ela volta à vista geral pelo passo, sem corte', async ({ page }) => {
+    await page.goto('/')
+    await expect(rua(page)).toHaveAttribute('data-hover', 'pronto', { timeout: 10_000 })
+    // à mão até o fim da página: a rua, já fora da tela, fica no prédio 3
+    await page.evaluate(() => scrollTo({ top: document.documentElement.scrollHeight, behavior: 'instant' }))
+    await expect(rua(page)).toHaveAttribute('data-foco', '0', { timeout: 10_000 })
+    await assentada(page)
+    await gravaTrocas(page)
+    await page.locator('footer a[href="#top"]').click()
+    await expect(rua(page)).toHaveAttribute('data-foco', 'geral', { timeout: 10_000 })
+    await expect(rua(page)).toHaveAttribute('data-animando', 'false', { timeout: 10_000 })
+    const { trocas, animou } = await page.evaluate(() => {
+      const w = window as unknown as { __trocas: { foco: string | null; animando: string | null; naTela: boolean }[]; __animou: boolean[] }
+      return { trocas: w.__trocas, animou: w.__animou }
+    })
+    // a volta à vista geral foi um passo (com a transição), não uma troca seca com a rua na tela
+    expect(animou.length).toBeGreaterThan(0)
+    expect(trocas.filter((t) => t.naTela && t.animando !== 'true')).toEqual([])
+    expect(await assentada(page)).toBe(0)
+    await expect(page.locator('html')).not.toHaveClass(/travado/)
+  })
+
+  test('uma roda de 30 px para baixo no meio da rua, durante a rolagem automática, não devolve a página ao topo', async ({ page }) => {
+    await page.goto('/')
+    await expect(rua(page)).toHaveAttribute('data-hover', 'pronto', { timeout: 10_000 })
+    // a roda sai no primeiro quadro em que a página já rolou um pouco e a rua ainda cobre a tela
+    await page.evaluate(() => {
+      const sec = document.querySelector<HTMLElement>('section[data-rua]')!
+      const w = window as unknown as { __roda: { y: number } | null; __depois: number[] }
+      w.__roda = null
+      w.__depois = []
+      const quadro = () => {
+        if (!w.__roda && scrollY > 40 && sec.getBoundingClientRect().bottom > innerHeight + 10) {
+          w.__roda = { y: scrollY }
+          sec.dispatchEvent(new WheelEvent('wheel', { deltaY: 30, deltaMode: 0, bubbles: true, cancelable: true }))
+        } else if (w.__roda) w.__depois.push(scrollY)
+        if (w.__depois.length < 400) requestAnimationFrame(quadro)
+      }
+      requestAnimationFrame(quadro)
+    })
+    await contatoNoTopo(page).click()
+    await expect.poll(() => page.evaluate(() => !!(window as unknown as { __roda: unknown }).__roda), { timeout: 5_000 }).toBe(true)
+    await expect(rua(page)).toHaveAttribute('data-animando', 'false', { timeout: 10_000 })
+    const yFinal = await assentada(page)
+    const { roda, depois } = await page.evaluate(() => {
+      const w = window as unknown as { __roda: { y: number }; __depois: number[] }
+      return { roda: w.__roda, depois: w.__depois }
+    })
+    expect(roda.y).toBeGreaterThan(40)
+    // nunca de volta ao topo: a página segue para baixo (o passeio leva ao prédio 3, ou a rolagem continua)
+    expect(Math.min(...depois)).toBeGreaterThan(10)
+    expect(yFinal).toBeGreaterThan(10)
+    await expect(page.locator('html')).not.toHaveAttribute('data-rolagem-auto')
+  })
+
+  test('uma roda que o Lenis ignora (horizontal) não interrompe: a rua fica quieta e o foco chega a #contato', async ({ page }) => {
+    await page.goto('/')
+    await expect(rua(page)).toHaveAttribute('data-hover', 'pronto', { timeout: 10_000 })
+    await gravaRolagem(page)
+    await page.evaluate(() => {
+      addEventListener(
+        'click',
+        () =>
+          setTimeout(
+            () => document.querySelector('main')!.dispatchEvent(new WheelEvent('wheel', { deltaX: 60, deltaY: 0, bubbles: true, cancelable: true })),
+            150,
+          ),
+        { capture: true, once: true },
+      )
+    })
+    await contatoNoTopo(page).click()
+    const yFinal = await assentada(page)
+    const reg = await registro(page)
+    expect(reg.mudancas.filter((m) => m.nome === 'data-animando' && m.valor === 'true')).toEqual([])
+    expect(reg.mudancas.filter((m) => m.nome === 'data-foco' && Math.abs(m.y - yFinal) > 2)).toEqual([])
+    expect(await contatoNaTela(page)).toBe(true)
+    await expect(page.locator('#contato')).toBeFocused()
+  })
 })

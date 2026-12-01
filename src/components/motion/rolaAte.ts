@@ -9,8 +9,19 @@
 type LenisRolagem = {
   scrollTo(
     alvo: number,
-    opcoes?: { duration?: number; easing?: (t: number) => number; force?: boolean; onComplete?: () => void },
+    opcoes?: {
+      duration?: number
+      easing?: (t: number) => number
+      force?: boolean
+      onComplete?: () => void
+      userData?: Record<string, unknown>
+    },
   ): void
+  on(evento: 'scroll', f: () => void): () => void
+  stop(): void
+  start(): void
+  isScrolling: 'smooth' | 'native' | boolean
+  userData: Record<string, unknown>
 }
 
 export const ATRIBUTO_ROLAGEM = 'data-rolagem-auto'
@@ -59,12 +70,40 @@ function foca(el: HTMLElement) {
   el.focus({ preventScroll: true })
 }
 
+const naTela = (el: Element) => {
+  const r = el.getBoundingClientRect()
+  return r.top < innerHeight && r.bottom > 0
+}
+const visivel = (el: Element) => (el.checkVisibility ? el.checkVisibility() : el.getClientRects().length > 0)
+
+/**
+ * Depois de uma interrupção: o foco vai para o alvo se a página parou nele; senão, se o foco se perdeu (o body, ou o
+ * link do painel do menu, já escondido), para a seção no meio da tela. Um foco que ainda está num elemento visível fica.
+ */
+function focaDepoisDeInterromper(el: HTMLElement | null) {
+  if (el && el.isConnected && naTela(el)) {
+    foca(el)
+    return
+  }
+  const ativo = document.activeElement
+  if (ativo && ativo !== document.body && visivel(ativo)) return
+  const meio = document.elementFromPoint(innerWidth / 2, innerHeight / 2)
+  const secao = meio?.closest<HTMLElement>('section[id], footer, main')
+  if (secao) foca(secao)
+}
+
+/** as teclas que rolam a página: durante a rolagem automática, elas a interrompem (o usuário assume) */
+const TECLAS_DE_ROLAGEM = new Set([' ', 'PageDown', 'PageUp', 'ArrowDown', 'ArrowUp', 'Home', 'End'])
+const campo = (t: EventTarget | null) =>
+  t instanceof HTMLElement && (t.isContentEditable || /^(INPUT|TEXTAREA|SELECT)$/.test(t.tagName))
+
 let geracao = 0
 let encerraAtual: (() => void) | null = null
 
 /**
  * Rola a página até `alvo` (o elemento, ou o seu id, com ou sem '#'; '#top' sem elemento é o topo). Resolve quando a
- * rolagem termina, é interrompida (a roda ou o dedo do usuário, ou outra rolagem) ou o alvo não existe.
+ * rolagem termina, é interrompida (a roda, o dedo ou uma tecla de rolagem do usuário, outra rolagem, uma troca de
+ * rota) ou o alvo não existe.
  */
 export async function rolaAte(alvo: HTMLElement | string, opts: { foco?: boolean } = {}): Promise<void> {
   const foco = opts.foco ?? true
@@ -86,26 +125,36 @@ export async function rolaAte(alvo: HTMLElement | string, opts: { foco?: boolean
   const lenis = reduzido() ? undefined : lenisAtual
   const y = el ? destino(el) : 0
 
+  const rota = location.pathname
+
   await new Promise<void>((pronto) => {
     let feito = false
     const ctl = new AbortController()
     let limite = 0
+    let desliga = () => {}
     // `substituida`: outra rolaAte começou; ela segue com o atributo e avisa a rua no fim dela
     const fim = (interrompida: boolean, substituida = false) => {
       if (feito) return
       feito = true
       clearTimeout(limite)
       ctl.abort()
+      desliga()
       if (encerraAtual === substitui) encerraAtual = null
       pronto()
       if (substituida) return
       html.removeAttribute(ATRIBUTO_ROLAGEM)
-      // um ScrollTrigger refresh no caminho (a rua soltou a trava) pode ter mexido no destino: assenta nele
-      if (!interrompida && el) {
-        const y2 = destino(el)
-        if (Math.abs(scrollY - y2) > 2) scrollTo({ top: y2, behavior: 'instant' as ScrollBehavior })
+      const ficou = el && el.isConnected && location.pathname === rota ? el : null
+      if (!interrompida && ficou) {
+        // um ScrollTrigger refresh no caminho (a rua soltou a trava) pode ter mexido no destino: assenta nele, mas
+        // nunca com a página travada (a rua andando: o fim do passo assenta a rolagem)
+        const y2 = destino(ficou)
+        if (Math.abs(scrollY - y2) > 2 && !html.classList.contains('travado'))
+          scrollTo({ top: y2, behavior: 'instant' as ScrollBehavior })
       }
-      if (foco && el && !interrompida) foca(el)
+      if (foco && location.pathname === rota) {
+        if (interrompida) focaDepoisDeInterromper(ficou)
+        else if (ficou) foca(ficou)
+      }
       dispatchEvent(new CustomEvent(EVENTO_FIM, { detail: { interrompida } }))
     }
     const encerra = () => fim(true)
@@ -120,15 +169,47 @@ export async function rolaAte(alvo: HTMLElement | string, opts: { foco?: boolean
         .then(() => fim(false))
       return
     }
-    // o usuário retoma a rolagem (a roda ou o dedo, que o Lenis segue no lugar da viagem): a automática para onde
-    // está e a rua volta a responder. A roda barrada pelo portão da rua não chega ao Lenis: a viagem continua.
-    const sinal = { capture: true, passive: true, signal: ctl.signal }
-    addEventListener('wheel', (e) => e.defaultPrevented || encerra(), sinal)
-    addEventListener('touchmove', encerra, sinal)
+    const minhaViagem = { rolaAte: minha }
+    const chegou = () => Math.abs(scrollY - y) <= 1
+    /** o usuário assumiu: a viagem para onde está (o Lenis segue a partir dali) */
+    const interrompe = () => {
+      encerra()
+      // parar e soltar o Lenis zera a animação (reset) sem mexer na rolagem
+      if (lenis.userData === minhaViagem && lenis.isScrolling === 'smooth') {
+        lenis.stop()
+        lenis.start()
+      }
+    }
+    // O Lenis abandonou a viagem: a roda (ou o dedo) que ele segue troca a viagem por outra (userData novo) ou a
+    // rolagem passa a nativa. Uma roda que ele ignora (pinça, gesto horizontal, data-lenis-prevent, portão da rua)
+    // não muda nada disso: a viagem continua com a rua quieta.
+    desliga = lenis.on('scroll', () => {
+      if (feito) return
+      if (location.pathname !== rota) interrompe()
+      else if (lenis.isScrolling !== 'smooth' || lenis.userData !== minhaViagem) {
+        if (chegou()) fim(false)
+        else encerra()
+      }
+    })
+    const sinal = { capture: true, signal: ctl.signal }
+    addEventListener(
+      'keydown',
+      (e) => {
+        if (e.defaultPrevented || e.altKey || e.ctrlKey || e.metaKey || campo(e.target)) return
+        // espaço num botão ou num link é clique, não rolagem
+        if (e.key === ' ' && e.target instanceof Element && e.target.closest('button, a')) return
+        if (TECLAS_DE_ROLAGEM.has(e.key)) interrompe()
+      },
+      sinal,
+    )
+    // troca de rota (voltar do navegador, saída da página): a viagem não continua na página nova
+    addEventListener('popstate', interrompe, sinal)
+    addEventListener('pagehide', interrompe, sinal)
     const dur = duracaoRolagem(y - scrollY)
-    lenis.scrollTo(y, { duration: dur, easing: curvaRolagem, force: true, onComplete: () => fim(false) })
-    // o Lenis não chama onComplete se a viagem for substituída ou parada: o tempo-limite encerra por ele
-    limite = window.setTimeout(() => fim(false), dur * 1000 + 400)
+    lenis.scrollTo(y, { duration: dur, easing: curvaRolagem, force: true, userData: minhaViagem, onComplete: () => fim(false) })
+    // o Lenis não chama onComplete se a viagem for parada (a rua travou a página, lenis.stop): o tempo-limite encerra
+    // por ele; fora do destino, como interrompida (sem saltar até lá)
+    limite = window.setTimeout(() => fim(!chegou()), dur * 1000 + 400)
   })
 }
 

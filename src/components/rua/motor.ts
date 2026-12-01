@@ -126,6 +126,8 @@ export function criaMotor(refs: MotorRefs, op: MotorOpcoes) {
   const predioDe = (k: number) => entradas[k].predio
   const projetosDo = (i: number) => entradas.flatMap((e, k) => (e.predio === i ? [k] : []))
   const html = document.documentElement
+  /** o menu ou uma âncora rolando a página (rolaAte) */
+  const rolagemAuto = () => html.hasAttribute(ATRIBUTO_ROLAGEM)
   const mqMovel = matchMedia(MOVEL)
   const movel = () => mqMovel.matches
   const GW = geral.width
@@ -476,7 +478,7 @@ export function criaMotor(refs: MotorRefs, op: MotorOpcoes) {
     // "Ver na rua" (levaPara): a página sobe até o prédio já posto no palco; nada anda no caminho
     if (levando) return
     // o menu ou uma âncora rolando a página (rolaAte): a rua não anda no caminho; acompanha no fim (aoFimDaRolagem)
-    if (html.hasAttribute(ATRIBUTO_ROLAGEM)) return
+    if (rolagemAuto()) return
     // explorador aberto: a página fica onde estava (a barra de rolagem do desktop não tira o palco do lugar)
     if (aberto) {
       if (Math.abs(scrollY - yAberto) > 1) scrollTo({ top: yAberto, behavior: 'instant' as ScrollBehavior })
@@ -504,20 +506,35 @@ export function criaMotor(refs: MotorRefs, op: MotorOpcoes) {
     soltaViagem()
     terminaPasso()
   }
-  /** no fim: a rua fica no estado da posição, sem animar; parada dentro da rua, a rolagem assenta no passo */
+  /**
+   * No fim: a rua fica no estado da posição. Fora da tela, sem animar (ninguém vê). Na tela, nunca um corte: parada
+   * dentro da rua, o passo normal (com a transição) leva ao prédio da posição; interrompida, o passeio decide a partir
+   * dali como numa rolagem à mão; logo abaixo da rua (a faixa de baixo ainda sob o cabeçalho), o estado fica.
+   */
   function aoFimDaRolagem(e: Event) {
     if (!vivo || aberto || levando || estado.animando || travado) return
     cabecalho()
     const interrompida = (e as CustomEvent<{ interrompida?: boolean }>).detail?.interrompida === true
     const l = leitura()
     const p = Math.round(l.prog * N)
-    if (p !== posicao(estado.foco)) salta(p === 0 ? null : p - 1)
-    if (!interrompida && !l.fora) sincroniza()
+    const naTela = l.r.bottom > 0 && l.r.top < H
+    if (!naTela) {
+      if (p !== posicao(estado.foco)) salta(p === 0 ? null : p - 1)
+      return
+    }
+    if (interrompida) {
+      aoRolar()
+      return
+    }
+    if (l.fora) return
+    if (p !== posicao(estado.foco)) despacha(eventoDaPosicao(p))
+    else sincroniza()
   }
 
   // ---------- passeio ----------
   function despacha(ev: PasseioEvento) {
-    if (!vivo || aberto || levando) return
+    // a rolagem do menu ou de uma âncora passando: a rua não anda (as setas da régua, o teclado e os cliques esperam)
+    if (!vivo || aberto || levando || rolagemAuto()) return
     if (soltaNoFim(estado, ev, N)) {
       soltaRua()
       return
@@ -971,7 +988,7 @@ export function criaMotor(refs: MotorRefs, op: MotorOpcoes) {
   const aoCancelar = () => (inicio = null)
 
   function aoClicar(e: MouseEvent) {
-    if (aberto || levando || deslizou || estado.animando || naInterface(e.target)) return
+    if (aberto || levando || deslizou || estado.animando || rolagemAuto() || naInterface(e.target)) return
     const alvo = alvoEm(e.clientX, e.clientY)
     const a = acaoNoAlvo({ ponteiro: tipoPonteiro, foco: estado.foco, predio: alvo.predio, projeto: alvo.projeto, card: cardDe })
     if (a.tipo === 'ir') despacha({ tipo: 'ir', indice: a.indice })
@@ -981,7 +998,7 @@ export function criaMotor(refs: MotorRefs, op: MotorOpcoes) {
   }
 
   function entrar(k: number) {
-    if (!vivo || aberto || levando || estado.animando || !entradas[k] || predioDe(k) !== estado.foco) return
+    if (!vivo || aberto || levando || estado.animando || rolagemAuto() || !entradas[k] || predioDe(k) !== estado.foco) return
     op.aoEntrar(k)
   }
 
@@ -993,7 +1010,7 @@ export function criaMotor(refs: MotorRefs, op: MotorOpcoes) {
     return r.top <= 1 && -r.top <= l.curso + H * 0.4
   }
   function aoTeclar(e: KeyboardEvent) {
-    if (aberto || e.defaultPrevented || e.altKey || e.ctrlKey || e.metaKey || campo(e.target)) return
+    if (aberto || rolagemAuto() || e.defaultPrevented || e.altKey || e.ctrlKey || e.metaKey || campo(e.target)) return
     if (!naTelaAgora()) return
     if (e.key === 'ArrowRight') despacha({ tipo: 'proximo' })
     else if (e.key === 'ArrowLeft') despacha({ tipo: 'anterior' })
@@ -1014,7 +1031,8 @@ export function criaMotor(refs: MotorRefs, op: MotorOpcoes) {
       if (estado.animando || aberto) return
       repouso(estado.foco)
       // na viagem do "Ver na rua" a rolagem é dela: sincronizar agora a cancelaria (o fim da viagem sincroniza)
-      if (!levando) sincroniza() // a altura da rua é em svh: a posição do passo muda com a tela
+      // e na rolagem do menu ou de uma âncora também (o fim dela acerta a rua)
+      if (!levando && !rolagemAuto()) sincroniza() // a altura da rua é em svh: a posição do passo muda com a tela
       if (realce !== null) acende(realce, cardDe !== null, true)
     })
   }
