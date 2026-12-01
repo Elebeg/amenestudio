@@ -5,7 +5,7 @@ import { jsonLdString, orgJsonLd, projectJsonLd, projectMetadata } from '@/lib/s
 import sitemap from '@/app/sitemap'
 import robots from '@/app/robots'
 
-const projeto = getProject('apartamento-pedra')!
+const projeto = getProject('apartamento-brava')!
 const real: SiteConfig = {
   ...site,
   whatsapp: { number: '5547999999999', placeholder: false },
@@ -58,7 +58,7 @@ describe('jsonLdString', () => {
 describe('sitemap e robots', () => {
   it('sitemap tem home, projetos e privacidade', () => {
     const urls = sitemap().map((e) => e.url)
-    expect(urls).toContain(`${site.url}/projetos/apartamento-pedra`)
+    expect(urls).toContain(`${site.url}/projetos/apartamento-brava`)
     expect(urls).toContain(site.url)
     expect(urls).toContain(`${site.url}/privacidade`)
   })

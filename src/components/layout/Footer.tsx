@@ -58,7 +58,7 @@ export function Footer() {
                 {l.label}
               </a>
             ))}
-            <Link href="/projetos/apartamento-pedra">Apartamento Pedra</Link>
+            <Link href="/projetos/apartamento-brava">Apartamento Brava</Link>
           </div>
           <div>
             <p className={styles.selo}>Estúdio</p>

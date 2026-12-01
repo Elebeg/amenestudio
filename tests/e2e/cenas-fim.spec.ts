@@ -156,8 +156,8 @@ test.describe('cena 7 · convite e rodapé', () => {
   test('fora da home o rodapé não sobe por baixo de nada (a home guardada pelo Next não conta)', async ({ page }) => {
     await page.goto('/')
     expect(await page.locator('footer').evaluate((el) => getComputedStyle(el).marginTop)).not.toBe('0px')
-    await page.locator('footer a[href="/projetos/apartamento-pedra"]').click()
-    await expect(page).toHaveURL(/projetos\/apartamento-pedra/)
+    await page.locator('footer a[href="/projetos/apartamento-brava"]').click()
+    await expect(page).toHaveURL(/projetos\/apartamento-brava/)
     await expect.poll(() => page.locator('footer').evaluate((el) => getComputedStyle(el).marginTop)).toBe('0px')
     await expect(page.locator('footer #contato form')).toHaveCount(1)
     expect(await page.locator('[data-rodape-corpo]').evaluate((el) => getComputedStyle(el).opacity)).toBe('1')

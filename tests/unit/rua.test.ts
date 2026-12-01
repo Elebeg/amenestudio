@@ -21,13 +21,13 @@ describe('rua: dados', () => {
     expect(RUA.construcoes.map((c) => c.ordem)).toEqual([1, 2, 3, 4, 5])
   })
 
-  it('exatamente uma construção é projeto: apartamento-pedra, que existe', () => {
+  it('exatamente uma construção é projeto: apartamento-brava, que existe', () => {
     const projetos = RUA.construcoes.filter((c) => c.status === 'projeto')
     expect(projetos).toHaveLength(1)
-    expect(projetos[0].projetoSlug).toBe('apartamento-pedra')
+    expect(projetos[0].projetoSlug).toBe('apartamento-brava')
     expect(projetos[0].ordem).toBe(1)
-    expect(getProject('apartamento-pedra')).toBeDefined()
-    expect(construcaoDoProjeto('apartamento-pedra')?.id).toBe(projetos[0].id)
+    expect(getProject('apartamento-brava')).toBeDefined()
+    expect(construcaoDoProjeto('apartamento-brava')?.id).toBe(projetos[0].id)
     expect(construcaoDoProjeto('nao-existe')).toBeUndefined()
     expect(getConstrucao(projetos[0].id)).toBe(projetos[0])
     expect(getConstrucao('nada')).toBeUndefined()

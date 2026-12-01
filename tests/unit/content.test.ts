@@ -1,13 +1,17 @@
 import { describe, it, expect } from 'vitest'
-import photos from '@/content/projetos/apartamento-pedra/photos.generated.json'
+import photos from '@/content/projetos/apartamento-brava/photos.generated.json'
 import { projetoSchema } from '@/content/projetos/schema'
 import { getProjects, getProject, getPhoto } from '@/content/projetos'
 
 const ids = new Set(photos.map((p) => p.id))
 
 describe('conteúdo do projeto', () => {
-  const projeto = getProject('apartamento-pedra')!
+  const projeto = getProject('apartamento-brava')!
 
+  it('o projeto se chama Apartamento Brava; o slug antigo não existe mais', () => {
+    expect(getProject('apartamento-brava')?.nome).toBe('Apartamento Brava')
+    expect(getProject('apartamento-pedra')).toBeUndefined()
+  })
   it('valida no schema', () => {
     expect(projeto).toBeDefined()
     expect(() => projetoSchema.parse(projeto)).not.toThrow()

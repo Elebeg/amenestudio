@@ -16,8 +16,8 @@ export function Estudio() {
   const { titulo, texto, cidade } = site.estudio
   return (
     <EstudioJanelas
-      fica={foto('IMG_5034', 'Duas pessoas em movimento no living do Apartamento Pedra, entre estantes de freijó e a parede de pedra')}
-      some={foto('IMG_4736', 'Living do Apartamento Pedra visto do sofá de bouclê com manta terracota, painéis de freijó e parede de pedra')}
+      fica={foto('IMG_5034', 'Duas pessoas em movimento no living do Apartamento Brava, entre estantes de freijó e a parede de pedra')}
+      some={foto('IMG_4736', 'Living do Apartamento Brava visto do sofá de bouclê com manta terracota, painéis de freijó e parede de pedra')}
       titulo={titulo}
       texto={texto}
       cidade={cidade}

@@ -5,7 +5,7 @@ import { site } from '../../src/config/site'
 // Navegação no cliente (Link do Next): o layout persiste entre as páginas, então o que ele monta
 // uma vez (abertura, cabeçalho, botão do WhatsApp, entradas das seções) tem de acompanhar o <main> novo.
 
-const PROJECT = '/projetos/apartamento-pedra'
+const PROJECT = '/projetos/apartamento-brava'
 
 /** Rola a janela até a fração `f` da altura rolável. */
 const scrollToFraction = (page: Page, f: number) =>
@@ -83,4 +83,13 @@ test.describe('cabeçalhos de cache', () => {
     expect(missing.status()).toBe(404)
     expect(missing.headers()['cache-control'] ?? '').not.toContain('max-age=86400')
   })
+})
+
+test('o endereço antigo (apartamento-pedra) redireciona de forma permanente para o Brava', async ({ page, request }) => {
+  const res = await request.get('/projetos/apartamento-pedra', { maxRedirects: 0 })
+  expect(res.status()).toBe(308)
+  expect(res.headers()['location']).toMatch(/\/projetos\/apartamento-brava$/)
+  await page.goto('/projetos/apartamento-pedra')
+  await expect(page).toHaveURL(/\/projetos\/apartamento-brava$/)
+  await expect(page.locator('h1')).toHaveText('Apartamento Brava')
 })

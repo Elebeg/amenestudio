@@ -5,5 +5,5 @@ export const size = OG_SIZE
 export const contentType = 'image/png'
 
 export default function Image() {
-  return renderOg('/projetos/apartamento-pedra/IMG_4736.webp', 'Arquitetura e interiores')
+  return renderOg('/projetos/apartamento-brava/IMG_4736.webp', 'Arquitetura e interiores')
 }

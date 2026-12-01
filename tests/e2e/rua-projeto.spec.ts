@@ -2,13 +2,13 @@ import { type Page } from '@playwright/test'
 import { test, expect } from './fixtures'
 import { getProject } from '../../src/content/projetos'
 
-// O explorador sem a maquete: entrar no Pedra vai da fachada direto às fotos (a galeria, no primeiro cômodo e na
+// O explorador sem a maquete: entrar no Brava vai da fachada direto às fotos (a galeria, no primeiro cômodo e na
 // primeira foto), com o card do projeto ao lado; "Voltar à rua" faz o caminho inverso. "Próximo projeto" parando no
 // "Em breve" (Review Focus 2), âncora da nav e voltar do navegador fechando o explorador (Review Focus 3), entradas
 // rápidas durante a transição (Review Focus 1), imagem de perto ausente (Review Focus 5) e celular.
 
-const PEDRA = getProject('apartamento-pedra')!
-const PRIMEIRO = PEDRA.rooms[0]
+const BRAVA = getProject('apartamento-brava')!
+const PRIMEIRO = BRAVA.rooms[0]
 const rua = (page: Page) => page.locator('section[data-rua]')
 
 async function parado(page: Page, foco: number | 'geral') {
@@ -21,8 +21,8 @@ async function noEstado(page: Page, estado: 'rua' | 'galeria') {
   await expect(rua(page)).toHaveAttribute('data-explorador-ocupado', 'false', { timeout: 15_000 })
 }
 
-/** anda até o Pedra e entra pelo botão do card */
-async function entraNoPedra(page: Page) {
+/** anda até o Brava e entra pelo botão do card */
+async function entraNoBrava(page: Page) {
   await page.goto('/')
   await expect(rua(page)).toHaveAttribute('data-hover', 'pronto', { timeout: 10_000 })
   await parado(page, 'geral')
@@ -42,10 +42,10 @@ const fotoVisivel = (page: Page) => galeria(page).locator('[data-foto]:not([styl
 const entrarNoPredio = (page: Page) => rua(page).locator('[data-card="predio"]').getByRole('button', { name: /Entrar no projeto/ })
 
 test.describe('explorador: da fachada às fotos', () => {
-  test('entrar no Pedra: a galeria no primeiro cômodo, com o card ao lado; foco no título; página travada', async ({ page }) => {
+  test('entrar no Brava: a galeria no primeiro cômodo, com o card ao lado; foco no título; página travada', async ({ page }) => {
     const erros: string[] = []
     page.on('pageerror', (e) => erros.push(e.message))
-    await entraNoPedra(page)
+    await entraNoBrava(page)
     // a foto e o heading do primeiro cômodo, na primeira foto
     await expect(galeria(page).getByRole('heading', { level: 3, name: PRIMEIRO.nome })).toBeVisible()
     await expect(galeria(page).locator(`[data-foto-img][alt^="${PRIMEIRO.nome}"]`)).toHaveCount(1)
@@ -54,10 +54,10 @@ test.describe('explorador: da fachada às fotos', () => {
     const aba = galeria(page).getByRole('navigation', { name: 'Cômodos do projeto' }).getByRole('button', { name: PRIMEIRO.nome })
     await expect(aba).toHaveAttribute('aria-current', 'true')
     // o card do projeto junto das fotos
-    const titulo = card(page).getByRole('heading', { level: 3, name: PEDRA.nome })
+    const titulo = card(page).getByRole('heading', { level: 3, name: BRAVA.nome })
     await expect(titulo).toBeVisible()
     await expect(titulo).toBeFocused()
-    await expect(card(page)).toContainText(PEDRA.conceito)
+    await expect(card(page)).toContainText(BRAVA.conceito)
     await expect(card(page)).not.toContainText(/a definir|null/i)
     for (const nome of ['Próximo projeto', 'Voltar à rua']) await expect(card(page).getByRole('button', { name: nome })).toBeVisible()
     // nada da maquete
@@ -80,7 +80,7 @@ test.describe('explorador: da fachada às fotos', () => {
         return (orig as (...a: unknown[]) => unknown).call(this, tipo, ...resto)
       } as typeof orig
     })
-    await entraNoPedra(page)
+    await entraNoBrava(page)
     const canvas = await page.evaluate(() =>
       [...document.querySelectorAll('canvas')].map((c) => ({
         noPalco: !!c.closest('section[data-rua]'),
@@ -94,7 +94,7 @@ test.describe('explorador: da fachada às fotos', () => {
   })
 
   test('trocar de foto e de cômodo; "Voltar à rua" faz o caminho inverso (foco devolvido a "Entrar no projeto")', async ({ page }) => {
-    await entraNoPedra(page)
+    await entraNoBrava(page)
     const g = galeria(page)
     // seta para a direita: a próxima foto do cômodo (dissolve entre as duas <figure>)
     await page.keyboard.press('ArrowRight')
@@ -106,7 +106,7 @@ test.describe('explorador: da fachada às fotos', () => {
     await expect(g.getByRole('button', { name: 'Lavabo' })).toHaveAttribute('aria-current', 'true')
     await expect(g.locator('[data-foto-img][alt^="Lavabo"]')).toHaveCount(1)
 
-    // "Voltar à rua": o palco volta à frente do Pedra (não é um corte), com o card e o foco em "Entrar no projeto"
+    // "Voltar à rua": o palco volta à frente do Brava (não é um corte), com o card e o foco em "Entrar no projeto"
     await card(page).getByRole('button', { name: 'Voltar à rua' }).click()
     await expect(rua(page)).toHaveAttribute('data-explorador-ocupado', 'true')
     await noEstado(page, 'rua')
@@ -119,7 +119,7 @@ test.describe('explorador: da fachada às fotos', () => {
   })
 
   test('Esc na galeria volta à rua', async ({ page }) => {
-    await entraNoPedra(page)
+    await entraNoBrava(page)
     await page.keyboard.press('Escape')
     await noEstado(page, 'rua')
     await parado(page, 0)
@@ -127,7 +127,7 @@ test.describe('explorador: da fachada às fotos', () => {
   })
 
   test('"Próximo projeto" anda pela rua e para em frente ao "Em breve", sem abrir nada (Review Focus 2)', async ({ page }) => {
-    await entraNoPedra(page)
+    await entraNoBrava(page)
     await card(page).getByRole('button', { name: 'Próximo projeto' }).click()
     await parado(page, 1)
     await noEstado(page, 'rua')
@@ -144,7 +144,7 @@ test.describe('explorador: da fachada às fotos', () => {
   })
 
   test('âncora da nav com o explorador aberto fecha o explorador antes de rolar (Review Focus 3)', async ({ page }) => {
-    await entraNoPedra(page)
+    await entraNoBrava(page)
     await page.locator('[data-site-header]').getByRole('link', { name: 'Processo' }).click()
     await expect(rua(page)).toHaveAttribute('data-explorador', 'rua')
     await expect(page.locator('html')).not.toHaveClass(/travado/)
@@ -153,7 +153,7 @@ test.describe('explorador: da fachada às fotos', () => {
   })
 
   test('voltar do navegador com o explorador aberto volta à rua pelo caminho inverso, sem sair da página (Review Focus 3)', async ({ page }) => {
-    await entraNoPedra(page)
+    await entraNoBrava(page)
     const url = page.url()
     await page.goBack()
     // não é um corte: a galeria ainda está saindo logo depois do voltar
@@ -247,7 +247,7 @@ test.describe('explorador: da fachada às fotos', () => {
   }
 
   test('fechar durante a caminhada do "Próximo projeto": a âncora rola e a página não fica travada', async ({ page }) => {
-    await entraNoPedra(page)
+    await entraNoBrava(page)
     await card(page).getByRole('button', { name: 'Próximo projeto' }).click()
     // espera a caminhada começar (o explorador já voltou à frente)
     await expect(rua(page)).toHaveAttribute('data-animando', 'true', { timeout: 10_000 })
@@ -280,19 +280,19 @@ test.describe('explorador: da fachada às fotos', () => {
 
   test('sem a imagem de perto, o zoom é suave sobre a frente e a entrada funciona (Review Focus 5)', async ({ page }) => {
     await page.route(/perto-predio/, (r) => r.abort())
-    await entraNoPedra(page)
-    await expect(card(page).getByRole('heading', { level: 3, name: PEDRA.nome })).toBeVisible()
+    await entraNoBrava(page)
+    await expect(card(page).getByRole('heading', { level: 3, name: BRAVA.nome })).toBeVisible()
     await expect(galeria(page).getByRole('heading', { level: 3, name: PRIMEIRO.nome })).toBeVisible()
   })
 
   test.describe('movimento reduzido', () => {
     test.use({ reducedMotion: 'reduce' })
     test('só fades: a galeria abre direto, com o card, e o Esc volta à rua', async ({ page }) => {
-      await entraNoPedra(page)
+      await entraNoBrava(page)
       // o canvas da pintura nunca aparece
       await expect(page.locator('section[data-rua] canvas').first()).toBeHidden()
       await expect(galeria(page).getByRole('heading', { level: 3, name: PRIMEIRO.nome })).toBeVisible()
-      await expect(card(page).getByRole('heading', { level: 3, name: PEDRA.nome })).toBeVisible()
+      await expect(card(page).getByRole('heading', { level: 3, name: BRAVA.nome })).toBeVisible()
       await page.keyboard.press('Escape')
       await noEstado(page, 'rua')
       await expect(entrarNoPredio(page)).toBeFocused()
@@ -310,10 +310,10 @@ test.describe('explorador: da fachada às fotos', () => {
       await entrarNoPredio(page).tap()
       await noEstado(page, 'galeria')
       await expect(fotoVisivel(page)).toBeInViewport()
-      await expect(card(page).getByRole('heading', { level: 3, name: PEDRA.nome })).toBeInViewport()
+      await expect(card(page).getByRole('heading', { level: 3, name: BRAVA.nome })).toBeInViewport()
       for (const nome of ['Próximo projeto', 'Voltar à rua']) await expect(card(page).getByRole('button', { name: nome })).toBeInViewport()
       expect(await page.evaluate(() => document.documentElement.scrollWidth - window.innerWidth)).toBeLessThanOrEqual(0)
-      await expect(page.locator('[data-abas] button')).toHaveCount(PEDRA.rooms.length)
+      await expect(page.locator('[data-abas] button')).toHaveCount(BRAVA.rooms.length)
       await page.locator('[data-abas]').getByRole('button', { name: 'Lavabo' }).tap()
       await expect(galeria(page).getByRole('heading', { level: 3, name: 'Lavabo' })).toBeVisible()
     })

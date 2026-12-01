@@ -154,7 +154,7 @@ test.describe('home: a rua', () => {
     const card = rua(page).locator(`[data-card="${IDS[0]}"]`)
     await expect(card).toBeVisible()
     await expect(card).toContainText('Apartamento')
-    await expect(card).toContainText('Apartamento Pedra')
+    await expect(card).toContainText('Apartamento Brava')
     await expect(card.getByRole('button', { name: /Entrar no projeto/ })).toBeVisible()
     await page.mouse.click(c.x, c.y)
     await expect.poll(entrou).toEqual([IDS[0]])

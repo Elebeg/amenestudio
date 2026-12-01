@@ -2,7 +2,7 @@ import { type Page } from '@playwright/test'
 import { test, expect } from './fixtures'
 
 // "Ver na rua" (nos ambientes, cena 4): a página sobe até a construção (o palco troca enquanto a rua está fora da
-// tela, sem corte) e o explorador abre no Pedra, direto nas fotos.
+// tela, sem corte) e o explorador abre no Brava, direto nas fotos.
 
 const rua = (page: Page) => page.locator('section[data-rua]')
 /** o link fica na tela presa dos ambientes: rola até o começo da cena (antes de o estúdio subir por cima) */
@@ -14,7 +14,7 @@ const verNaRua = async (page: Page) => {
 }
 
 test.describe('ver na rua', () => {
-  test('dos ambientes, sobe e abre o explorador no Apartamento Pedra', async ({ page }) => {
+  test('dos ambientes, sobe e abre o explorador no Apartamento Brava', async ({ page }) => {
     await page.goto('/')
     await expect(rua(page)).toHaveAttribute('data-hover', 'pronto', { timeout: 20_000 })
     const ver = await verNaRua(page)
@@ -24,7 +24,7 @@ test.describe('ver na rua', () => {
     await expect(rua(page)).toHaveAttribute('data-foco', '0', { timeout: 2_000 })
     await expect(rua(page)).toHaveAttribute('data-explorador', 'galeria', { timeout: 15_000 })
     await expect(rua(page)).toHaveAttribute('data-explorador-ocupado', 'false', { timeout: 15_000 })
-    // a página parou dentro da rua, na posição do passo do Pedra
+    // a página parou dentro da rua, na posição do passo do Brava
     const r = await rua(page).evaluate((el) => el.getBoundingClientRect().top)
     expect(r).toBeLessThanOrEqual(1)
     await expect(page.locator('[data-card-projeto]')).toBeVisible()
@@ -55,7 +55,7 @@ test.describe('ver na rua', () => {
     await page.setViewportSize({ width: 1100, height: 700 })
     await page.waitForTimeout(150)
     await page.setViewportSize({ width: 1280, height: 720 })
-    // chega (pelo fim da viagem ou pelo tempo-limite) e abre o Pedra
+    // chega (pelo fim da viagem ou pelo tempo-limite) e abre o Brava
     await expect(rua(page)).toHaveAttribute('data-explorador', 'galeria', { timeout: 15_000 })
     await expect(rua(page)).toHaveAttribute('data-explorador-ocupado', 'false', { timeout: 15_000 })
     await page.keyboard.press('Escape')

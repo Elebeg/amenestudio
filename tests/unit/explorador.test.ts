@@ -59,8 +59,8 @@ describe('exploradorReducer', () => {
 })
 
 const vp = { w: 1456, h: 840 }
-const pedra = itensDaRua().find((i) => i.entravel)!
-const janela = pedra.projeto!.janela!.ret
+const brava = itensDaRua().find((i) => i.entravel)!
+const janela = brava.projeto!.janela!.ret
 const PW = 2560
 const PH = 1440
 const pertoPx = { x: PERTO_JANELA.x * PW, y: PERTO_JANELA.y * PH, w: PERTO_JANELA.w * PW, h: PERTO_JANELA.h * PH }
@@ -106,8 +106,8 @@ describe('zoom até a janela', () => {
   })
 
   it('janelaNaGeral leva a janela da frente para a vista geral, dentro do retângulo da construção', () => {
-    const j = janelaNaGeral(pedra.vistaGeral, pedra.frente!.ret, janela)
-    const vg = pedra.vistaGeral
+    const j = janelaNaGeral(brava.vistaGeral, brava.frente!.ret, janela)
+    const vg = brava.vistaGeral
     expect(j.x).toBeGreaterThanOrEqual(vg.x)
     expect(j.y).toBeGreaterThanOrEqual(vg.y)
     expect(j.x + j.w).toBeLessThanOrEqual(vg.x + vg.w)
@@ -116,9 +116,9 @@ describe('zoom até a janela', () => {
 })
 
 describe('dados do projeto na rua', () => {
-  it('o Pedra leva nome, conceito, os 7 cômodos com fotos e a janela com a imagem de perto; "Em breve" não leva projeto', () => {
-    const p = pedra.projeto!
-    expect(p.nome).toBe('Apartamento Pedra')
+  it('o Brava leva nome, conceito, os 7 cômodos com fotos e a janela com a imagem de perto; "Em breve" não leva projeto', () => {
+    const p = brava.projeto!
+    expect(p.nome).toBe('Apartamento Brava')
     expect(p.conceito.length).toBeGreaterThan(20)
     expect(p.comodos).toHaveLength(7)
     expect(p.comodos.reduce((n, c) => n + c.fotos.length, 0)).toBe(30)

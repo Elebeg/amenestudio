@@ -14,7 +14,7 @@ describe('trava de publicação dos textos', () => {
       'site.processo',
       'site.estudio',
       'site.perguntas',
-      'projeto.apartamento-pedra',
+      'projeto.apartamento-brava',
     ])
   })
 

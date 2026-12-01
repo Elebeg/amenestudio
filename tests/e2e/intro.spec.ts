@@ -90,7 +90,7 @@ test.describe('abertura', () => {
   })
 
   test('páginas internas não têm abertura', async ({ page }) => {
-    await page.goto('/projetos/apartamento-pedra')
+    await page.goto('/projetos/apartamento-brava')
     await expect(page.locator('[data-intro-root]')).toHaveCount(0)
     await expect(page.getByRole('button', { name: 'Pular abertura' })).toHaveCount(0)
   })

@@ -36,7 +36,7 @@ export default function Home() {
       <Principios />
       {/* cena 3 · o processo num trilho, com a linha do tempo */}
       <Processo />
-      {/* cena 4 · os ambientes do Apartamento Pedra em abas; o estúdio sobe por cima em arco */}
+      {/* cena 4 · os ambientes do Apartamento Brava em abas; o estúdio sobe por cima em arco */}
       <Ambientes />
       {/* cena 5 · o estúdio: duas janelas que se fundem e crescem até a foto tomar a tela, e "Amene" */}
       <Estudio />

@@ -6,8 +6,8 @@ import { photoId, targetSize } from './lib/photo-plan.mjs'
 
 const root = path.resolve(path.dirname(fileURLToPath(import.meta.url)), '..')
 const srcDir = process.env.PHOTOS_SRC ?? path.join(root, 'folders')
-const outDir = path.join(root, 'public/projetos/apartamento-pedra')
-const jsonPath = path.join(root, 'src/content/projetos/apartamento-pedra/photos.generated.json')
+const outDir = path.join(root, 'public/projetos/apartamento-brava')
+const jsonPath = path.join(root, 'src/content/projetos/apartamento-brava/photos.generated.json')
 
 await mkdir(outDir, { recursive: true })
 await mkdir(path.dirname(jsonPath), { recursive: true })
@@ -24,7 +24,7 @@ for (const file of files) {
   const blur = await sharp(oriented.data).resize(16).webp({ quality: 50 }).toBuffer()
   entries.push({
     id,
-    src: `/projetos/apartamento-pedra/${id}.webp`,
+    src: `/projetos/apartamento-brava/${id}.webp`,
     width,
     height,
     blurDataURL: `data:image/webp;base64,${blur.toString('base64')}`,

@@ -2,15 +2,15 @@ import { site } from '@/config/site'
 import { getPhoto } from '@/content/projetos'
 import { ProcessoTrilho, type EtapaTrilho } from './ProcessoTrilho'
 
-/** duas etapas levam uma foto de detalhe do Apartamento Pedra (o trilho não fica só de texto) */
+/** duas etapas levam uma foto de detalhe do Apartamento Brava (o trilho não fica só de texto) */
 const FOTOS: Record<number, { id: string; alt: string }> = {
   1: {
     id: 'IMG_4748',
-    alt: 'Estante de freijó sob medida com nichos, cristaleira de vidro e cerâmicas, no living do Apartamento Pedra',
+    alt: 'Estante de freijó sob medida com nichos, cristaleira de vidro e cerâmicas, no living do Apartamento Brava',
   },
   3: {
     id: 'IMG_4946',
-    alt: 'Escrivaninha de desenho curvo em freijó diante de um ripado vertical branco, num quarto do Apartamento Pedra',
+    alt: 'Escrivaninha de desenho curvo em freijó diante de um ripado vertical branco, num quarto do Apartamento Brava',
   },
 }
 

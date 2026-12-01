@@ -4,9 +4,9 @@ const room = (r: Omit<Room, 'capa'>): Room => ({ ...r, capa: r.fotos[0] })
 const f = (...n: number[]) => n.map((x) => `IMG_${x}`)
 
 // Textos provisórios, a validar com o escritório.
-export const apartamentoPedra: Projeto = {
-  slug: 'apartamento-pedra',
-  nome: 'Apartamento Pedra',
+export const apartamentoBrava: Projeto = {
+  slug: 'apartamento-brava',
+  nome: 'Apartamento Brava',
   local: 'A definir',
   metragem: null,
   ano: null,

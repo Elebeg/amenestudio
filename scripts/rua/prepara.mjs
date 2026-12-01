@@ -4,7 +4,7 @@
 // peça de novo ao cliente: sem eles esta pipeline não regenera public/rua/.
 // Entradas (pasta entrada/, ignorada pelo git):
 //   entrada/rua-geral.png            vista geral real (obrigatória). É menor que 2560 de largura: sobe com lanczos3.
-//   entrada/perto-pedra.png          close-up da varanda do Pedra (opcional) -> perto-predio-{2560,1280}
+//   entrada/perto-brava.png          close-up da varanda do Brava (opcional) -> perto-predio-{2560,1280}
 //   entrada/frente-<id>.(png|jpg)    frente nítida de cada construção (obrigatória; ids em dados.json).
 // Saídas em public/rua/: vista-geral-{2560,1280}.{avif,webp}, vista-geral-acesa-{2560,1280}.webp,
 //   frente-<id>-{2560,1280}.{avif,webp}, frente-<id>-acesa-{2560,1280}.webp e ids.bin (o mapa de ids que o navegador lê).
@@ -105,8 +105,8 @@ for (const c of dados.construcoes) {
   await variantes(`frente-${c.id}`, buf, 2560, true)
 }
 
-// perto do Pedra (zoom de entrada na janela do 4o andar), opcional
-const perto = await arquivoDe('perto-pedra')
+// perto do Brava (zoom de entrada na janela do 4o andar), opcional
+const perto = await arquivoDe('perto-brava')
 if (perto) {
   console.log('perto-predio')
   const buf = await sharp(perto).removeAlpha().resize(2560, 1440, { fit: 'cover', kernel: 'lanczos3' }).png().toBuffer()

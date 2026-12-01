@@ -6,6 +6,10 @@ const nextConfig: NextConfig = {
   cacheComponents: true,
   partialPrefetching: true,
   images: { formats: ["image/avif", "image/webp"], minimumCacheTTL: 2678400 },
+  async redirects() {
+    // o projeto se chamava Apartamento Pedra: links antigos chegam ao Brava
+    return [{ source: "/projetos/apartamento-pedra", destination: "/projetos/apartamento-brava", permanent: true }];
+  },
   async headers() {
     // texturas e fotos em /public não têm hash no nome: cache de um dia, revalidando em segundo plano.
     // Só os arquivos de imagem: a página /projetos/<slug>, o payload RSC e o 404 ficam com o padrão do Next.

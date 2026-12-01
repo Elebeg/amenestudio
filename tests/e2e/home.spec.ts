@@ -34,7 +34,7 @@ test.describe('home: seções institucionais', () => {
   test('"Ver projeto completo" aponta para a página do projeto', async ({ page }) => {
     await page.goto('/')
     const link = page.getByRole('link', { name: 'Ver projeto completo' }).first()
-    await expect(link).toHaveAttribute('href', '/projetos/apartamento-pedra')
+    await expect(link).toHaveAttribute('href', '/projetos/apartamento-brava')
   })
 
   test('entradas dos blocos: com reduced-motion tudo já está visível, sem animação', async ({ browser }) => {
@@ -62,7 +62,7 @@ test.describe('home: seções institucionais', () => {
     expect(await titulo.evaluate((e) => getComputedStyle(e).opacity)).toBe('1')
   })
 
-  test('princípios: três slides com foto do Pedra', async ({ page }) => {
+  test('princípios: três slides com foto do Brava', async ({ page }) => {
     await page.goto('/')
     const cena = page.locator('#principios')
     await expect(cena.locator('[data-slide-cabeca]')).toHaveCount(3)
@@ -73,14 +73,14 @@ test.describe('home: seções institucionais', () => {
     await expect(cena.getByRole('link')).toHaveCount(0)
   })
 
-  test('ambientes: sete abas do Pedra, "Ver na rua" e "Ver projeto completo"', async ({ page }) => {
+  test('ambientes: sete abas do Brava, "Ver na rua" e "Ver projeto completo"', async ({ page }) => {
     await page.goto('/')
     const cena = page.locator('#ambientes')
     await expect(cena.getByRole('tab')).toHaveCount(7)
     await expect(cena.locator('[data-foto] img')).toHaveCount(7)
     await expect(cena.getByRole('tabpanel')).toHaveCount(1)
     await expect(cena.getByRole('link', { name: /Ver na rua/ })).toHaveCount(1)
-    await expect(cena.getByRole('link', { name: 'Ver projeto completo' })).toHaveAttribute('href', '/projetos/apartamento-pedra')
+    await expect(cena.getByRole('link', { name: 'Ver projeto completo' })).toHaveAttribute('href', '/projetos/apartamento-brava')
   })
 
   test('rodapé: a nota legal "Imagens meramente ilustrativas" e o nome grande', async ({ page }) => {

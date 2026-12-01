@@ -2,10 +2,10 @@ import { getPhoto, getProject } from '@/content/projetos'
 import { itensDaRua } from '@/components/rua/itens'
 import { AmbientesAbas, type Comodo } from './AmbientesAbas'
 
-const SLUG = 'apartamento-pedra'
+const SLUG = 'apartamento-brava'
 
 /**
- * Cena 4 · Os ambientes do Apartamento Pedra em abas (os sete cômodos, com a foto de capa de cada um). Os dados são
+ * Cena 4 · Os ambientes do Apartamento Brava em abas (os sete cômodos, com a foto de capa de cada um). Os dados são
  * resolvidos aqui, no servidor (o catálogo de fotos não vai no bundle); as abas são o componente de cliente.
  */
 export function Ambientes() {
@@ -20,6 +20,6 @@ export function Ambientes() {
       foto: { src: f.src, width: f.width, height: f.height, blurDataURL: f.blurDataURL, alt: `${r.nome} do ${projeto.nome}` },
     }
   })
-  const pedra = itensDaRua().find((it) => it.projeto?.slug === SLUG)
-  return <AmbientesAbas projeto={{ nome: projeto.nome, href: `/projetos/${SLUG}`, construcaoId: pedra?.id ?? null }} comodos={comodos} />
+  const brava = itensDaRua().find((it) => it.projeto?.slug === SLUG)
+  return <AmbientesAbas projeto={{ nome: projeto.nome, href: `/projetos/${SLUG}`, construcaoId: brava?.id ?? null }} comodos={comodos} />
 }

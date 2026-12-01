@@ -18,7 +18,7 @@ import {
 import { getProject } from '@/content/projetos'
 
 describe('princípios (site.ts)', () => {
-  it('três princípios provisórios, marcados, com foto do Pedra e alt', () => {
+  it('três princípios provisórios, marcados, com foto do Brava e alt', () => {
     const p = site.principios
     expect(p.placeholder).toBe(true)
     expect(p.itens.map((i) => i.titulo)).toEqual(['Luz natural primeiro', 'Materiais que envelhecem bem', 'Poucos projetos por vez'])
@@ -88,8 +88,8 @@ describe('trilho do processo', () => {
 })
 
 describe('abas dos ambientes', () => {
-  it('sete cômodos do Pedra, cada um com nome, descrição e capa', () => {
-    const rooms = getProject('apartamento-pedra')!.rooms
+  it('sete cômodos do Brava, cada um com nome, descrição e capa', () => {
+    const rooms = getProject('apartamento-brava')!.rooms
     expect(rooms).toHaveLength(7)
     for (const r of rooms) {
       expect(r.nome.length).toBeGreaterThan(2)

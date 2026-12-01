@@ -295,7 +295,7 @@ describe('itens da rua (dados do card)', () => {
     const p = itens[0]
     expect(p.entravel).toBe(true)
     expect(p.card.tipo).toBe('Apartamento')
-    expect(p.card.nome).toBe('Apartamento Pedra')
+    expect(p.card.nome).toBe('Apartamento Brava')
     for (const d of p.card.detalhes) {
       expect(d).not.toMatch(/null|undefined|A definir/i)
       expect(d.trim()).not.toBe('')

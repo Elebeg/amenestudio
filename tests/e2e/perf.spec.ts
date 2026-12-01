@@ -7,7 +7,7 @@ import { test, expect } from './fixtures'
 test.describe('desempenho da home', () => {
   test.setTimeout(90_000)
 
-  test('nenhum chunk do three: nem na carga, nem parado no Pedra, nem ao entrar no projeto', async ({ page }) => {
+  test('nenhum chunk do three: nem na carga, nem parado no Brava, nem ao entrar no projeto', async ({ page }) => {
     // Os chunks têm nome com hash, então a identidade vem do conteúdo: 'WebGLRenderer' é o marcador do three
     // (sobrevive à minificação). A maquete 3D saiu; nada da página pode trazê-lo de volta.
     const threeChunks: string[] = []
@@ -30,7 +30,7 @@ test.describe('desempenho da home', () => {
     await page.keyboard.press('ArrowRight')
     await expect(rua).toHaveAttribute('data-foco', '0', { timeout: 20_000 })
     await expect(rua).toHaveAttribute('data-animando', 'false', { timeout: 20_000 })
-    // o tempo em que a pré-carga da maquete pedia o chunk, parada no Pedra
+    // o tempo em que a pré-carga da maquete pedia o chunk, parada no Brava
     await page.waitForTimeout(2500)
     await rua.locator('[data-rua-alvo]').focus()
     await rua.locator('[data-card="predio"]').getByRole('button', { name: /Entrar no projeto/ }).click()

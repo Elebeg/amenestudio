@@ -1,8 +1,8 @@
-import photosData from './apartamento-pedra/photos.generated.json'
-import { apartamentoPedra } from './apartamento-pedra/projeto'
+import photosData from './apartamento-brava/photos.generated.json'
+import { apartamentoBrava } from './apartamento-brava/projeto'
 import { projetoSchema, photoSchema, type Photo, type Projeto } from './schema'
 
-const projetos: Projeto[] = [projetoSchema.parse(apartamentoPedra)]
+const projetos: Projeto[] = [projetoSchema.parse(apartamentoBrava)]
 const photos: Photo[] = photoSchema.array().parse(photosData)
 const photoById = new Map(photos.map((p) => [p.id, p]))
 
