@@ -426,27 +426,23 @@ test.describe('home: o card do projeto ao sair e voltar à rua (C1)', () => {
     await segueOculto(page)
   })
 
-  test('a cena do manifesto (scrub) não devolve o card: descer até ela com o card na tela e voltar até a rua em parte', async ({ page }) => {
+  test('a cena do manifesto (scrub) não devolve o card: descer pela faixa do scrub com o card na tela e voltar para dentro dela', async ({ page }) => {
     await noBrava(page)
     await page.mouse.move(20, 400)
     expect(await cardOculto(page)).toBe(false)
-    // salto direto para dentro da faixa do scrub da cena seguinte (top top até +20% da tela), com o card ainda na tela:
-    // é o primeiro render do scrub; um tween sobre o card gravaria aqui a opacidade 1 e a devolveria na volta
-    await page.evaluate(() => {
-      const m = document.querySelector<HTMLElement>('#manifesto')!
-      const topo = m.getBoundingClientRect().top + scrollY
-      scrollTo({ top: Math.round(topo + innerHeight * 0.1), behavior: 'instant' as ScrollBehavior })
-    })
+    // a faixa do scrub da cena seguinte começa no passo do prédio (o topo dela no topo da tela) e vai até +20% da tela.
+    // Salto direto para além dela com o card na tela: um tween sobre o card gravaria aqui a opacidade 1 como início
+    const y0 = await page.evaluate(() => scrollY)
+    const H = page.viewportSize()!.height
+    await page.evaluate((y) => scrollTo({ top: y, behavior: 'instant' as ScrollBehavior }), Math.round(y0 + H * 0.3))
     await page.waitForTimeout(600)
     await segueOculto(page, 600)
-    // volta (também por salto) até a rua ficar só em parte na tela: o card segue oculto
-    await page.evaluate(() => {
-      const r = document.querySelector<HTMLElement>('section[data-rua]')!.getBoundingClientRect()
-      const fundo = r.top + scrollY + r.height
-      scrollTo({ top: Math.round(fundo - innerHeight * 0.6), behavior: 'instant' as ScrollBehavior })
-    })
+    // volta para dentro da faixa (a rua quase cheia, mas não): o scrub devolveria ~75% da opacidade gravada
+    await page.evaluate((y) => scrollTo({ top: y, behavior: 'instant' as ScrollBehavior }), Math.round(y0 + H * 0.05))
     await page.waitForTimeout(300)
-    expect(await ruaParcial(page)).toBe(true)
+    const b = (await bordas(page)).bottom
+    expect(b).toBeLessThan(H - 2)
+    expect(b).toBeGreaterThan(H * 0.85)
     await segueOculto(page)
   })
 
