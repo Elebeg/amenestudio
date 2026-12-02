@@ -26,7 +26,7 @@ export function Footer() {
     <footer className={styles.rodape} data-rodape>
       <div className={styles.corpo} data-rodape-corpo>
         <section id="contato" className={styles.contato} aria-labelledby="contato-titulo">
-          <div className={styles.chamada}>
+          <div>
             <p className={styles.selo} data-r="bloco">
               Contato
             </p>
@@ -45,7 +45,7 @@ export function Footer() {
               </address>
             )}
           </div>
-          <div className={styles.form} data-r="bloco">
+          <div data-r="bloco">
             <LeadForm tom="escuro" />
           </div>
         </section>

@@ -196,7 +196,6 @@ export function Header() {
         </ul>
         {/* aberto, o botão e a tela cheia são um diálogo modal: o leitor de tela fica nele, com o "Fechar" junto */}
         <div
-          className={styles.menuCaixa}
           role={menu ? 'dialog' : undefined}
           aria-modal={menu || undefined}
           aria-label={menu ? 'Menu' : undefined}
