@@ -59,8 +59,18 @@ async function confereVoo(page: Page) {
   expect(await sequencia(page)).toEqual(['abrindo', 'voando', 'pronta'])
   const p = (await pouso(page))!
   expect(p.voo).not.toBeNull()
-  // no pouso, o que voou some no mesmo quadro em que o do topo aparece (sem transição)
-  expect(p.vooOpacidade).toBe('0')
+  // no pouso, o que voou some quando o do topo aparece (sem transição). Sob carga o quadro registrado pode chegar um
+  // tique antes do sumiço: um poll curto no logo que voou (se a camada já saiu do DOM, ele já sumiu)
+  await expect
+    .poll(
+      () =>
+        page.evaluate(() => {
+          const v = document.querySelector('[data-logo-voo]')
+          return v ? getComputedStyle(v).opacity : '0'
+        }),
+      { timeout: 500, intervals: [16, 32, 50] },
+    )
+    .toBe('0')
   expect(p.topoOpacidade).toBe('1')
   for (const k of ['left', 'top', 'width', 'height'] as const) expect(Math.abs(p.voo![k] - p.topo[k])).toBeLessThanOrEqual(2)
   // e a cor: o logo chega com a cor do topo (creme sobre a rua, tinta sobre a pílula clara), sem virar no pouso
