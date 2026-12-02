@@ -96,7 +96,8 @@ export function Rua({ itens, geral, onEntrar }: Props) {
           // o prédio parou na tela: as imagens de perto dos projetos dele já podem vir
           if (v.foco !== null && !v.animando) {
             explorador.current?.prepara(v.foco)
-            setCarregar(true)
+            // as fotos do filme só começam a vir num prédio que tem andar com projeto
+            if (itens[v.foco]?.projetos.length) setCarregar(true)
           }
         },
         aoEntrar: (k) => {

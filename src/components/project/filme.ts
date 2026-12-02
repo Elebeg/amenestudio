@@ -69,8 +69,8 @@ export function fotosPerto(x: number, viewport: number, desl: number[], larg: nu
   return out
 }
 
-/** a altura das fotos: ~76% da altura útil, sem deixar uma foto deitada mais larga que a tela */
-export function alturaDoFilme(util: number, viewport: number, fotos: Pick<FotoFilme, 'width' | 'height'>[], frac = 0.76, lado = 0.86) {
+/** a altura das fotos: ~84% da altura útil (decisão do construtor, revisão C4), sem deixar uma foto deitada mais larga que a tela */
+export function alturaDoFilme(util: number, viewport: number, fotos: Pick<FotoFilme, 'width' | 'height'>[], frac = 0.84, lado = 0.86) {
   const maisLarga = fotos.reduce((m, f) => Math.max(m, f.width / f.height), 1)
   return Math.max(120, Math.round(Math.min(util * frac, (viewport * lado) / maisLarga)))
 }

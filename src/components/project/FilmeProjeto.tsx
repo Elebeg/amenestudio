@@ -50,9 +50,20 @@ type Props = {
   onProximo: () => void
 }
 
+/** a medida vale para um projeto só: o slug e o número de fotos dele */
 type Layout =
-  | { modo: 'pilha'; vw: number }
-  | { modo: 'filme'; vw: number; altura: number; larg: number[]; desl: number[]; topo: number; lamina: number; margem: number }
+  | { modo: 'pilha'; vw: number; chave: string }
+  | {
+      modo: 'filme'
+      vw: number
+      chave: string
+      altura: number
+      larg: number[]
+      desl: number[]
+      topo: number
+      lamina: number
+      margem: number
+    }
 
 const MOVEL = '(max-width: 760px)'
 const VAO = 12 // px entre as fotos
@@ -63,7 +74,7 @@ const clamp = (v: number, a: number, b: number) => Math.min(b, Math.max(a, v))
 
 /**
  * O filme de fotos do projeto (spec 2026-12-01, "Tela do projeto"). No computador, uma faixa horizontal: todas as
- * fotos na mesma altura (~76% da altura útil), cada uma na proporção natural, a 12 px uma da outra; a primeira
+ * fotos na mesma altura (~84% da altura útil), cada uma na proporção natural, a 12 px uma da outra; a primeira
  * "lâmina" é o texto do projeto. Ela anda só por `transform`, com inércia suave: roda (vertical e horizontal),
  * arrasto, setas do teclado (pelo transicoes.ts) e clique numa foto, que a centraliza. Embaixo, uma linha de texto:
  * o nome e os dados, o índice dos cômodos (o atual sublinhado) e "Voltar à rua" / "Próximo projeto".
@@ -99,6 +110,7 @@ export function Filme({ projeto, numero, temProximo, carregar, ativo, apiRef, on
     return m
   }, [fotos])
   const inicial = projeto ? (primeira.get(projeto.comodoInicial) ?? 0) : 0
+  const chave = `${projeto?.slug ?? ''}:${fotos.length}`
 
   const [lay, setLay] = useState<Layout | null>(null)
   const [central, setCentral] = useState(inicial)
@@ -109,8 +121,10 @@ export function Filme({ projeto, numero, temProximo, carregar, ativo, apiRef, on
 
   // o estado da faixa, fora do React (o relógio do gsap escreve o transform direto)
   const st = useRef({ x: 0, alvo: 0, central: inicial, slug: '' as string | undefined, ativo })
-  const prontos = useRef<(() => void)[]>([])
+  // quem espera a faixa medida para um projeto (pronto()): chamados com a chave do cmd que ficou pronto
+  const prontos = useRef<((chave: string) => void)[]>([])
   const cmd = useRef<{
+    chave: string
     poe: (i: number) => void
     vaiPara: (i: number) => void
     central: () => number
@@ -131,7 +145,7 @@ export function Filme({ projeto, numero, temProximo, carregar, ativo, apiRef, on
       const vw = j.clientWidth
       if (!vw) return
       if (mq.matches) {
-        setLay((l) => (l?.modo === 'pilha' && l.vw === vw ? l : { modo: 'pilha', vw }))
+        setLay((l) => (l?.modo === 'pilha' && l.vw === vw && l.chave === chave ? l : { modo: 'pilha', vw, chave }))
         return
       }
       const util = a.clientHeight
@@ -140,7 +154,7 @@ export function Filme({ projeto, numero, temProximo, carregar, ativo, apiRef, on
       const lamina = Math.round(clamp(vw * 0.22, 240, 360))
       const larg = larguras(fotos, altura)
       const desl = deslocamentos(larg, VAO, margem + lamina + DEPOIS_DA_LAMINA)
-      setLay({ modo: 'filme', vw, altura, larg, desl, topo: Math.round((util - altura) / 2), lamina, margem })
+      setLay({ modo: 'filme', vw, chave, altura, larg, desl, topo: Math.round((util - altura) / 2), lamina, margem })
     }
     const ro = new ResizeObserver(() => mede())
     ro.observe(j)
@@ -150,13 +164,14 @@ export function Filme({ projeto, numero, temProximo, carregar, ativo, apiRef, on
       ro.disconnect()
       mq.removeEventListener('change', mede)
     }
-  }, [fotos])
+  }, [fotos, chave])
 
   // ---------- o movimento ----------
   useEffect(() => {
     const j = janela.current
     const fx = faixa.current
-    if (!lay || !j || !fx) return
+    // a medida de outro projeto não serve: espera o ResizeObserver medir este (pronto() espera junto)
+    if (!lay || !j || !fx || lay.chave !== chave) return
     const s = st.current
     const reduzido = matchMedia('(prefers-reduced-motion: reduce)').matches
     const ctl = new AbortController()
@@ -215,6 +230,7 @@ export function Filme({ projeto, numero, temProximo, carregar, ativo, apiRef, on
       j.addEventListener('touchstart', (e) => !indice.current?.contains(e.target as Node) && solta(), { passive: true, signal: ctl.signal })
       j.addEventListener('wheel', solta, { passive: true, signal: ctl.signal })
       cmd.current = {
+        chave,
         poe: (i) => {
           rolaAte(i, false)
           marcaCentral(i)
@@ -226,7 +242,7 @@ export function Filme({ projeto, numero, temProximo, carregar, ativo, apiRef, on
         central: naLeitura,
         para: () => j.scrollTo({ top: j.scrollTop, behavior: 'instant' as ScrollBehavior }),
       }
-      for (const r of prontos.current.splice(0)) r()
+      for (const r of prontos.current.splice(0)) r(chave)
       return () => {
         ctl.abort()
         cancelAnimationFrame(quadro)
@@ -265,10 +281,28 @@ export function Filme({ projeto, numero, temProximo, carregar, ativo, apiRef, on
         gsap.ticker.add(tick)
       }
     }
+    // arrasto (mouse, caneta e o dedo no tablet); um toque sem arrasto numa foto a centraliza
+    let arrasto: {
+      id: number
+      x0: number
+      alvo0: number
+      moveu: boolean
+      /** a faixa deslizava quando o dedo a pegou: o toque só a para (não centraliza uma foto) */
+      andava: boolean
+      hist: { t: number; x: number }[]
+    } | null = null
+    const soltaArrasto = () => {
+      if (!arrasto) return
+      if (j.hasPointerCapture(arrasto.id)) j.releasePointerCapture(arrasto.id)
+      arrasto = null
+      delete j.dataset.arrastando
+    }
+    /** a faixa quieta onde está: sem inércia e sem arrasto em curso (Esc, voltar do navegador, começo de transição) */
     const para = () => {
       gsap.ticker.remove(tick)
       rodando = false
       s.alvo = s.x
+      soltaArrasto()
     }
     // a medida mudou (resize): a foto que estava no centro continua nele
     s.x = s.alvo = alvoParaFoto(clamp(s.central, 0, desl.length - 1), vw, desl, larg, margem)
@@ -290,13 +324,15 @@ export function Filme({ projeto, numero, temProximo, carregar, ativo, apiRef, on
       { capture: true, passive: false, signal: ctl.signal },
     )
 
-    // arrasto (mouse, caneta e o dedo no tablet); um toque sem arrasto numa foto a centraliza
-    let arrasto: { id: number; x0: number; alvo0: number; moveu: boolean; hist: { t: number; x: number }[] } | null = null
     j.addEventListener(
       'pointerdown',
       (e) => {
-        if (!s.ativo || e.button !== 0 || (e.target as Element).closest('button, a')) return
-        arrasto = { id: e.pointerId, x0: e.clientX, alvo0: s.x, moveu: false, hist: [{ t: e.timeStamp, x: e.clientX }] }
+        // a lâmina do texto não arrasta: ali o gesto seleciona o texto (a roda e as setas andam a faixa)
+        if (!s.ativo || e.button !== 0 || (e.target as Element).closest('button, a, [data-filme-lamina]')) return
+        // pegar a faixa a para onde ela está: o arrasto parte daí, sem saltar de volta
+        const andava = rodando
+        para()
+        arrasto = { id: e.pointerId, x0: e.clientX, alvo0: s.x, moveu: false, andava, hist: [{ t: e.timeStamp, x: e.clientX }] }
       },
       sinal,
     )
@@ -304,6 +340,7 @@ export function Filme({ projeto, numero, temProximo, carregar, ativo, apiRef, on
       'pointermove',
       (e) => {
         if (!arrasto || e.pointerId !== arrasto.id) return
+        if (!s.ativo) return soltaArrasto()
         const dx = e.clientX - arrasto.x0
         if (!arrasto.moveu && Math.abs(dx) < 6) return
         if (!arrasto.moveu) {
@@ -311,7 +348,6 @@ export function Filme({ projeto, numero, temProximo, carregar, ativo, apiRef, on
           j.setPointerCapture(e.pointerId)
           j.dataset.arrastando = ''
           solta()
-          para()
         }
         arrasto.hist.push({ t: e.timeStamp, x: e.clientX })
         if (arrasto.hist.length > 6) arrasto.hist.shift()
@@ -326,10 +362,11 @@ export function Filme({ projeto, numero, temProximo, carregar, ativo, apiRef, on
     const fimArrasto = (e: PointerEvent) => {
       if (!arrasto || e.pointerId !== arrasto.id) return
       const a = arrasto
-      arrasto = null
-      delete j.dataset.arrastando
+      soltaArrasto()
+      if (!s.ativo) return
       if (!a.moveu) {
-        if (e.type !== 'pointerup') return
+        // o toque que pegou a faixa deslizando só a parou
+        if (e.type !== 'pointerup' || a.andava) return
         // clique numa foto: ela vai para o centro
         const el = (e.target as Element).closest<HTMLElement>('[data-filme-foto]')
         if (el) {
@@ -351,44 +388,50 @@ export function Filme({ projeto, numero, temProximo, carregar, ativo, apiRef, on
     j.addEventListener('pointercancel', fimArrasto, sinal)
 
     cmd.current = {
+      chave,
       poe: (i) => {
         para()
-        s.x = s.alvo = alvoParaFoto(i, vw, desl, larg, margem)
+        s.x = s.alvo = alvoParaFoto(clamp(i, 0, desl.length - 1), vw, desl, larg, margem)
         aplica()
         marcaCentral(i)
       },
       vaiPara: (i) => {
-        s.alvo = alvoParaFoto(i, vw, desl, larg, margem)
+        s.alvo = alvoParaFoto(clamp(i, 0, desl.length - 1), vw, desl, larg, margem)
         anda()
       },
       // pelo alvo (não pelo x): setas seguidas andam uma foto cada, mesmo no meio do deslize
       central: () => Math.max(0, fotoNaPosicao(s.alvo, vw, desl, larg)),
       para,
     }
-    for (const r of prontos.current.splice(0)) r()
+    for (const r of prontos.current.splice(0)) r(chave)
     return () => {
       ctl.abort()
       gsap.ticker.remove(tick)
+      delete j.dataset.arrastando
       cmd.current = null
     }
-  }, [lay, projeto, inicial])
+  }, [lay, projeto, inicial, chave])
 
   // ---------- a API do explorador ----------
   useEffect(() => {
     const fx = () => faixa.current
     const figura = (i: number) => fx()?.querySelector<HTMLElement>(`[data-filme-foto="${i}"]`) ?? null
     apiRef.current = {
+      // pronta é a faixa medida para ESTE projeto (a chave), não a medida que sobrou do anterior
       pronto: () =>
-        cmd.current
+        cmd.current?.chave === chave
           ? Promise.resolve(true)
           : Promise.race([
-              new Promise<boolean>((r) => prontos.current.push(() => r(true))),
+              new Promise<boolean>((r) => {
+                const espera = (k: string) => (k === chave ? r(true) : prontos.current.push(espera))
+                prontos.current.push(espera)
+              }),
               new Promise<boolean>((r) => setTimeout(() => r(false), 1500)),
             ]),
       poeNoComodo: (c) => {
-        const i = primeira.get(c) ?? 0
+        const i = clamp(primeira.get(c) ?? 0, 0, Math.max(0, fotos.length - 1))
         setFixo(null)
-        cmd.current?.poe(i)
+        if (cmd.current?.chave === chave) cmd.current.poe(i)
         return figura(i)
       },
       fotoCentral: () => figura(cmd.current?.central() ?? st.current.central),
@@ -410,7 +453,7 @@ export function Filme({ projeto, numero, temProximo, carregar, ativo, apiRef, on
     return () => {
       apiRef.current = null
     }
-  }, [apiRef, primeira, fotos])
+  }, [apiRef, primeira, fotos, chave])
 
   // no celular, o cômodo atual fica à vista na linha do índice
   useEffect(() => {

@@ -45,7 +45,7 @@ A barra do topo em pílulas separadas, os botões com seta, o botão com gradien
 
 **Conceito: um filme de fotos.**
 - **Computador:**
-  - a tela tem uma faixa de fotos na **mesma altura**, cerca de 72 a 78% da altura útil, cada uma na sua **proporção natural**, lado a lado, com espaço de cerca de 12 px;
+  - a tela tem uma faixa de fotos na **mesma altura**, cerca de 84% da altura útil (decisão do construtor na revisão do C4: as fotos maiores), cada uma na sua **proporção natural**, lado a lado, com espaço de cerca de 12 px;
   - a faixa anda na horizontal: roda do mouse, arrastar, setas do teclado ou clique numa foto para centralizá-la;
   - como todas têm a mesma altura, os formatos diferentes deixam de "sobrar": o desenho é justamente o ritmo das proporções.
 - **Abaixo das fotos, uma linha de texto:**

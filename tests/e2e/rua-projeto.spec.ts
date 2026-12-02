@@ -100,10 +100,10 @@ test.describe('explorador: do andar às fotos', () => {
     const fotos = BRAVA.rooms.flatMap((r) => r.fotos)
     expect(medidas).toHaveLength(fotos.length)
     for (const m of medidas) expect(Math.abs(m.h - medidas[0].h)).toBeLessThan(0.5)
-    // a altura fica em ~76% da altura útil (entre a barra do topo e a linha de baixo)
+    // a altura fica em ~84% da altura útil (entre a barra do topo e a linha de baixo)
     const util = await page.locator('[data-filme-foto]').first().evaluate((el) => el.parentElement!.parentElement!.clientHeight)
-    expect(medidas[0].h / util).toBeGreaterThan(0.7)
-    expect(medidas[0].h / util).toBeLessThan(0.8)
+    expect(medidas[0].h / util).toBeGreaterThan(0.8)
+    expect(medidas[0].h / util).toBeLessThan(0.88)
     // a lâmina do texto do projeto abre a faixa
     await expect(page.locator('[data-filme-lamina]')).toContainText(BRAVA.conceito)
     // o índice dos cômodos, com o atual marcado
@@ -227,6 +227,35 @@ test.describe('explorador: do andar às fotos', () => {
     // a página volta a andar pela rua
     await page.keyboard.press('ArrowLeft')
     await parado(page, 'geral')
+  })
+
+  test('pegar a faixa deslizando só a para (sem salto nem foto centralizada); arrastar sobre o texto não a move', async ({ page }) => {
+    await entraNoBrava(page)
+    const tx = () =>
+      page.evaluate(() => new DOMMatrix(document.querySelector('[data-filme] [data-filme-foto]')!.parentElement!.style.transform).m41)
+    // um gesto longo de roda: a faixa desliza; um toque numa foto a pega onde está
+    await page.mouse.move(700, 400)
+    for (let k = 0; k < 4; k++) await page.mouse.wheel(0, 600)
+    await page.waitForTimeout(60)
+    await page.mouse.down()
+    const pego = await tx()
+    await page.mouse.up()
+    await page.waitForTimeout(500)
+    // parou ali (não voltou atrás, não seguiu deslizando, não foi centralizar a foto do toque)
+    expect(Math.abs((await tx()) - pego)).toBeLessThanOrEqual(1)
+
+    // arrastar sobre a lâmina do texto não anda a faixa (o gesto seleciona o texto)
+    await indice(page).getByRole('button', { name: 'Cozinha e jantar', exact: true }).click()
+    await faixaParada(page)
+    const antes = await tx()
+    const lamina = (await page.locator('[data-filme-lamina] p').last().boundingBox())!
+    await page.mouse.move(lamina.x + 20, lamina.y + 10)
+    await page.mouse.down()
+    await page.mouse.move(lamina.x + 220, lamina.y + 40, { steps: 8 })
+    await page.mouse.up()
+    await page.waitForTimeout(300)
+    expect(await tx()).toBe(antes)
+    expect(await page.evaluate(() => getSelection()!.toString().length)).toBeGreaterThan(0)
   })
 
   test('Esc na galeria volta à rua', async ({ page }) => {
@@ -363,6 +392,8 @@ test.describe('explorador: do andar às fotos', () => {
     await entrar.dblclick()
     // o card fica inerte assim que a entrada começa: o clique extra só vale se ainda o pegar (sem esperar o teste todo)
     await entrar.click({ force: true, timeout: 400 }).catch(() => {})
+    // os Esc têm de cair durante a entrada (se ela ficar curta demais, o teste avisa aqui)
+    await expect(rua(page)).toHaveAttribute('data-explorador-ocupado', 'true')
     for (let k = 0; k < 3; k++) await page.keyboard.press('Escape')
     await noEstado(page, 'galeria')
     await expect(rua(page)).toHaveAttribute('data-foco', '0')

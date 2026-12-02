@@ -88,8 +88,8 @@ describe('filme de fotos: carga e altura', () => {
     const desl = deslocamentos(larg, 0, 0)
     expect(fotosPerto(-5000, 1000, desl, larg, 1)).toEqual([4, 5, 6])
   })
-  it('a altura fica em ~76% da altura útil, sem foto deitada mais larga que a tela', () => {
-    expect(alturaDoFilme(768, 1456, FOTOS)).toBe(Math.round(768 * 0.76))
+  it('a altura fica em ~84% da altura útil, sem foto deitada mais larga que a tela', () => {
+    expect(alturaDoFilme(768, 1456, FOTOS)).toBe(Math.round(768 * 0.84))
     // tela estreita e alta: a foto deitada limita a altura
     expect(alturaDoFilme(1100, 820, FOTOS)).toBe(Math.round((820 * 0.86) / 1.5))
   })
