@@ -1006,7 +1006,9 @@ export function criaMotor(refs: MotorRefs, op: MotorOpcoes) {
     if (!cheia && !alvosFora) {
       alvosFora = true
       escondeAlvos()
-    } else if (cheia && alvosFora) {
+    } else if (cheia) {
+      // sempre que a rua está cheia (não só na volta marcada por alvosFora): os alvos podem ter sido escondidos por
+      // posicionaAlvos() com a rua ainda parcial (fim de passo, "Ver na rua")
       alvosFora = false
       if (!estado.animando && !aberto && !levando) posicionaAlvos()
     }
@@ -1213,7 +1215,11 @@ export function criaMotor(refs: MotorRefs, op: MotorOpcoes) {
       // na viagem do "Ver na rua" a rolagem é dela: sincronizar agora a cancelaria (o fim da viagem sincroniza)
       // e na rolagem do menu ou de uma âncora também (o fim dela acerta a rua). O próprio sincroniza não puxa a
       // página com a rua já fora da tela; a janela encolhida ou o celular girado no último prédio voltam ao passo
-      if (!levando && !rolagemAuto()) sincroniza() // a altura da rua é em svh: a posição do passo muda com a tela
+      // e só com a página dentro da rua presa (o topo dela no topo da tela, e não além do guard do sincroniza): com o
+      // visitante acima da rua ou já abaixo dela, o resize não puxa a página
+      const l = leitura()
+      const naRua = l.r.top <= 2 && -l.r.top <= l.curso + H
+      if (!levando && !rolagemAuto() && naRua) sincroniza() // a altura da rua é em svh: a posição do passo muda com a tela
       // a regra do card depois do re-sync (não antes): a rua cheia de novo traz o card pelo agendamento
       confereCard()
       if (realce !== null) acende(realce, cardDe !== null, true)

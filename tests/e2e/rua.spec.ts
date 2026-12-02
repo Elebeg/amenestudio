@@ -446,6 +446,35 @@ test.describe('home: o card do projeto ao sair e voltar à rua (C1)', () => {
     await segueOculto(page)
   })
 
+  test('resize de verdade: no prédio, a rua volta ao passo e o card volta; na página clara, o resize não puxa a página', async ({ page }) => {
+    await page.setViewportSize({ width: 1456, height: 840 })
+    await noBrava(page)
+    await page.mouse.move(20, 400)
+    await page.setViewportSize({ width: 1100, height: 800 })
+    await parado(page, 0)
+    // a rua cheia de novo, parada no prédio, e o card de volta
+    await expect.poll(async () => {
+      const b = await bordas(page)
+      return b.top <= 2 && b.bottom >= 800 - 2
+    }, { timeout: 5_000 }).toBe(true)
+    await expect(card(page)).toBeVisible({ timeout: 3_000 })
+    // controle: na página clara, o mesmo resize (de volta) deixa a rolagem onde estava, sem puxar a página à rua
+    await page.evaluate(() => {
+      const p = document.querySelector<HTMLElement>('#principios')!
+      scrollTo({ top: Math.round(p.getBoundingClientRect().top + scrollY), behavior: 'instant' as ScrollBehavior })
+    })
+    await page.waitForTimeout(600)
+    expect((await bordas(page)).bottom).toBeLessThanOrEqual(0)
+    const antes = await page.evaluate(() => scrollY)
+    await page.setViewportSize({ width: 1456, height: 840 })
+    await page.waitForTimeout(800)
+    const depois = await page.evaluate(() => scrollY)
+    // reflow da página pode mexer um pouco; puxar à rua seria um salto de milhares de px
+    expect(Math.abs(depois - antes)).toBeLessThan(400)
+    expect((await bordas(page)).bottom).toBeLessThanOrEqual(0)
+    await segueOculto(page, 600)
+  })
+
   test('com a rua parcial, o andar não é clicável (nem cursor de clique, nem entrar) e os alvos do teclado saem do Tab', async ({ page }) => {
     await noBrava(page)
     const entrou = await escutaEntrar(page)
