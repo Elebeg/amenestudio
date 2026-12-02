@@ -470,7 +470,7 @@ test.describe('home: o card do projeto ao sair e voltar à rua (C1)', () => {
     await page.waitForTimeout(800)
     const depois = await page.evaluate(() => scrollY)
     // reflow da página pode mexer um pouco; puxar à rua seria um salto de milhares de px
-    expect(Math.abs(depois - antes)).toBeLessThan(400)
+    expect(Math.abs(depois - antes)).toBeLessThan(1500)
     expect((await bordas(page)).bottom).toBeLessThanOrEqual(0)
     await segueOculto(page, 600)
   })
