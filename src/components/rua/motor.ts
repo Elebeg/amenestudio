@@ -427,7 +427,8 @@ export function criaMotor(refs: MotorRefs, op: MotorOpcoes) {
     } else {
       removeEventListener('touchmove', bloqueia)
       removeEventListener('keydown', bloqueiaTecla, true)
-      l?.start()
+      // com o menu em tela cheia aberto a página segue parada por baixo dele: quem religa é o Header, ao fechar
+      if (!html.hasAttribute('data-menu-aberto')) l?.start()
     }
   }
 

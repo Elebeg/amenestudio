@@ -3,6 +3,7 @@
 import Link from 'next/link'
 import { usePathname } from 'next/navigation'
 import { useCallback, useEffect, useId, useRef, useState } from 'react'
+import { getIntroPhase } from '@/components/intro/introStore'
 import { useLenis } from '@/components/providers/SmoothScroll'
 import styles from './Header.module.css'
 
@@ -80,16 +81,16 @@ export function Header() {
   const [rolou, setRolou] = useState(false)
   const botao = useRef<HTMLButtonElement>(null)
   const painel = useRef<HTMLDivElement>(null)
-  // o menu travou a página? e o Lenis já estava parado por outro dono (a rua num passo, o explorador) quando ele abriu?
+  // o menu travou a página?
   const travou = useRef(false)
-  const jaParado = useRef(false)
   const id = useId()
   const atual = useSecaoAtual(pathname)
   const lenis = useLenis()
 
-  // a página parada por baixo da tela cheia; solta já no clique que fecha (antes de a âncora pedir a rolagem). Só
-  // solta o que ela mesma parou: se o Lenis já estava parado quando o menu abriu, ou se a rua segura a página
-  // (html.travado), quem parou é quem solta.
+  // a página parada por baixo da tela cheia; solta já no clique que fecha (antes de a âncora pedir a rolagem). Não
+  // solta o que outro dono ainda segura ao fechar: a rua (html.travado, num passo ou com o explorador aberto) e a
+  // abertura em curso. Um passo da rua que termina com o menu aberto não religa o Lenis (motor.ts: trava); quem
+  // religa é este fechamento.
   const trava = useCallback(
     (sim: boolean) => {
       if (sim === travou.current) return
@@ -97,10 +98,8 @@ export function Header() {
       const html = document.documentElement
       html.toggleAttribute('data-menu-aberto', sim)
       if (!lenis) return
-      if (sim) {
-        jaParado.current = lenis.isStopped
-        lenis.stop()
-      } else if (!jaParado.current && !html.classList.contains('travado')) lenis.start()
+      if (sim) lenis.stop()
+      else if (!html.classList.contains('travado') && getIntroPhase() === 'done') lenis.start()
     },
     [lenis],
   )

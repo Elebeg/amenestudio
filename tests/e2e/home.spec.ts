@@ -206,6 +206,51 @@ test.describe('home: seções institucionais', () => {
     await ctx.close()
   })
 
+  test('menu aberto no meio de um passo da rua: o fim do passo não religa a rolagem por baixo do menu (I1)', async ({ browser }) => {
+    const ctx = await browser.newContext({ viewport: { width: 1000, height: 800 } })
+    const page = await ctx.newPage()
+    await page.addInitScript(() => sessionStorage.setItem('amene:intro-seen', '1'))
+    await page.goto('/')
+    await page.locator('[data-intro-root]').waitFor({ state: 'detached', timeout: 20_000 })
+    const rua = page.locator('section[data-rua]')
+    await expect(rua).toHaveAttribute('data-hover', 'pronto', { timeout: 10_000 })
+    await expect(rua).toHaveAttribute('data-animando', 'false', { timeout: 10_000 })
+    const menu = page.getByRole('navigation', { name: 'Principal' }).getByRole('button', { name: 'Menu' })
+    await page.getByRole('button', { name: 'Próximo prédio' }).click()
+    await expect(rua).toHaveAttribute('data-animando', 'true')
+    await menu.click()
+    await expect(page.getByRole('navigation', { name: 'Principal' }).getByRole('button', { name: 'Fechar' })).toHaveAttribute('aria-expanded', 'true')
+    // o passo termina com o menu aberto
+    await expect(rua).toHaveAttribute('data-animando', 'false', { timeout: 10_000 })
+    await page.waitForTimeout(600)
+    const antes = await page.evaluate(() => scrollY)
+    // a roda sobre a faixa do topo, fora do painel do menu (data-lenis-prevent): sobre o botão "Fechar"
+    const fechar = (await page.getByRole('navigation', { name: 'Principal' }).getByRole('button', { name: 'Fechar' }).boundingBox())!
+    await page.mouse.move(fechar.x + fechar.width / 2, fechar.y + fechar.height / 2)
+    for (let k = 0; k < 6; k++) {
+      await page.mouse.wheel(0, 400)
+      await page.waitForTimeout(120)
+    }
+    await page.waitForTimeout(800)
+    expect(await page.evaluate(() => scrollY)).toBe(antes)
+    await expect(rua).toHaveAttribute('data-foco', '0')
+    // ao fechar, a rolagem volta: a roda rola a página
+    await page.keyboard.press('Escape')
+    await expect(menu).toHaveAttribute('aria-expanded', 'false')
+    expect(await page.evaluate(() => document.documentElement.hasAttribute('data-menu-aberto'))).toBe(false)
+    await page.mouse.move(500, 500)
+    await expect
+      .poll(
+        async () => {
+          await page.mouse.wheel(0, 200)
+          return page.evaluate(() => scrollY)
+        },
+        { timeout: 10_000 },
+      )
+      .not.toBe(antes)
+    await ctx.close()
+  })
+
   test('celular: Menu, os links da tela cheia e as setas da régua têm alvo de toque de 44 px; sem marcas com um prédio só', async ({ browser }) => {
     const ctx = await browser.newContext({ viewport: { width: 375, height: 812 } })
     const page = await ctx.newPage()
