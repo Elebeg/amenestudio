@@ -20,7 +20,7 @@ test('página do projeto: a capa na largura toda, carregada já, e o texto logo 
   await page.goto(PROJETO)
   const capa = page.locator('main figure').first().locator('img')
   await expect(capa).toHaveAttribute('fetchpriority', 'high')
-  await expect(capa).not.toHaveAttribute('loading', 'lazy')
+  await expect(capa).toHaveAttribute('loading', 'eager')
   const box = await capa.boundingBox()
   expect(box?.x).toBe(0)
   expect(Math.round(box?.width ?? 0)).toBe(await page.evaluate(() => document.documentElement.clientWidth))
@@ -38,7 +38,10 @@ test('computador: cada cômodo é uma fila de fotos na mesma altura, rolada por 
   await expect(fila).toBeVisible()
   await expect(fila).toHaveAttribute('tabindex', '0')
   const imgs = fila.locator('img')
-  await expect(imgs).toHaveCount(8)
+  // 8 fotos no Living, menos a da capa (que já está no topo e não se repete)
+  await expect(imgs).toHaveCount(7)
+  const capaSrc = await page.locator('main figure').first().locator('img').getAttribute('src')
+  for (const src of await imgs.evaluateAll((els) => els.map((el) => el.getAttribute('src')))) expect(src).not.toBe(capaSrc)
   await expect(imgs.first()).toBeVisible()
   await expect(imgs.first()).toHaveAttribute('loading', 'lazy')
 
@@ -75,8 +78,11 @@ for (const largura of [375, 390]) {
     const overflow = await page.evaluate(() => document.documentElement.scrollWidth - document.documentElement.clientWidth)
     expect(overflow).toBeLessThanOrEqual(0)
 
-    const fila = page.locator('[data-comodo="cozinha"]').getByRole('region', { name: 'Fotos: Cozinha e jantar' })
+    const fila = page.locator('[data-comodo="cozinha"] [data-fila]')
     await fila.scrollIntoViewIfNeeded()
+    // a pilha não rola por dentro: nenhuma região de fotos nem parada do Tab
+    await expect(page.locator('main [data-fila][tabindex]')).toHaveCount(0)
+    await expect(page.getByRole('region', { name: /^Fotos:/ })).toHaveCount(0)
     const caixas = await fila.locator('img').evaluateAll((els) => els.map((el) => el.getBoundingClientRect().toJSON() as DOMRect))
     expect(caixas.length).toBe(6)
     for (const [i, c] of caixas.entries()) {

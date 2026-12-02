@@ -1,6 +1,7 @@
 import Image from 'next/image'
 import type { Photo, Room } from '@/content/projetos'
 import { ALTURA_MAX_PX, sizesDaFoto } from './fila'
+import { FilaRolavel } from './FilaRolavel'
 import styles from './FotosDoComodo.module.css'
 
 type Props = {
@@ -16,17 +17,16 @@ type Props = {
  * pela rolagem nativa, com `scroll-snap` brando, em vez de sequestrar a rolagem da página: a página continua
  * descendo com a roda, e a fila anda pelo trackpad, pelo shift + roda, pelo arrasto no toque e pelas setas do
  * teclado (ela recebe foco). No celular, as fotos empilham na largura toda, na altura natural.
- * Sem JS: é um componente do servidor, e o espaço de cada foto sai das medidas dela (CLS zero).
+ * As fotos saem do servidor, e o espaço de cada uma sai das medidas dela (CLS zero); só o contêiner (FilaRolavel)
+ * é do cliente, para ter foco de teclado apenas onde a fila rola.
  */
 export function FotosDoComodo({ projectName, room, fotos }: Props) {
-  // uma foto só não rola: a fila vira uma foto solta, sem foco de teclado
-  const rola = fotos.length > 1
   return (
-    <div
+    <FilaRolavel
+      nome={room.nome}
+      // uma foto só não rola: a fila vira uma foto solta, sem foco de teclado
+      rola={fotos.length > 1}
       className={styles.fila}
-      role={rola ? 'region' : undefined}
-      aria-label={rola ? `Fotos: ${room.nome}` : undefined}
-      tabIndex={rola ? 0 : undefined}
       style={{ ['--altura-max' as string]: `${ALTURA_MAX_PX}px` }}
     >
       {fotos.map((foto, n) => (
@@ -45,6 +45,6 @@ export function FotosDoComodo({ projectName, room, fotos }: Props) {
           />
         </figure>
       ))}
-    </div>
+    </FilaRolavel>
   )
 }

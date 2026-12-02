@@ -7,7 +7,10 @@
   padding-bottom: clamp(4rem, 8vw, 8rem);
 }
 
-/* ---------- a capa: a largura toda, na proporção natural até a altura da tela ---------- */
+/* ---------- a capa: a largura toda, na proporção natural até a altura da tela ----------
+   Exceção aprovada à regra "sem corte" (revisão C5, I1): a capa é a sangria total, e numa tela mais larga que a
+   foto ela corta o topo e o rodapé (object-fit: cover) em vez de deixar faixas vazias ou passar da altura da tela.
+   As fotos dos cômodos, abaixo, nunca cortam. */
 .capa {
   margin: 0;
   background: var(--line);

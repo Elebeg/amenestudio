@@ -23,6 +23,15 @@ export async function generateMetadata({ params }: PageProps<'/projetos/[slug]'>
 }
 
 /**
+ * a foto da capa já está no topo, na largura toda: ela não se repete na fila do cômodo (nem baixa de novo em outro
+ * tamanho), a não ser que seja a única foto dele
+ */
+const semACapa = (fotos: string[], capa: string) => {
+  const resto = fotos.filter((id) => id !== capa)
+  return resto.length ? resto : fotos
+}
+
+/**
  * A página do projeto na linguagem do filme do explorador (spec 2026-12-01, "Página do projeto"): a capa em sangria
  * total, o texto numa coluna estreita e, para cada cômodo, o título em Newsreader e as fotos dele na mesma altura,
  * cada uma na proporção natural (no celular, empilhadas na largura toda). Sem molduras, contadores, chips nem setas.
@@ -61,7 +70,8 @@ export default async function ProjetoPage({ params }: PageProps<'/projetos/[slug
               sizes="100vw"
               placeholder="blur"
               blurDataURL={capa.blurDataURL}
-              preload
+              // a imagem do LCP: os docs do Next 16 pedem fetchPriority/loading em vez de `preload` (sem o <link> no head)
+              loading="eager"
               fetchPriority="high"
               className={styles.capaImg}
             />
@@ -92,7 +102,11 @@ export default async function ProjetoPage({ params }: PageProps<'/projetos/[slug
               </h2>
               <p className={styles.comodoDescricao}>{room.descricao}</p>
             </div>
-            <FotosDoComodo projectName={projeto.nome} room={room} fotos={room.fotos.map(getPhoto)} />
+            <FotosDoComodo
+              projectName={projeto.nome}
+              room={room}
+              fotos={semACapa(room.fotos, projeto.capa).map(getPhoto)}
+            />
           </section>
         ))}
 

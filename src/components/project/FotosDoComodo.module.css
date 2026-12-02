@@ -26,7 +26,8 @@
     gap: 12px;
     overflow-x: auto;
     overflow-y: hidden;
-    overscroll-behavior-x: contain;
+    /* auto: no fim da fila, o gesto lateral do trackpad segue para o navegador (voltar), como no resto da página */
+    overscroll-behavior-x: auto;
     scroll-snap-type: x proximity;
     scroll-padding-inline: var(--gutter);
     padding: 0 var(--gutter) 14px;
@@ -42,8 +43,5 @@
     scroll-snap-align: start;
   }
 
-  .fila:focus-visible {
-    outline: 1px solid currentColor;
-    outline-offset: 4px;
-  }
+  /* o foco da fila (só aqui ela recebe foco, ver FilaRolavel) é o anel global de 2 px do site */
 }
