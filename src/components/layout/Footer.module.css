@@ -38,8 +38,8 @@
   grid-template-columns: minmax(0, 1fr) minmax(0, 1.15fr);
   gap: clamp(36px, 6vw, 96px);
   align-items: start;
-  /* a âncora #contato para logo abaixo do topo fixo */
-  scroll-margin-top: calc(var(--header-h) + 12px);
+  /* a âncora #contato para logo abaixo da barra do topo: o scroll-padding do html já desconta a barra */
+  scroll-margin-top: 12px;
 }
 
 .selo {

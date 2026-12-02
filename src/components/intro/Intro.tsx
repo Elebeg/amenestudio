@@ -149,7 +149,7 @@ function IntroRun() {
   // janela mudar de tamanho ou as fontes trocarem); ao mesmo tempo o véu sobre a rua some. Posicionado pelo relógio,
   // como as letras: `?abertura=6.2` congela o meio do voo. No pouso, no mesmo quadro: o logo do centro some e o do
   // topo aparece (html[data-intro=pronta]). A cor (e a sombra) do logo também vai até a do topo: com a página rolada
-  // a pílula é clara e o logo do topo é tinta, não creme.
+  // a barra é de papel e o logo do topo é tinta, não creme.
   useEffect(() => {
     const janela = mode ? vooWindow(mode) : null
     const root = layer.current

@@ -6,7 +6,8 @@
   position: fixed;
   inset: 0 0 auto;
   z-index: 50;
-  height: 68px;
+  /* a mesma medida das âncoras (scroll-padding) e das cenas que descontam a barra (globals.css) */
+  height: var(--header-h);
   display: flex;
   align-items: center;
   justify-content: space-between;
@@ -44,6 +45,13 @@
 .marca,
 .nav {
   pointer-events: auto;
+}
+/* sobre o céu da rua, uma sombra quase invisível separa o logotipo e o subtítulo das folhas da árvore do canto.
+   É a mesma do logo que voa na abertura (intro.module.css), que chega aqui sem trocar de sombra no pouso. */
+:global(html[data-sobre-rua]:not([data-sobre-arco])) .header:not([data-menu]) :is(.logo, .local) {
+  text-shadow:
+    0 0.03em 0.08em rgba(7, 11, 17, 0.35),
+    0 0.04em 0.5em rgba(7, 11, 17, 0.5);
 }
 :global(html[data-sobre-rua]:not([data-sobre-arco])) .header:not([data-menu])::after {
   opacity: 0;
@@ -109,10 +117,23 @@
   letter-spacing: 0.01em;
 }
 
-/* o fio fica sempre baixo (.link-fio); a seção atual o acende */
-.link[aria-current='true']::after,
-.linkGrande[aria-current='true']::after {
+/* na barra, o fio é só da seção atual: os outros links ficam sem fio em repouso e o mostram no hover e no foco.
+   Os seletores com o pai (0,2,1 e 0,3,1) vencem o .link-fio de globals.css (0,1,1) sem depender da ordem de carga. */
+.links .link::after,
+.painel .linkGrande::after {
+  opacity: 0;
+}
+.links .link[aria-current='true']::after,
+.painel .linkGrande[aria-current='true']::after,
+.links .link:focus-visible::after,
+.painel .linkGrande:focus-visible::after {
   opacity: 1;
+}
+@media (hover: hover) {
+  .links .link:hover::after,
+  .painel .linkGrande:hover::after {
+    opacity: 1;
+  }
 }
 
 /* "Menu" e a tela cheia só existem abaixo de 1020 px */
@@ -133,12 +154,6 @@
   inset: 0 -12px;
 }
 
-@media (max-width: 1180px) {
-  .local {
-    display: none;
-  }
-}
-
 @media (max-width: 1020px) {
   .links {
     display: none;
@@ -155,7 +170,7 @@
     display: flex;
     flex-direction: column;
     justify-content: space-between;
-    padding: calc(68px + clamp(24px, 6svh, 56px)) var(--lado) calc(28px + env(safe-area-inset-bottom));
+    padding: calc(var(--header-h) + clamp(24px, 6svh, 56px)) var(--lado) calc(28px + env(safe-area-inset-bottom));
     overflow-y: auto;
     overscroll-behavior: contain;
     background: var(--papel);
@@ -169,6 +184,8 @@
   }
   .painel[hidden] {
     display: none;
+    /* saindo (0,32 s ainda desenhada): não pega mais toques */
+    pointer-events: none;
     opacity: 0;
     transform: translateY(-12px);
   }
@@ -194,6 +211,10 @@
     letter-spacing: -0.01em;
     min-height: 56px;
   }
+  /* o fio perto da palavra (o bottom do .link-fio é para texto de 14 px): logo abaixo da linha de base */
+  .painel .linkGrande::after {
+    bottom: calc(50% - 0.62em);
+  }
 
   .rodapePainel {
     margin: 32px 0 0;
@@ -203,14 +224,15 @@
 }
 
 @media (max-width: 760px) {
-  .header {
-    height: 60px;
-  }
   .logo {
     font-size: 18px;
   }
+  /* no celular a faixa tem só o logotipo e "Menu" (o subtítulo fica no pé da tela cheia) */
+  .local {
+    display: none;
+  }
   .painel {
-    padding-top: calc(60px + clamp(20px, 5svh, 48px));
+    padding-top: calc(var(--header-h) + clamp(20px, 5svh, 48px));
   }
 }
 

@@ -91,7 +91,7 @@ export function Semicirculo() {
           const texto = el.querySelector<SVGTextElement>(`[data-titulo="${desk ? 'desk' : 'cel'}"]`)
           // onde o topo do arco para: um pouco abaixo do topo da tela
           const fim = () => palco.clientHeight * (desk ? 0.08 : 0.11)
-          // o topo fixo passa ao vidro claro quando a cúpula está por trás dele (o motor da rua ainda diz "sobre a rua")
+          // a barra do topo passa ao papel claro quando a cúpula está por trás dele (o motor da rua ainda diz "sobre a rua")
           const topoFixo = () => document.querySelector('header')?.getBoundingClientRect().bottom ?? 84
           const sobreArco = (sim: boolean) => document.documentElement.toggleAttribute('data-sobre-arco', sim)
           const tl = gsap.timeline({

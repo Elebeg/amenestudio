@@ -62,7 +62,7 @@ test('home → projeto → home: a abertura não repete, cabeçalho e botão do 
   expect(errors).toEqual([])
 })
 
-test('a barra do topo marca a seção na tela com aria-current e o fio aceso', async ({ page }) => {
+test('a barra do topo marca a seção na tela com aria-current; só ela leva o fio', async ({ page }) => {
   await page.setViewportSize({ width: 1456, height: 840 })
   await page.goto('/')
   const links = page.locator('[data-site-header] nav > ul')
@@ -84,8 +84,10 @@ test('a barra do topo marca a seção na tela com aria-current e o fio aceso', a
     await expect(atual).toHaveText(nome, { timeout: 5_000 })
     await expect(atual).toHaveCount(1)
     await expect.poll(() => atual.evaluate((el) => getComputedStyle(el, '::after').opacity)).toBe('1')
-    // um link que não é o atual fica com o fio baixo
-    await expect.poll(() => links.getByRole('link', { name: 'Rua' }).evaluate((el) => getComputedStyle(el, '::after').opacity)).toBe('0.3')
+    // os outros links ficam sem fio em repouso
+    const outros = await links.locator('a:not([aria-current])').evaluateAll((els) => els.map((el) => getComputedStyle(el, '::after').opacity))
+    expect(outros).toHaveLength(5)
+    for (const o of outros) expect(o).toBe('0')
   }
   // sobre a página clara: papel, tinta e o fio de baixo (a página rolou)
   const header = page.locator('[data-site-header]')
@@ -93,10 +95,37 @@ test('a barra do topo marca a seção na tela com aria-current e o fio aceso', a
   await expect(header).toHaveCSS('background-color', 'rgb(247, 244, 239)')
   await expect(header).toHaveCSS('color', 'rgb(28, 25, 22)')
   await expect.poll(() => header.evaluate((el) => getComputedStyle(el, '::after').opacity)).toBe('1')
-  // numa página sem as seções, nenhum link é o atual
+  // o hover acende o fio de um link que não é o atual
+  const rua = links.getByRole('link', { name: 'Rua' })
+  await rua.hover()
+  await expect.poll(() => rua.evaluate((el) => getComputedStyle(el, '::after').opacity)).toBe('1')
+  // numa página sem as seções, nenhum link é o atual; nem com o rodapé (#contato, do layout) na tela
   await page.goto('/projetos/apartamento-brava')
   await expect(page.locator('h1')).toBeVisible()
   await expect(atual).toHaveCount(0)
+  await page.locator('#contato').scrollIntoViewIfNeeded()
+  await page.waitForTimeout(500)
+  await expect(atual).toHaveCount(0)
+})
+
+test('ao recarregar a home no topo, a barra já nasce sobre a rua (sem a faixa de papel piscando)', async ({ page }) => {
+  await page.setViewportSize({ width: 1456, height: 840 })
+  await page.addInitScript(() => {
+    const w = window as unknown as { __barra: { sobreRua: boolean; fundo: string } | null }
+    w.__barra = null
+    document.addEventListener('DOMContentLoaded', () => {
+      const h = document.querySelector('[data-site-header]')
+      w.__barra = {
+        sobreRua: document.documentElement.hasAttribute('data-sobre-rua'),
+        fundo: h ? getComputedStyle(h).backgroundColor : '',
+      }
+    })
+  })
+  await page.goto('/')
+  const barra = await page.evaluate(() => (window as unknown as { __barra: { sobreRua: boolean; fundo: string } }).__barra)
+  expect(barra).toEqual({ sobreRua: true, fundo: 'rgba(0, 0, 0, 0)' })
+  // o motor da rua confere e mantém
+  await expect(page.locator('html')).toHaveAttribute('data-sobre-rua', '')
 })
 
 test.describe('cabeçalhos de cache', () => {

@@ -44,7 +44,7 @@ const sans = Schibsted_Grotesk({
 });
 
 const SCRIPT_JS =
-  "(function(){var d=document.documentElement;d.setAttribute('data-js','');setTimeout(function(){if(!window.__ameneEntradas)d.removeAttribute('data-js')},6000)})()";
+  "(function(){var d=document.documentElement;d.setAttribute('data-js','');if(location.pathname==='/'&&scrollY<80)d.setAttribute('data-sobre-rua','');setTimeout(function(){if(!window.__ameneEntradas)d.removeAttribute('data-js')},6000)})()";
 
 export const metadata: Metadata = {
   metadataBase: new URL(site.url),
@@ -66,7 +66,9 @@ export default function RootLayout({ children }: LayoutProps<"/">) {
     <html lang="pt-BR" className={`${serif.variable} ${serifItalica.variable} ${sans.variable}`} suppressHydrationWarning>
       <head>
         {/* entradas da página: com JS, as peças [data-entrada] nascem escondidas pelo CSS (sem piscar na hidratação);
-            se nenhuma cena ligar as entradas em 6 s, o atributo sai e tudo aparece (o CSS tem a sua própria reserva) */}
+            se nenhuma cena ligar as entradas em 6 s, o atributo sai e tudo aparece (o CSS tem a sua própria reserva).
+            Na home, no topo, a barra já nasce no estado "sobre a rua" (data-sobre-rua; o motor da rua o confere ao
+            montar): sem a faixa de papel piscando sobre a rua noturna até a hidratação */}
         <script dangerouslySetInnerHTML={{ __html: SCRIPT_JS }} />
       </head>
       <body>

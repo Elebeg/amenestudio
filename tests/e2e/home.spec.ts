@@ -116,6 +116,28 @@ test.describe('home: seções institucionais', () => {
     // a página parada por baixo
     expect(await page.evaluate(() => getComputedStyle(document.documentElement).overflowY)).toBe('hidden')
     await expect(painel.getByRole('link', { name: 'Rua' })).toBeFocused()
+    // um diálogo modal com o "Fechar" dentro
+    const dialogo = page.getByRole('dialog', { name: 'Menu' })
+    await expect(dialogo).toHaveAttribute('aria-modal', 'true')
+    await expect(dialogo.getByRole('button', { name: 'Fechar' })).toBeVisible()
+    await expect(dialogo.getByRole('link')).toHaveCount(6)
+    // o fio só sob o atual (a rua, no topo): os outros sem fio
+    await expect(painel.locator('a[aria-current="true"]')).toHaveText('Rua')
+    const fios = await painel.locator('a:not([aria-current])').evaluateAll((els) => els.map((el) => getComputedStyle(el, '::after').opacity))
+    expect(fios).toEqual(['0', '0', '0', '0', '0'])
+    await expect.poll(() => painel.locator('a[aria-current="true"]').evaluate((el) => getComputedStyle(el, '::after').opacity)).toBe('1')
+    // e o fio fica junto da palavra de cima: mais perto dela do que da palavra de baixo
+    const folga = await painel.locator('a[aria-current="true"]').evaluate((el) => {
+      const texto = (a: Element) => {
+        const r = document.createRange()
+        r.selectNodeContents(a)
+        return r.getBoundingClientRect()
+      }
+      const fio = el.getBoundingClientRect().bottom - parseFloat(getComputedStyle(el, '::after').bottom)
+      const prox = el.closest('li')!.nextElementSibling!.querySelector('a')!
+      return { abaixo: fio - texto(el).bottom, acima: texto(prox).top - fio }
+    })
+    expect(folga.abaixo).toBeLessThan(folga.acima)
     for (let k = 0; k < 7; k++) await page.keyboard.press('Tab')
     // sete Tabs em 7 alvos (botão + 6 links): o foco dá a volta e continua dentro
     expect(await page.evaluate(() => !!document.activeElement?.closest('nav'))).toBe(true)
@@ -130,6 +152,57 @@ test.describe('home: seções institucionais', () => {
     // e o foco vai junto: o teclado segue da seção, não do topo
     await expect(page.locator('#processo')).toBeFocused()
     await expect(page.locator('#processo')).toHaveAttribute('tabindex', '-1')
+    await ctx.close()
+  })
+
+  test('celular deitado (844×390): a tela cheia rola e o "Contato" é alcançado', async ({ browser }) => {
+    const ctx = await browser.newContext({ viewport: { width: 844, height: 390 } })
+    const page = await ctx.newPage()
+    await page.addInitScript(() => sessionStorage.setItem('amene:intro-seen', '1'))
+    await page.goto('/')
+    await page.locator('[data-intro-root]').waitFor({ state: 'detached', timeout: 20_000 })
+    const nav = page.getByRole('navigation', { name: 'Principal' })
+    await nav.getByRole('button', { name: 'Menu' }).click()
+    const painel = nav.locator('[id]:not([hidden])').filter({ has: page.getByRole('link', { name: 'Processo' }) })
+    await expect.poll(() => painel.evaluate((el) => el.scrollHeight > el.clientHeight)).toBe(true)
+    // a roda sobre a tela cheia rola a tela cheia (o Lenis parado não a barra)
+    const caixa = (await painel.boundingBox())!
+    await page.mouse.move(caixa.x + caixa.width / 2, caixa.y + caixa.height / 2)
+    await page.mouse.wheel(0, 400)
+    await expect.poll(() => painel.evaluate((el) => el.scrollTop)).toBeGreaterThan(0)
+    const contato = painel.getByRole('link', { name: 'Contato' })
+    const r = (await contato.boundingBox())!
+    expect(r.y + r.height).toBeLessThanOrEqual(390)
+    await contato.click()
+    await expect(page.locator('#contato')).toBeFocused({ timeout: 10_000 })
+    await ctx.close()
+  })
+
+  test('com o menu aberto, as teclas não chegam à rua: as setas não andam e o Esc só fecha o menu', async ({ browser }) => {
+    const ctx = await browser.newContext({ viewport: { width: 1000, height: 800 } })
+    const page = await ctx.newPage()
+    await page.addInitScript(() => sessionStorage.setItem('amene:intro-seen', '1'))
+    await page.goto('/')
+    await page.locator('[data-intro-root]').waitFor({ state: 'detached', timeout: 20_000 })
+    const rua = page.locator('section[data-rua]')
+    await expect(rua).toHaveAttribute('data-hover', 'pronto', { timeout: 10_000 })
+    const foco = (await rua.getAttribute('data-foco'))!
+    const menu = page.getByRole('navigation', { name: 'Principal' }).getByRole('button', { name: 'Menu' })
+    await menu.click()
+    await page.keyboard.press('ArrowRight')
+    await page.waitForTimeout(800)
+    await expect(rua).toHaveAttribute('data-foco', foco)
+    await expect(rua).toHaveAttribute('data-animando', 'false')
+    await page.keyboard.press('Escape')
+    await expect(menu).toHaveAttribute('aria-expanded', 'false')
+    await page.waitForTimeout(800)
+    await expect(rua).toHaveAttribute('data-foco', foco)
+    expect(await page.evaluate(() => document.documentElement.hasAttribute('data-menu-aberto'))).toBe(false)
+    // controle: com o menu fechado, a mesma seta anda a rua
+    await page.locator('body').click({ position: { x: 500, y: 400 }, trial: true })
+    await page.evaluate(() => (document.activeElement as HTMLElement | null)?.blur())
+    await page.keyboard.press('ArrowRight')
+    await expect(rua).not.toHaveAttribute('data-foco', foco, { timeout: 10_000 })
     await ctx.close()
   })
 

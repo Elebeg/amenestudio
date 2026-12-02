@@ -50,8 +50,8 @@
   --ease: cubic-bezier(0.22, 1, 0.36, 1);
   --ease-io: cubic-bezier(0.65, 0, 0.35, 1);
 
-  /* altura do cabeçalho fixo (as pílulas do Header): âncoras param abaixo dele */
-  --header-h: 5.25rem;
+  /* altura da barra do topo (Header): âncoras param logo abaixo dela. Em rem: o motor da rua a lê como rem × 16 */
+  --header-h: 4.25rem;
   /* a subida de uma cena em arco por cima da tela presa da anterior: uma tela mais o arco (semicírculo de 50vw).
      A cena presa usa na altura; a seção em arco, na margem negativa (ambientes.module.css, estudio.module.css) */
   --arco-subida: calc(100svh + 50vw);
@@ -222,7 +222,7 @@ figure {
 
 @media (max-width: 760px) {
   :root {
-    --header-h: 4.25rem;
+    --header-h: 3.75rem;
   }
 }
 
