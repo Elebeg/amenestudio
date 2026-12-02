@@ -20,7 +20,7 @@ type Props = {
 }
 
 /**
- * Estado `galeria` do explorador: a camada sobre o palco da rua com o filme de fotos do projeto (Filme.tsx). Quem a
+ * Estado `galeria` do explorador: a camada sobre o palco da rua com o filme de fotos do projeto (FilmeProjeto.tsx). Quem a
  * mostra e esconde, com o mergulho da entrada e o caminho inverso da volta, é o transicoes.ts.
  */
 export function Galeria({ projeto, numero, temProximo, ativo, carregar, camadaRef, filmeRef, onRua, onProximo }: Props) {
