@@ -45,7 +45,6 @@ const CRESCE = 1.95
 /** fração da subida da cena seguinte em que o conteúdo termina de apagar */
 const APAGA = 0.26
 
-const dois = (n: number) => String(n).padStart(2, '0')
 const proporcao = (c: Comodo) => c.foto.width / c.foto.height
 
 /**
@@ -343,15 +342,13 @@ export function AmbientesAbas({
             </div>
 
             <p className={s.links} data-entrada="bloco" data-comum>
-              <span className={s.contagem} aria-hidden="true">
-                {dois(atual + 1)} / {dois(N)}
-              </span>
+              {/* sem contagem visível: as abas já dizem ao leitor de tela "aba 1 de 7" */}
               {projeto.naRua && (
-                <VerNaRua projeto={projeto.naRua} entrar className={s.link}>
-                  Ver na rua <span aria-hidden="true">↑</span>
+                <VerNaRua projeto={projeto.naRua} entrar className={`${s.link} link-fio`}>
+                  Ver na rua
                 </VerNaRua>
               )}
-              <Link href={projeto.href} className={s.link}>
+              <Link href={projeto.href} className={`${s.link} link-fio`}>
                 Ver projeto completo
               </Link>
             </p>

@@ -132,18 +132,16 @@
   outline-offset: 8px;
 }
 
-/* ---------- card de vidro ---------- */
+/* ---------- o card do andar: cantos retos, um fundo escuro quase sólido (sem vidro desfocado), um fio fino ---------- */
 .card {
   position: absolute;
   left: 0;
   top: 0;
   z-index: 4;
   width: 272px;
-  padding: 16px 20px 18px;
-  background: var(--vidro);
+  padding: 16px 20px 10px;
+  background: rgba(10, 15, 22, 0.86);
   border: 1px solid var(--fio);
-  -webkit-backdrop-filter: blur(14px);
-  backdrop-filter: blur(14px);
   visibility: hidden;
   opacity: 0;
   -webkit-user-select: text;
@@ -158,9 +156,9 @@
   display: flex;
   align-items: center;
   gap: 10px;
-  font-size: 10px;
-  font-weight: 600;
-  letter-spacing: 0.18em;
+  font-size: 11px;
+  font-weight: 500;
+  letter-spacing: 0.12em;
   text-transform: uppercase;
   color: rgba(239, 235, 229, 0.72);
 }
@@ -174,39 +172,24 @@
 .cardNome {
   margin: 10px 0 4px !important;
   font-family: var(--serif);
-  font-size: 36px;
+  font-size: 34px;
   font-weight: 400;
-  line-height: 1.02;
+  line-height: 1.05;
   letter-spacing: -0.01em;
 }
 
 .cardDetalhes {
   font-size: 13px;
-  font-weight: 500;
+  font-weight: 400;
   color: rgba(239, 235, 229, 0.82);
 }
 
+/* o botão em texto com o fio embaixo (.botao-fio, globals.css) */
 .entrar {
-  display: inline-flex;
-  align-items: center;
-  justify-content: center;
-  gap: 10px;
-  margin-top: 16px;
-  height: 40px;
-  padding: 0 20px;
-  border: 0;
-  border-radius: 999px;
-  background: var(--off);
-  color: var(--tinta);
-  font: 600 11px/1 var(--sans);
-  letter-spacing: 0.16em;
-  text-transform: uppercase;
-  cursor: pointer;
-  transition: background-color 0.25s var(--ease);
-}
-
-.entrar:hover {
-  background: #fff;
+  margin-top: 6px;
+  color: var(--off);
+  font: 500 14px/1.2 var(--sans);
+  letter-spacing: 0.01em;
 }
 
 .entrar:focus-visible,
@@ -222,16 +205,17 @@
   left: var(--margem);
   bottom: calc(var(--margem) + 52px);
   z-index: 2;
-  max-width: 470px;
+  /* duas linhas na Newsreader: "Uma rua, um projeto / em cada andar." (sem separar "um" de "projeto") */
+  max-width: 560px;
   pointer-events: none;
 }
 
 .sobre,
 .dica {
   margin: 0;
-  font-size: 10.5px;
-  font-weight: 600;
-  letter-spacing: 0.2em;
+  font-size: 11px;
+  font-weight: 500;
+  letter-spacing: 0.14em;
   text-transform: uppercase;
   text-shadow: 0 1px 12px rgba(4, 7, 12, 0.7);
 }
@@ -268,21 +252,24 @@
   pointer-events: none;
 }
 
+/* um fio curto que se estende e recolhe (só transform): a rolagem anda */
 .dica i {
-  width: 7px;
-  height: 7px;
-  border-radius: 50%;
+  width: 24px;
+  height: 1px;
   background: var(--luz);
-  animation: pulsa 2.2s ease-out infinite;
+  transform-origin: 0 50%;
+  animation: estende 2.4s var(--ease) infinite;
 }
 
-@keyframes pulsa {
+@keyframes estende {
   0% {
-    box-shadow: 0 0 0 0 rgba(243, 201, 139, 0.55);
+    transform: scaleX(0.25);
   }
-  70%,
+  50% {
+    transform: scaleX(1);
+  }
   100% {
-    box-shadow: 0 0 0 9px rgba(243, 201, 139, 0);
+    transform: scaleX(0.25);
   }
 }
 
@@ -314,8 +301,8 @@
   border: 0;
   background: none;
   color: var(--off);
-  font: 600 10.5px/1 var(--sans);
-  letter-spacing: 0.14em;
+  font: 500 11px/1 var(--sans);
+  letter-spacing: 0.12em;
   text-transform: uppercase;
   text-shadow: 0 1px 8px rgba(4, 7, 12, 0.9);
   opacity: 0.6;
@@ -363,28 +350,43 @@
   font-variant-numeric: tabular-nums;
 }
 
+/* "Anterior" e "Próximo": texto, sem círculo; o fio aparece embaixo no hover */
 .seta {
+  position: relative;
   display: inline-flex;
   align-items: center;
   justify-content: center;
-  width: 44px;
+  min-width: 44px;
   height: 44px;
-  padding: 0 0 3px;
-  border: 1px solid var(--fio-forte);
-  border-radius: 999px;
-  background: rgba(12, 18, 26, 0.42);
-  -webkit-backdrop-filter: blur(10px);
-  backdrop-filter: blur(10px);
+  padding: 0 4px;
+  border: 0;
+  background: none;
   color: var(--off);
-  font: 400 24px/1 var(--serif);
+  font: 500 11px/1 var(--sans);
+  letter-spacing: 0.12em;
+  text-transform: uppercase;
+  text-shadow: 0 1px 8px rgba(4, 7, 12, 0.9);
   cursor: pointer;
-  transition:
-    background-color 0.25s var(--ease),
-    opacity 0.25s var(--ease);
+  transition: opacity 0.25s var(--ease);
 }
 
-.seta:hover {
-  background: var(--vidro);
+.seta::after {
+  content: '';
+  position: absolute;
+  left: 4px;
+  right: 4px;
+  bottom: 9px;
+  height: 1px;
+  background: currentColor;
+  transform: scaleX(0);
+  transform-origin: 0 50%;
+  transition: transform 0.35s var(--ease);
+}
+
+@media (hover: hover) {
+  .seta:not([aria-disabled='true']):hover::after {
+    transform: scaleX(1);
+  }
 }
 
 .seta[aria-disabled='true'] {
@@ -394,14 +396,9 @@
 
 /* pressionado: a resposta aparece no quadro do toque, antes de qualquer transição (a ida não anima; a volta sim).
    Só cor e opacidade: a área de toque não encolhe com o dedo apertado */
-.entrar:active {
-  background: #d6cec2;
-  transition-duration: 0s;
-}
-
+.entrar:active,
 .seta:active:not([aria-disabled='true']) {
-  background: rgba(239, 235, 229, 0.24);
-  border-color: var(--off);
+  color: var(--luz);
   transition-duration: 0s;
 }
 
@@ -480,22 +477,11 @@
 
   .card {
     width: calc(100% - 32px);
-    padding: 14px 16px 16px;
+    padding: 14px 16px 8px;
   }
 
   .cardNome {
     font-size: 30px;
-  }
-
-  .entrar {
-    width: 100%;
-    height: 44px;
-  }
-}
-
-@media (hover: none), (pointer: coarse) {
-  .entrar {
-    height: 44px;
   }
 }
 
@@ -507,6 +493,7 @@
   .marca,
   .marca::after,
   .seta,
+  .seta::after,
   .entrar {
     transition: none;
   }

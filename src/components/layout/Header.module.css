@@ -44,6 +44,9 @@
 
 .logo {
   font-family: var(--ff-titulo);
+  font-weight: 400;
+  /* o eixo óptico fixo (globals.css): o logotipo da abertura voa até este por escala, com o mesmo desenho */
+  font-variation-settings: var(--opsz-logo);
   font-size: 22px;
   line-height: 1;
   letter-spacing: 0.3em;

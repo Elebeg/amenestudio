@@ -230,8 +230,8 @@ export function Rua({ itens, geral, onEntrar }: Props) {
             </p>
             <p className={s.cardNome}>{p.nome}</p>
             {p.detalhes.length > 0 && <p className={s.cardDetalhes}>{p.detalhes.join(' · ')}</p>}
-            <button type="button" className={s.entrar} data-entrar onClick={() => motor.current?.entrar(k)}>
-              Entrar no projeto <span aria-hidden="true">→</span>
+            <button type="button" className={`${s.entrar} botao-fio`} data-entrar onClick={() => motor.current?.entrar(k)}>
+              Entrar no projeto
             </button>
           </div>
         ))}
@@ -254,11 +254,11 @@ export function Rua({ itens, geral, onEntrar }: Props) {
             className={s.seta}
             onClick={anterior}
             aria-disabled={semAnterior}
-            aria-label={foco === 0 ? 'Voltar à vista geral' : 'Prédio anterior'}
+            aria-label={foco === 0 ? 'Anterior: voltar à vista geral' : 'Prédio anterior'}
           >
-            <span aria-hidden="true">‹</span>
+            Anterior
           </button>
-          {/* com um prédio só no passeio, as marcas não dizem nada: ficam só as setas */}
+          {/* com um prédio só no passeio, as marcas não dizem nada: ficam só "Anterior" e "Próximo" */}
           {N > 1 && (
             <ol className={s.marcas}>
               {itens.map((it, i) => (
@@ -282,9 +282,9 @@ export function Rua({ itens, geral, onEntrar }: Props) {
             type="button"
             className={s.seta}
             onClick={proximo}
-            aria-label={noUltimo ? 'Seguir para a página' : 'Próximo prédio'}
+            aria-label={noUltimo ? 'Próximo: seguir para a página' : 'Próximo prédio'}
           >
-            <span aria-hidden="true">›</span>
+            Próximo
           </button>
         </nav>
 

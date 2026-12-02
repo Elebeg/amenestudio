@@ -22,6 +22,7 @@
 
 .selo {
   margin: 0 0 clamp(14px, 2svh, 22px);
+  font-family: var(--ff-texto);
   font-size: 12px;
   font-weight: 500;
   letter-spacing: 0.18em;
@@ -99,86 +100,63 @@
   object-fit: cover;
 }
 
-/* ---------- paginação: ‹ 01 ——— 02 › ---------- */
+/* ---------- paginação: Anterior ——— Próximo · Pausar (texto, sem setas, sem contador) ---------- */
 
 .pager {
   display: flex;
   align-items: center;
-  gap: 12px;
+  gap: 4px;
   width: clamp(380px, 30vw, 560px);
   margin: clamp(10px, 1.8svh, 18px) 0 clamp(28px, 5svh, 56px);
 }
 
-.seta {
-  display: inline-grid;
-  place-items: center;
-  flex: none;
-  width: 44px;
-  height: 44px;
-  padding: 0;
-  border: 0;
-  border-radius: 999px;
-  background: none;
-  color: var(--tinta);
-  cursor: pointer;
-  transition: background-color 0.3s var(--ease);
-}
-
-@media (hover: hover) {
-  .seta:hover {
-    background: var(--tinta-12);
-  }
-}
-
-.seta svg {
-  width: 16px;
-  height: 16px;
-  fill: none;
-  stroke: currentColor;
-  stroke-width: 1.4;
-  stroke-linecap: round;
-  stroke-linejoin: round;
-}
-
-/* pausar/retomar a troca automática: a pílula pequena da casa, com fio */
+.seta,
 .pausa {
-  display: inline-grid;
-  place-items: center;
+  position: relative;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
   flex: none;
-  width: 44px;
+  min-width: 44px;
   height: 44px;
-  margin-left: 4px;
-  padding: 0;
-  border: 1px solid var(--tinta-12);
-  border-radius: 999px;
+  padding: 0 2px;
+  border: 0;
   background: none;
   color: var(--tinta);
+  font-family: var(--ff-texto);
+  font-size: 12px;
+  font-weight: 500;
+  letter-spacing: 0.12em;
+  text-transform: uppercase;
   cursor: pointer;
-  transition: border-color 0.3s var(--ease);
 }
 
-.pausa svg {
-  width: 12px;
-  height: 12px;
-  fill: currentColor;
-  stroke: currentColor;
-  stroke-width: 1.6;
-  stroke-linecap: round;
-  stroke-linejoin: round;
+/* o fio embaixo aparece no hover (só transform) */
+.seta::after,
+.pausa::after {
+  content: '';
+  position: absolute;
+  left: 2px;
+  right: 2px;
+  bottom: 10px;
+  height: 1px;
+  background: currentColor;
+  transform: scaleX(0);
+  transform-origin: 0 50%;
+  transition: transform 0.35s var(--ease);
 }
 
 @media (hover: hover) {
-  .pausa:hover {
-    border-color: var(--tinta);
+  .seta:hover::after,
+  .pausa:hover::after {
+    transform: scaleX(1);
   }
 }
 
-.num {
-  flex: none;
-  font-size: 13px;
-  font-weight: 500;
-  letter-spacing: 0.08em;
-  font-variant-numeric: tabular-nums;
+/* pausar/retomar: mais leve, separado por espaço */
+.pausa {
+  margin-left: 14px;
+  color: var(--tinta-70);
 }
 
 .trilho {
@@ -243,5 +221,9 @@
   /* sem troca automática, não há o que pausar */
   .pausa {
     display: none;
+  }
+
+  .seta::after {
+    transition: none;
   }
 }

@@ -80,7 +80,7 @@ export function LeadForm({ tom = 'claro' }: { tom?: 'claro' | 'escuro' } = {}) {
       href={site.instagram.url}
       target="_blank"
       rel="noopener noreferrer"
-      className={s.instagram}
+      className={`${s.instagram} botao-fio`}
       onClick={() => track('click_instagram')}
     >
       <span>Instagram</span>

@@ -16,7 +16,7 @@ const ESTUDIO = [
 
 /**
  * O rodapé escuro (a noite da rua), em todas as páginas: o contato (#contato: o formulário que monta a mensagem do
- * WhatsApp e o Instagram), as colunas de links, a nota legal, "Voltar ao topo" e o nome "Amene" de ponta a ponta,
+ * WhatsApp e o Instagram), as colunas de links, a nota legal e o nome "Amene" de ponta a ponta,
  * cortado pelo fim. Na home, ele sobe por baixo do convite (cena 7, ContatoFecho), que se recolhe numa moldura; os
  * textos marcados com `data-r` entram por tempo lá (aqui, fora da home, ficam como vieram do servidor).
  */
@@ -86,11 +86,6 @@ export function Footer() {
             </p>
             <p>Imagens meramente ilustrativas. A rua e as construções são composições digitais; as fotos dos projetos são reais.</p>
           </div>
-          {/* "top" sem elemento com esse id: o navegador volta ao começo da página */}
-          <a href="#top" className={styles.topo}>
-            Voltar ao topo
-            <span className={styles.seta} aria-hidden="true" />
-          </a>
         </div>
       </div>
 

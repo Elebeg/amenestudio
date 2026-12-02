@@ -160,7 +160,8 @@ test.describe('abertura', () => {
     await expect(page.locator('html')).toHaveAttribute('data-intro', 'voando', { timeout: 20_000 })
     await page.setViewportSize({ width: 390, height: 844 })
     await confereVoo(page)
-    expect((await pouso(page))!.topo.width).toBeLessThan(80) // o logotipo do celular (18 px), não o da mesa
+    // o logotipo do celular (18 px, ~94 px de largura na Newsreader), não o da mesa (22 px, ~115 px)
+    expect((await pouso(page))!.topo.width).toBeLessThan(105)
   })
 
   test('recarregar com a página rolada: o logo chega com a cor do topo (tinta sobre a pílula clara)', async ({ page }) => {

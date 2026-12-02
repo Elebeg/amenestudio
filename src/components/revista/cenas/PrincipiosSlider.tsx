@@ -22,11 +22,9 @@ const VW_DESK = 0.3
 const VW_CEL = 0.88
 const TAMANHOS = `(min-width: ${QUEBRA}px) ${VW_DESK * 100}vw, ${VW_CEL * 100}vw`
 
-const dois = (n: number) => String(n).padStart(2, '0')
-
 /**
  * O slider dos princípios. Troca sozinho a cada 6,5 s com a barra enchendo (scaleX), só enquanto está na tela, sem
- * o mouse sobre a foto ou a paginação, sem foco dentro e com a aba visível; setas e ← → voltam e avançam (e reiniciam a contagem). Numa troca, os
+ * o mouse sobre a foto ou a paginação, sem foco dentro e com a aba visível; Anterior/Próximo e as teclas de seta voltam e avançam (e reiniciam a contagem). Numa troca, os
  * textos velhos se apagam, a foto nova entra pela diagonal por cima da velha (`foto`), e o título (`h`) e o texto
  * (`p`) novos entram. O primeiro slide entra pela rolagem (useEntradas). Movimento reduzido: sem troca automática,
  * trocas secas. Os slides inativos ficam `inert` e `aria-hidden`; a troca é anunciada numa região `polite`.
@@ -258,24 +256,15 @@ export function PrincipiosSlider({
       {/* a paginação e o texto entram juntos (escalonados) quando a paginação cruza o marco */}
       <div className={s.base} data-entrada-grupo>
         <div className={s.pager} data-entrada="bloco" data-pager>
+          {/* em texto, sem setas nem contador: a posição fica para o leitor de tela (o slide diz "1 de 6") */}
           <button type="button" className={s.seta} aria-label="Princípio anterior" aria-controls="principios-slides" onClick={() => vaiRef.current(-1)}>
-            <svg viewBox="0 0 16 16" aria-hidden="true">
-              <path d="M10 3 5 8l5 5" />
-            </svg>
+            Anterior
           </button>
-          <span className={s.num} aria-hidden="true">
-            {dois(atual + 1)}
-          </span>
           <span className={s.trilho} aria-hidden="true">
             <span ref={barra} className={s.cheio} data-barra />
           </span>
-          <span className={s.num} aria-hidden="true">
-            {dois(passo(atual, 1, N) + 1)}
-          </span>
           <button type="button" className={s.seta} aria-label="Próximo princípio" aria-controls="principios-slides" onClick={() => vaiRef.current(1)}>
-            <svg viewBox="0 0 16 16" aria-hidden="true">
-              <path d="m6 3 5 5-5 5" />
-            </svg>
+            Próximo
           </button>
           <button
             type="button"
@@ -285,9 +274,7 @@ export function PrincipiosSlider({
             onClick={() => alternaRef.current()}
             data-pausa
           >
-            <svg viewBox="0 0 16 16" aria-hidden="true">
-              {pausado ? <path d="M5 3.5v9l7-4.5z" /> : <path d="M5.5 3.5v9M10.5 3.5v9" />}
-            </svg>
+            {pausado ? 'Retomar' : 'Pausar'}
           </button>
         </div>
 

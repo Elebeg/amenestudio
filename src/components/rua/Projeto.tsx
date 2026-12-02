@@ -42,7 +42,7 @@ export function Projeto({ projeto, numero, temProximo, onProximo, onRua }: Props
         </button>
         {temProximo && (
           <button type="button" className={s.botao} data-acao="proximo" onClick={onProximo}>
-            Próximo projeto <span aria-hidden="true">→</span>
+            Próximo projeto
           </button>
         )}
       </div>

@@ -1,5 +1,5 @@
 import type { Metadata } from "next";
-import { Instrument_Serif, Inter } from "next/font/google";
+import { Newsreader, Schibsted_Grotesk } from "next/font/google";
 import { site } from "@/config/site";
 import { orgJsonLd, jsonLdString } from "@/lib/seo";
 import { SmoothScroll } from "@/components/providers/SmoothScroll";
@@ -10,18 +10,30 @@ import { Analytics } from "@vercel/analytics/next";
 import { Intro } from "@/components/intro/Intro";
 import "./globals.css";
 
-// Tipografia do Arbo (spec §6): Instrument Serif nos destaques e na marca, Inter no resto.
-const serif = Instrument_Serif({
-  weight: "400",
-  style: ["normal", "italic"],
-  subsets: ["latin", "latin-ext"],
+// Tipografia (spec 2026-12-01 "Tipografia"): Newsreader (serifada editorial, com eixo óptico) nos títulos e no
+// logotipo; Schibsted Grotesk no texto e na interface. O fallback ajustado do next/font segura o CLS da troca.
+const serif = Newsreader({
+  // variável (peso e eixo óptico): os títulos usam 300 a 400; o logotipo fixa o opsz (o voo da abertura é uma escala)
+  style: "normal",
+  axes: ["opsz"],
+  subsets: ["latin"],
   variable: "--font-serif",
   display: "swap",
 });
 
-const sans = Inter({
-  weight: ["400", "500", "600"],
-  subsets: ["latin", "latin-ext"],
+// a itálica (só os destaques) vem na mesma família "Newsreader", sem preload: não disputa a banda da primeira dobra
+const serifItalica = Newsreader({
+  style: "italic",
+  axes: ["opsz"],
+  subsets: ["latin"],
+  variable: "--font-serif-italica",
+  display: "swap",
+  preload: false,
+});
+
+const sans = Schibsted_Grotesk({
+  weight: ["400", "500"],
+  subsets: ["latin"],
   variable: "--font-sans",
   display: "swap",
 });
@@ -46,7 +58,7 @@ export const metadata: Metadata = {
 export default function RootLayout({ children }: LayoutProps<"/">) {
   return (
     // suppressHydrationWarning: o script abaixo liga data-js no <html> antes da hidratação
-    <html lang="pt-BR" className={`${serif.variable} ${sans.variable}`} suppressHydrationWarning>
+    <html lang="pt-BR" className={`${serif.variable} ${serifItalica.variable} ${sans.variable}`} suppressHydrationWarning>
       <head>
         {/* entradas da página: com JS, as peças [data-entrada] nascem escondidas pelo CSS (sem piscar na hidratação);
             se nenhuma cena ligar as entradas em 6 s, o atributo sai e tudo aparece (o CSS tem a sua própria reserva) */}

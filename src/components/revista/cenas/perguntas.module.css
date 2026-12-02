@@ -1,6 +1,6 @@
 /*
  * Cena 6 · Perguntas frequentes. Página clara e centrada: o rótulo, o fio descendo, o título e a lista de perguntas
- * em Instrument Serif, cada uma com o + no alto à direita. Aberta: a resposta abaixo, e um fio fino fechando o item.
+ * em Newsreader, cada uma com o + no alto à direita. Aberta: a resposta abaixo, e um fio fino fechando o item.
  * A altura abre por grid-template-rows (0fr → 1fr); o + gira 45° e vira ×; tudo nas durações e curvas da casa.
  */
 

@@ -15,7 +15,7 @@ const FALL = 0.82 // queda (s), acelerando: peso
 const SPREAD = 0.2 // afastamento extra entre as letras durante a queda (em em)
 
 /**
- * As letras A·M·E·N·E: HTML (aria-hidden, neutras para SEO), Instrument Serif, sobre a rua escurecida.
+ * As letras A·M·E·N·E: HTML (aria-hidden, neutras para SEO), em Newsreader, sobre a rua escurecida.
  * Modo completo: caem do céu uma a uma (`y: -120vh → 0`, leve rotação, quique curto e
  * amortecido no pouso) e depois deslizam até o desenho do logo (espaçamento do cabeçalho).
  * Modos curto e reduzido: o logo já formado aparece (o curto com um leve assentamento,
