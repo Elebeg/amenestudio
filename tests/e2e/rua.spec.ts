@@ -333,6 +333,132 @@ async function abre(page: Page) {
   await pronta(page)
 }
 
+/** o card do Brava oculto de verdade: visibility hidden ou opacity ~0 */
+const cardOculto = (page: Page) =>
+  card(page).evaluate((el) => {
+    const cs = getComputedStyle(el)
+    return cs.visibility === 'hidden' || Number(cs.opacity) < 0.05
+  })
+
+/** confere, por `ms`, que o card não reaparece (amostras a cada 100 ms) */
+async function segueOculto(page: Page, ms = 1200) {
+  const fim = Date.now() + ms
+  while (Date.now() < fim) {
+    expect(await cardOculto(page)).toBe(true)
+    await page.waitForTimeout(100)
+  }
+}
+
+/** a rua só em parte na tela: nem cheia, nem fora */
+const ruaParcial = async (page: Page) => {
+  const b = await bordas(page)
+  const H = page.viewportSize()!.height
+  return b.bottom > H * 0.2 && b.bottom < H * 0.8
+}
+
+test.describe('home: o card do projeto ao sair e voltar à rua (C1)', () => {
+  /** chega ao prédio 3 com o card na tela e o mouse parado sobre o 12º andar (o hover do Chrome depois da rolagem) */
+  async function noBrava(page: Page) {
+    await page.goto('/')
+    await pronta(page)
+    await page.keyboard.press('ArrowRight')
+    await parado(page, 0)
+    await expect(card(page)).toBeVisible({ timeout: 3_000 })
+    const doze = await andar(page, 12)
+    await page.mouse.move(doze.x, doze.y)
+  }
+  const principiosNaTela = (page: Page) =>
+    page.evaluate(() => {
+      const r = document.querySelector('#principios')!.getBoundingClientRect()
+      return r.top < innerHeight && r.bottom > 0
+    })
+
+  test('roda: descer até a página clara esconde o card; subir até a rua em parte não o traz; assentar no prédio traz', async ({ page }) => {
+    await noBrava(page)
+    // desce com a roda, aos poucos, até a página clara
+    for (let k = 0; k < 60 && !(await principiosNaTela(page)); k++) {
+      await page.mouse.wheel(0, 200)
+      await page.waitForTimeout(120)
+    }
+    expect(await principiosNaTela(page)).toBe(true)
+    await page.waitForTimeout(400)
+    await segueOculto(page)
+    // sobe até a rua ficar só em parte na tela
+    for (let k = 0; k < 80 && !(await ruaParcial(page)); k++) {
+      await page.mouse.wheel(0, -60)
+      await page.waitForTimeout(150)
+      expect(await cardOculto(page)).toBe(true)
+    }
+    expect(await ruaParcial(page)).toBe(true)
+    await page.waitForTimeout(300)
+    await segueOculto(page)
+    // sobe devagar até a rua encher a tela, parada no prédio: o card volta
+    const H = page.viewportSize()!.height
+    for (let k = 0; k < 80 && (await bordas(page)).bottom < H - 2; k++) {
+      await page.mouse.wheel(0, -30)
+      await page.waitForTimeout(200)
+    }
+    await parado(page, 0)
+    await expect(card(page)).toBeVisible({ timeout: 3_000 })
+  })
+
+  test('fling: rodas rápidas para baixo e para cima não deixam o card na tela fora do prédio', async ({ page }) => {
+    await noBrava(page)
+    // fling para baixo: a rua sai da tela de uma vez (até a página clara)
+    for (let k = 0; k < 8; k++) await page.mouse.wheel(0, 400)
+    await expect.poll(async () => (await bordas(page)).bottom, { timeout: 5_000 }).toBeLessThanOrEqual(0)
+    await page.waitForTimeout(800)
+    await segueOculto(page)
+    // fling curto para cima, parando com a rua em parte na tela
+    const H = page.viewportSize()!.height
+    for (let k = 0; k < 40 && (await bordas(page)).bottom < H * 0.2; k++) {
+      for (let j = 0; j < 3; j++) await page.mouse.wheel(0, -120)
+      await page.waitForTimeout(150)
+    }
+    await page.waitForTimeout(800)
+    if (await ruaParcial(page)) await segueOculto(page)
+    else expect(await cardOculto(page)).toBe(true)
+  })
+
+  test('parar no meio: a rua saindo pela metade esconde o card (nem o hover o traz), e ele volta quando a rolagem assenta de novo no prédio', async ({ page }) => {
+    await noBrava(page)
+    const doze = await andar(page, 12)
+    const fundo0 = (await bordas(page)).bottom
+    const H0 = page.viewportSize()!.height
+    // a rua sai só um pouco (uns 10 a 25% da tela): o 12º andar continua à vista
+    for (let k = 0; k < 60 && (await bordas(page)).bottom > H0 * 0.9; k++) {
+      await page.mouse.wheel(0, 30)
+      await page.waitForTimeout(150)
+    }
+    const b = (await bordas(page)).bottom
+    expect(b).toBeLessThan(H0 - 2)
+    expect(b).toBeGreaterThan(H0 * 0.5)
+    await page.waitForTimeout(300)
+    await segueOculto(page)
+    // o 12º andar ainda na tela (a rua subiu junto): o mouse sobre ele não traz o card de volta
+    const y = doze.y - (fundo0 - (await bordas(page)).bottom)
+    expect(y).toBeGreaterThan(80)
+    {
+      await page.mouse.move(doze.x, y + 6)
+      await page.mouse.move(doze.x + 4, y)
+      await segueOculto(page)
+    }
+    // o `resize` do celular (a barra do navegador sumindo ao rolar) não puxa a página de volta à rua
+    const antes = await page.evaluate(() => scrollY)
+    await page.evaluate(() => dispatchEvent(new Event('resize')))
+    await page.waitForTimeout(400)
+    expect(Math.abs((await page.evaluate(() => scrollY)) - antes)).toBeLessThanOrEqual(2)
+    await segueOculto(page)
+    const H = page.viewportSize()!.height
+    for (let k = 0; k < 80 && (await bordas(page)).bottom < H - 2; k++) {
+      await page.mouse.wheel(0, -30)
+      await page.waitForTimeout(200)
+    }
+    await parado(page, 0)
+    await expect(card(page)).toBeVisible({ timeout: 3_000 })
+  })
+})
+
 test.describe('home: a rua no celular', () => {
   test('390px sem rolagem horizontal, na vista geral e no prédio', async ({ browser }) => {
     const { ctx, page } = await contextoDeToque(browser)

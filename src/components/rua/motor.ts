@@ -488,6 +488,10 @@ export function criaMotor(refs: MotorRefs, op: MotorOpcoes) {
 
   function aoRolar() {
     cabecalho()
+    // a regra do card: só com a rua enchendo a tela. Qualquer rolagem que a tire dela (roda, fling, dedo, barra, para
+    // baixo ou voltando de baixo) apaga o andar e o card com o fade de sempre, antes de qualquer outra coisa; ele volta
+    // só pelo agendamento, quando a rolagem assenta de novo no prédio
+    confereCard()
     // "Ver na rua" (levaPara): a página sobe até o prédio já posto no palco; nada anda no caminho
     if (levando) return
     // o menu ou uma âncora rolando a página (rolaAte): a rua não anda no caminho; acompanha no fim (aoFimDaRolagem)
@@ -496,12 +500,6 @@ export function criaMotor(refs: MotorRefs, op: MotorOpcoes) {
     if (aberto) {
       if (Math.abs(scrollY - yAberto) > 1) scrollTo({ top: yAberto, behavior: 'instant' as ScrollBehavior })
       return
-    }
-    // rolando para além do prédio (a rua saindo da tela, por roda, dedo ou barra): o card some com o fade de sempre
-    // e volta quando a rolagem assentar de novo no prédio
-    if (!estado.animando && !travado && realce !== null && estado.foco !== null && !ruaCheia()) {
-      cancelaAuto()
-      acende(null, true)
     }
     // a roda quieta há mais que o portão (rolagem por teclado ou barra) não espera um evento de roda para reabrir
     if (estado.animando || travado || (portao.fechado && performance.now() - portao.ultimo < PORTAO_QUIETO)) return
@@ -926,6 +924,9 @@ export function criaMotor(refs: MotorRefs, op: MotorOpcoes) {
 
   /** acende o prédio (vista geral) ou o andar com projeto (frente); `comCard` abre o card do andar */
   function acende(r: Realce | null, comCard: boolean, forca = false) {
+    // um andar (e o card dele) só acende com a rua enchendo a tela: o hover que o Chrome refaz depois da rolagem, um
+    // toque, o foco do teclado ou um agendamento velho não o trazem com a rua em parte na tela
+    if (r !== null && r.projeto !== null && !ruaCheia()) r = null
     const k = r?.projeto ?? null
     if (!forca && mesmo(r, realce) && (r === null || (comCard && k !== null ? cardDe === k : cardDe === null))) return
     const mudou = !mesmo(r, realce) || forca
@@ -972,8 +973,23 @@ export function criaMotor(refs: MotorRefs, op: MotorOpcoes) {
   function podeAuto() {
     const f = estado.foco
     return (
-      vivo && f !== null && !estado.animando && !aberto && !levando && !travado && !rolagemAuto() && introPronta() && projetosDo(f).length > 0
+      vivo &&
+      f !== null &&
+      !estado.animando &&
+      !aberto &&
+      !levando &&
+      !travado &&
+      !rolagemAuto() &&
+      introPronta() &&
+      projetosDo(f).length > 0 &&
+      ruaCheia()
     )
+  }
+  /** o card fora da regra (a rua não enche mais a tela): some com o fade, e o modo auto desliga */
+  function confereCard() {
+    if (realce === null || realce.projeto === null || ruaCheia()) return
+    cancelaAuto()
+    acende(null, true)
   }
   /** o andar do card padrão: o andar com projeto do prédio em foco mais perto do meio da tela (só no modo auto) */
   function base(): Realce | null {
@@ -1145,15 +1161,25 @@ export function criaMotor(refs: MotorRefs, op: MotorOpcoes) {
   function aoRedimensionar() {
     cancelAnimationFrame(rz)
     rz = requestAnimationFrame(() => {
-      W = palco.clientWidth
-      H = palco.clientHeight
+      // no celular a barra do navegador some e volta ao rolar e dispara `resize` sem o palco (em svh) mudar: nada a
+      // refazer (e, sobretudo, nada de puxar a página de volta à rua no meio da rolagem)
+      const w = palco.clientWidth
+      const h = palco.clientHeight
+      const mudou = w !== W || h !== H
+      W = w
+      H = h
+      confereCard()
+      if (!mudou) return
       // durante o passo a pintura já recalcula os quadros a cada tick, e o fim do passo sincroniza a rolagem;
       // com o explorador aberto, quem cuida do palco é ele
       if (estado.animando || aberto) return
       repouso(estado.foco)
       // na viagem do "Ver na rua" a rolagem é dela: sincronizar agora a cancelaria (o fim da viagem sincroniza)
-      // e na rolagem do menu ou de uma âncora também (o fim dela acerta a rua)
-      if (!levando && !rolagemAuto()) sincroniza() // a altura da rua é em svh: a posição do passo muda com a tela
+      // e na rolagem do menu ou de uma âncora também (o fim dela acerta a rua). E só com a página dentro da rua
+      // presa: com a rua saindo da tela, a página fica onde o visitante a deixou
+      const l = leitura()
+      const presa = l.r.top <= 2 && -l.r.top <= l.curso + 2
+      if (!levando && !rolagemAuto() && presa) sincroniza() // a altura da rua é em svh: a posição do passo muda com a tela
       if (realce !== null) acende(realce, cardDe !== null, true)
     })
   }
