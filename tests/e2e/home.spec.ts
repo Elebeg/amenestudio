@@ -95,7 +95,7 @@ test.describe('home: seções institucionais', () => {
     await expect(page.locator('#lead-nome')).toBeFocused()
   })
 
-  test('celular: a pílula "Menu" abre o painel com as seções, prende o foco e fecha com Esc', async ({ browser }) => {
+  test('celular: "Menu" abre a tela cheia com as seções, prende o foco e fecha com Esc', async ({ browser }) => {
     const ctx = await browser.newContext({ viewport: { width: 390, height: 844 } })
     const page = await ctx.newPage()
     await page.addInitScript(() => sessionStorage.setItem('amene:intro-seen', '1'))
@@ -109,6 +109,12 @@ test.describe('home: seções institucionais', () => {
     await expect(nav.getByRole('button', { name: 'Fechar' })).toHaveAttribute('aria-expanded', 'true')
     const painel = nav.locator('[id]:not([hidden])').filter({ has: page.getByRole('link', { name: 'Processo' }) })
     await expect(painel.getByRole('link')).toHaveCount(6)
+    // tela cheia sobre o papel, com "Fechar" em texto (sem ×) e os links em Newsreader
+    await expect.poll(() => painel.boundingBox()).toEqual({ x: 0, y: 0, width: 390, height: 844 })
+    await expect(nav.getByRole('button', { name: 'Fechar' })).toHaveText('Fechar')
+    expect(await painel.getByRole('link', { name: 'Processo' }).evaluate((el) => getComputedStyle(el).fontFamily)).toMatch(/Newsreader/i)
+    // a página parada por baixo
+    expect(await page.evaluate(() => getComputedStyle(document.documentElement).overflowY)).toBe('hidden')
     await expect(painel.getByRole('link', { name: 'Rua' })).toBeFocused()
     for (let k = 0; k < 7; k++) await page.keyboard.press('Tab')
     // sete Tabs em 7 alvos (botão + 6 links): o foco dá a volta e continua dentro
@@ -116,6 +122,7 @@ test.describe('home: seções institucionais', () => {
     await page.keyboard.press('Escape')
     await expect(menu).toBeFocused()
     await expect(menu).toHaveAttribute('aria-expanded', 'false')
+    await expect(painel).toHaveCount(0)
     // um link do painel leva à seção
     await menu.click()
     await painel.getByRole('link', { name: 'Processo' }).click()
@@ -126,7 +133,7 @@ test.describe('home: seções institucionais', () => {
     await ctx.close()
   })
 
-  test('celular: Menu, Contato e as setas da régua têm alvo de toque de 44 px; sem marcas com um prédio só', async ({ browser }) => {
+  test('celular: Menu, os links da tela cheia e as setas da régua têm alvo de toque de 44 px; sem marcas com um prédio só', async ({ browser }) => {
     const ctx = await browser.newContext({ viewport: { width: 375, height: 812 } })
     const page = await ctx.newPage()
     await page.addInitScript(() => sessionStorage.setItem('amene:intro-seen', '1'))
@@ -146,9 +153,17 @@ test.describe('home: seções institucionais', () => {
       }, sel)
     const nav = page.getByRole('navigation', { name: 'Principal' })
     await expect(nav.getByRole('button', { name: 'Menu' })).toBeVisible()
-    for (const sel of ['[data-site-header] button[aria-controls]', '[data-site-header] nav > ul a[href="/#contato"]']) {
-      for (const t of await alvo(sel)) expect(t.h, sel).toBeGreaterThanOrEqual(44)
+    // no celular a faixa tem só o logotipo e "Menu" (os links ficam na tela cheia)
+    await expect(page.locator('[data-site-header] nav > ul')).toBeHidden()
+    for (const t of await alvo('[data-site-header] button[aria-controls]')) {
+      expect(t.w).toBeGreaterThanOrEqual(44)
+      expect(t.h).toBeGreaterThanOrEqual(44)
     }
+    await nav.getByRole('button', { name: 'Menu' }).click()
+    const grandes = await alvo('[data-site-header] nav [id]:not([hidden]) a')
+    expect(grandes.length).toBe(6)
+    for (const t of grandes) expect(t.h).toBeGreaterThanOrEqual(44)
+    await page.keyboard.press('Escape')
     // com um prédio só no passeio, a régua não tem marcas: ficam as duas setas, cada uma com alvo de 44 px
     await expect(page.locator('[data-rua-regua] ol button')).toHaveCount(0)
     const setas = await alvo('[data-rua-regua] > button')

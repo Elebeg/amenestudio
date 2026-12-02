@@ -127,7 +127,14 @@ export function Rua({ itens, geral, onEntrar }: Props) {
       if (ex && (ex.estado.estado !== 'rua' || ex.estado.ocupado || m.aberto)) ex.fechaJa()
       const foi = m.levaPara(i, () => {
         if (d?.entrar) motor.current?.entrar(k)
-        else alvos.current[k]?.focus({ preventScroll: true })
+        else {
+          const el = alvos.current[k]
+          const est = explorador.current?.estado
+          // o explorador acabou de fechar (fechaJa): o alvo deixa de ser inerte já, sem esperar o render do React
+          // (que confirma o mesmo valor); senão o foco não pega e cai no body
+          if (!est || (est.estado === 'rua' && !est.ocupado)) el?.removeAttribute('inert')
+          el?.focus({ preventScroll: true })
+        }
       })
       // atendido: quem disparou não segue a âncora de reserva
       if (foi) e.preventDefault()

@@ -62,6 +62,43 @@ test('home → projeto → home: a abertura não repete, cabeçalho e botão do 
   expect(errors).toEqual([])
 })
 
+test('a barra do topo marca a seção na tela com aria-current e o fio aceso', async ({ page }) => {
+  await page.setViewportSize({ width: 1456, height: 840 })
+  await page.goto('/')
+  const links = page.locator('[data-site-header] nav > ul')
+  const atual = links.locator('a[aria-current="true"]')
+  // no topo, a rua
+  await expect(atual).toHaveCount(1)
+  await expect(atual).toHaveText('Rua')
+  // sobre a rua a faixa é transparente e o texto claro
+  await expect(page.locator('html')).toHaveAttribute('data-sobre-rua', '')
+  await expect(page.locator('[data-site-header]')).toHaveCSS('background-color', 'rgba(0, 0, 0, 0)')
+  for (const [id, nome] of [
+    ['processo', 'Processo'],
+    ['estudio', 'Estúdio'],
+  ] as const) {
+    await page.evaluate((id) => {
+      const el = document.getElementById(id)!
+      scrollTo({ top: el.getBoundingClientRect().top + scrollY - innerHeight * 0.2, behavior: 'instant' })
+    }, id)
+    await expect(atual).toHaveText(nome, { timeout: 5_000 })
+    await expect(atual).toHaveCount(1)
+    await expect.poll(() => atual.evaluate((el) => getComputedStyle(el, '::after').opacity)).toBe('1')
+    // um link que não é o atual fica com o fio baixo
+    await expect.poll(() => links.getByRole('link', { name: 'Rua' }).evaluate((el) => getComputedStyle(el, '::after').opacity)).toBe('0.3')
+  }
+  // sobre a página clara: papel, tinta e o fio de baixo (a página rolou)
+  const header = page.locator('[data-site-header]')
+  await expect(page.locator('html')).not.toHaveAttribute('data-sobre-rua')
+  await expect(header).toHaveCSS('background-color', 'rgb(247, 244, 239)')
+  await expect(header).toHaveCSS('color', 'rgb(28, 25, 22)')
+  await expect.poll(() => header.evaluate((el) => getComputedStyle(el, '::after').opacity)).toBe('1')
+  // numa página sem as seções, nenhum link é o atual
+  await page.goto('/projetos/apartamento-brava')
+  await expect(page.locator('h1')).toBeVisible()
+  await expect(atual).toHaveCount(0)
+})
+
 test.describe('cabeçalhos de cache', () => {
   test('a página do projeto não herda o cache longo das fotos; a foto herda', async ({ request }) => {
     const doc = await request.get(PROJECT)
