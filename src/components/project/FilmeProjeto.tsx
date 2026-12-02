@@ -312,7 +312,8 @@ export function Filme({ projeto, numero, temProximo, carregar, ativo, apiRef, on
     addEventListener(
       'wheel',
       (e) => {
-        if (!s.ativo) return
+        // com o menu em tela cheia aberto a roda é dele (o painel rola); a faixa fica quieta por baixo
+        if (!s.ativo || document.documentElement.hasAttribute('data-menu-aberto')) return
         const escala = e.deltaMode === 1 ? 16 : e.deltaMode === 2 ? vw : 1
         const d = (Math.abs(e.deltaX) > Math.abs(e.deltaY) ? e.deltaX : e.deltaY) * escala
         if (e.cancelable) e.preventDefault()

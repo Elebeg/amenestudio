@@ -438,6 +438,9 @@ export function criaMotor(refs: MotorRefs, op: MotorOpcoes) {
   let portao = PORTAO_ABERTO
   function filtraRoda(e: WheelEvent) {
     portao = rodaNoPortao(portao, e.timeStamp, e.deltaY, travado)
+    // com o menu em tela cheia aberto, a roda sobre o painel dele rola o painel (Header.tsx: data-lenis-prevent)
+    if (html.hasAttribute('data-menu-aberto') && e.target instanceof Element && e.target.closest('[data-lenis-prevent]'))
+      return
     // com o explorador aberto, a roda sobre o card rola o card (e só ele, enquanto houver o que rolar)
     if (aberto && rolaPorDentro(e.target, e.deltaY)) {
       e.stopPropagation()

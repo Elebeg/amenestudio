@@ -442,6 +442,40 @@ test.describe('explorador: do andar às fotos', () => {
     })
   })
 
+  test.describe('tablet a 900 x 1100', () => {
+    test.use({ viewport: { width: 900, height: 1100 } })
+    test('com o menu aberto sobre o filme, a roda não anda a faixa (I2)', async ({ page }) => {
+      await entraNoBrava(page)
+      await expect(filme(page)).toHaveAttribute('data-modo', 'filme')
+      await faixaParada(page)
+      const faixa = page.locator('[data-filme] [data-filme-foto]').first().locator('..')
+      const menu = page.getByRole('navigation', { name: 'Principal' }).getByRole('button', { name: 'Menu' })
+      await menu.click()
+      await expect(page.getByRole('navigation', { name: 'Principal' }).getByRole('button', { name: 'Fechar' })).toHaveAttribute('aria-expanded', 'true')
+      const antes = await faixa.evaluate((el) => (el as HTMLElement).style.transform)
+      // a roda sobre o painel do menu e sobre o botão "Fechar" (fora do painel)
+      const fechar = (await page.getByRole('navigation', { name: 'Principal' }).getByRole('button', { name: 'Fechar' }).boundingBox())!
+      for (const [x, y] of [
+        [450, 600],
+        [fechar.x + fechar.width / 2, fechar.y + fechar.height / 2],
+      ]) {
+        await page.mouse.move(x, y)
+        for (let k = 0; k < 4; k++) {
+          await page.mouse.wheel(0, 300)
+          await page.waitForTimeout(100)
+        }
+      }
+      await page.waitForTimeout(600)
+      expect(await faixa.evaluate((el) => (el as HTMLElement).style.transform)).toBe(antes)
+      // controle: com o menu fechado, a mesma roda anda a faixa
+      await page.keyboard.press('Escape')
+      await expect(menu).toHaveAttribute('aria-expanded', 'false')
+      await page.mouse.move(450, 600)
+      await page.mouse.wheel(0, 300)
+      await expect.poll(() => faixa.evaluate((el) => (el as HTMLElement).style.transform)).not.toBe(antes)
+    })
+  })
+
   test.describe('celular', () => {
     test.use({ viewport: { width: 390, height: 844 }, hasTouch: true, isMobile: true })
     test('entra pelo card; as fotos empilhadas na largura toda, o nome e o índice presos no topo, sem rolagem horizontal', async ({ page }) => {
