@@ -416,8 +416,62 @@ test.describe('home: o card do projeto ao sair e voltar à rua (C1)', () => {
       await page.waitForTimeout(150)
     }
     await page.waitForTimeout(800)
-    if (await ruaParcial(page)) await segueOculto(page)
-    else expect(await cardOculto(page)).toBe(true)
+    // acerta, com passos curtos, até a rua ficar em parte na tela (o fling pode parar antes ou passar)
+    for (let k = 0; k < 40 && !(await ruaParcial(page)); k++) {
+      await page.mouse.wheel(0, (await bordas(page)).bottom < H * 0.2 ? -40 : 40)
+      await page.waitForTimeout(150)
+      expect(await cardOculto(page)).toBe(true)
+    }
+    expect(await ruaParcial(page)).toBe(true)
+    await segueOculto(page)
+  })
+
+  test('a cena do manifesto (scrub) não devolve o card: descer até ela com o card na tela e voltar até a rua em parte', async ({ page }) => {
+    await noBrava(page)
+    await page.mouse.move(20, 400)
+    expect(await cardOculto(page)).toBe(false)
+    // salto direto para dentro da faixa do scrub da cena seguinte (top top até +20% da tela), com o card ainda na tela:
+    // é o primeiro render do scrub; um tween sobre o card gravaria aqui a opacidade 1 e a devolveria na volta
+    await page.evaluate(() => {
+      const m = document.querySelector<HTMLElement>('#manifesto')!
+      const topo = m.getBoundingClientRect().top + scrollY
+      scrollTo({ top: Math.round(topo + innerHeight * 0.1), behavior: 'instant' as ScrollBehavior })
+    })
+    await page.waitForTimeout(600)
+    await segueOculto(page, 600)
+    // volta (também por salto) até a rua ficar só em parte na tela: o card segue oculto
+    await page.evaluate(() => {
+      const r = document.querySelector<HTMLElement>('section[data-rua]')!.getBoundingClientRect()
+      const fundo = r.top + scrollY + r.height
+      scrollTo({ top: Math.round(fundo - innerHeight * 0.6), behavior: 'instant' as ScrollBehavior })
+    })
+    await page.waitForTimeout(300)
+    expect(await ruaParcial(page)).toBe(true)
+    await segueOculto(page)
+  })
+
+  test('com a rua parcial, o andar não é clicável (nem cursor de clique, nem entrar) e os alvos do teclado saem do Tab', async ({ page }) => {
+    await noBrava(page)
+    const entrou = await escutaEntrar(page)
+    const doze = await andar(page, 12)
+    const fundo0 = (await bordas(page)).bottom
+    const H0 = page.viewportSize()!.height
+    for (let k = 0; k < 60 && (await bordas(page)).bottom > H0 * 0.9; k++) {
+      await page.mouse.wheel(0, 30)
+      await page.waitForTimeout(150)
+    }
+    await page.waitForTimeout(400)
+    const y = doze.y - (fundo0 - (await bordas(page)).bottom)
+    expect(y).toBeGreaterThan(80)
+    await page.mouse.move(doze.x, y + 4)
+    await page.mouse.move(doze.x + 4, y)
+    const cursor = await rua(page).evaluate((el) => getComputedStyle(el.firstElementChild as HTMLElement).cursor)
+    expect(cursor).not.toBe('pointer')
+    await page.mouse.click(doze.x + 4, y)
+    await page.waitForTimeout(400)
+    expect(await entrou()).toEqual([])
+    await expect(rua(page)).toHaveAttribute('data-explorador', 'rua')
+    await expect(alvo(page)).toBeHidden()
   })
 
   test('parar no meio: a rua saindo pela metade esconde o card (nem o hover o traz), e ele volta quando a rolagem assenta de novo no prédio', async ({ page }) => {

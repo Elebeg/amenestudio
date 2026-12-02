@@ -501,8 +501,14 @@ export function criaMotor(refs: MotorRefs, op: MotorOpcoes) {
       if (Math.abs(scrollY - yAberto) > 1) scrollTo({ top: yAberto, behavior: 'instant' as ScrollBehavior })
       return
     }
-    // a roda quieta há mais que o portão (rolagem por teclado ou barra) não espera um evento de roda para reabrir
-    if (estado.animando || travado || (portao.fechado && performance.now() - portao.ultimo < PORTAO_QUIETO)) return
+    if (estado.animando || travado) return
+    // a roda quieta há mais que o portão (rolagem por teclado ou barra) não espera um evento de roda para reabrir. O
+    // card ainda pode voltar daqui: o último evento de rolagem da volta ao prédio pode cair dentro do portão (rolagem
+    // nativa, movimento reduzido), e nenhum outro o reagendaria
+    if (portao.fechado && performance.now() - portao.ultimo < PORTAO_QUIETO) {
+      rearmaCard()
+      return
+    }
     const l = leitura()
     const alvo = l.prog * N
     const atual = posicao(estado.foco)
@@ -515,7 +521,12 @@ export function criaMotor(refs: MotorRefs, op: MotorOpcoes) {
     const d = destinoDaRolagem(atual, alvo, N)
     if (d !== null) despacha(eventoDaPosicao(d))
     // de volta ao prédio (depois de soltar a rua, por exemplo): o card volta quando a rolagem assentar nele
-    else if (estado.foco !== null && !auto && cardDe === null) agendaAuto()
+    else rearmaCard()
+  }
+
+  /** o card sumido e o prédio em foco: agenda a volta (o disparo confere a rua cheia e o resto) */
+  function rearmaCard() {
+    if (estado.foco !== null && !auto && cardDe === null) agendaAuto()
   }
 
   // ---------- a rolagem do menu e das âncoras (rolaAte) ----------
@@ -720,7 +731,8 @@ export function criaMotor(refs: MotorRefs, op: MotorOpcoes) {
     entradas.forEach((e, k) => {
       const a = refs.alvos[k]
       if (!a) return
-      if (f === null || e.predio !== f || estado.animando || aberto || levando) {
+      // com a rua sem encher a tela, os alvos saem do Tab (nada de anel de foco sobre um andar sem card)
+      if (f === null || e.predio !== f || estado.animando || aberto || levando || !ruaCheia()) {
         a.hidden = true
         return
       }
@@ -908,8 +920,9 @@ export function criaMotor(refs: MotorRefs, op: MotorOpcoes) {
     Object.assign(pos, alvoCard(k))
     desenhaFio(k)
     if (outro !== k) {
-      gsap.fromTo(refs.cards[k], { autoAlpha: 0 }, { autoAlpha: 1, duration: 0.3, ease: 'power2.out' })
-      gsap.fromTo(refs.fio, { autoAlpha: 0 }, { autoAlpha: 1, duration: 0.3 })
+      // overwrite: um fade de saída ainda rodando não termina depois deste e deixa o card apagado (nem o contrário)
+      gsap.fromTo(refs.cards[k], { autoAlpha: 0 }, { autoAlpha: 1, duration: 0.3, ease: 'power2.out', overwrite: 'auto' })
+      gsap.fromTo(refs.fio, { autoAlpha: 0 }, { autoAlpha: 1, duration: 0.3, overwrite: 'auto' })
     }
   }
 
@@ -917,7 +930,7 @@ export function criaMotor(refs: MotorRefs, op: MotorOpcoes) {
     if (cardDe === null) return
     const c = refs.cards[cardDe]
     cardDe = null
-    gsap.to([c, refs.fio], { autoAlpha: 0, duration: ja ? 0 : 0.25, ease: 'power2.out' })
+    gsap.to([c, refs.fio], { autoAlpha: 0, duration: ja ? 0 : 0.25, ease: 'power2.out', overwrite: 'auto' })
   }
 
   const mesmo = (a: Realce | null, b: Realce | null) => a === b || (!!a && !!b && a.predio === b.predio && a.projeto === b.projeto)
@@ -986,8 +999,18 @@ export function criaMotor(refs: MotorRefs, op: MotorOpcoes) {
     )
   }
   /** o card fora da regra (a rua não enche mais a tela): some com o fade, e o modo auto desliga */
+  let alvosFora = false
   function confereCard() {
-    if (realce === null || realce.projeto === null || ruaCheia()) return
+    const cheia = ruaCheia()
+    // os alvos do teclado acompanham a regra: fora do Tab com a rua parcial, de volta com ela cheia
+    if (!cheia && !alvosFora) {
+      alvosFora = true
+      escondeAlvos()
+    } else if (cheia && alvosFora) {
+      alvosFora = false
+      if (!estado.animando && !aberto && !levando) posicionaAlvos()
+    }
+    if (cheia || realce === null || realce.projeto === null) return
     cancelaAuto()
     acende(null, true)
   }
@@ -1086,7 +1109,15 @@ export function criaMotor(refs: MotorRefs, op: MotorOpcoes) {
     const a = alvoEm(e.clientX, e.clientY)
     const f = estado.foco
     // na vista geral responde o prédio; com um prédio em foco, só os andares com projeto
-    const r: Realce | null = f === null ? (a.predio !== null ? { predio: a.predio, projeto: null } : null) : a.projeto !== null ? { predio: f, projeto: a.projeto } : null
+    // com um prédio em foco e a rua sem encher a tela, o andar não responde: nem luz, nem card, nem cursor de clique
+    const r: Realce | null =
+      f === null
+        ? a.predio !== null
+          ? { predio: a.predio, projeto: null }
+          : null
+        : a.projeto !== null && ruaCheia()
+          ? { predio: f, projeto: a.projeto }
+          : null
     palco.style.cursor = r ? 'pointer' : ''
     if (r) {
       cancelaSaida()
@@ -1123,6 +1154,8 @@ export function criaMotor(refs: MotorRefs, op: MotorOpcoes) {
 
   function aoClicar(e: MouseEvent) {
     if (aberto || levando || deslizou || estado.animando || rolagemAuto() || naInterface(e.target)) return
+    // um prédio em foco com a rua saindo da tela: o clique não entra num projeto cujo card nem está à vista
+    if (estado.foco !== null && !ruaCheia()) return
     const alvo = alvoEm(e.clientX, e.clientY)
     const card = tipoPonteiro === 'toque' && cardNoToque !== cardDe ? null : cardDe
     const a = acaoNoAlvo({ ponteiro: tipoPonteiro, foco: estado.foco, predio: alvo.predio, projeto: alvo.projeto, card })
@@ -1134,6 +1167,7 @@ export function criaMotor(refs: MotorRefs, op: MotorOpcoes) {
 
   function entrar(k: number) {
     if (!vivo || aberto || levando || estado.animando || rolagemAuto() || !entradas[k] || predioDe(k) !== estado.foco) return
+    if (!ruaCheia()) return
     // um card atrasado nunca aparece depois de entrar
     cancelaAuto()
     op.aoEntrar(k)
@@ -1168,19 +1202,22 @@ export function criaMotor(refs: MotorRefs, op: MotorOpcoes) {
       const mudou = w !== W || h !== H
       W = w
       H = h
-      confereCard()
-      if (!mudou) return
+      if (!mudou) {
+        confereCard()
+        return
+      }
       // durante o passo a pintura já recalcula os quadros a cada tick, e o fim do passo sincroniza a rolagem;
       // com o explorador aberto, quem cuida do palco é ele
       if (estado.animando || aberto) return
       repouso(estado.foco)
       // na viagem do "Ver na rua" a rolagem é dela: sincronizar agora a cancelaria (o fim da viagem sincroniza)
-      // e na rolagem do menu ou de uma âncora também (o fim dela acerta a rua). E só com a página dentro da rua
-      // presa: com a rua saindo da tela, a página fica onde o visitante a deixou
-      const l = leitura()
-      const presa = l.r.top <= 2 && -l.r.top <= l.curso + 2
-      if (!levando && !rolagemAuto() && presa) sincroniza() // a altura da rua é em svh: a posição do passo muda com a tela
+      // e na rolagem do menu ou de uma âncora também (o fim dela acerta a rua). O próprio sincroniza não puxa a
+      // página com a rua já fora da tela; a janela encolhida ou o celular girado no último prédio voltam ao passo
+      if (!levando && !rolagemAuto()) sincroniza() // a altura da rua é em svh: a posição do passo muda com a tela
+      // a regra do card depois do re-sync (não antes): a rua cheia de novo traz o card pelo agendamento
+      confereCard()
       if (realce !== null) acende(realce, cardDe !== null, true)
+      rearmaCard()
     })
   }
 
