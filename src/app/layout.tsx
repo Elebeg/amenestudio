@@ -44,7 +44,7 @@ const sans = Schibsted_Grotesk({
 });
 
 const SCRIPT_JS =
-  "(function(){var d=document.documentElement;d.setAttribute('data-js','');if(location.pathname==='/'&&scrollY<80)d.setAttribute('data-sobre-rua','');setTimeout(function(){if(!window.__ameneEntradas)d.removeAttribute('data-js')},6000)})()";
+  "(function(){var d=document.documentElement;d.setAttribute('data-js','');var n=performance.getEntriesByType&&performance.getEntriesByType('navigation')[0],t=n&&n.type;if(location.pathname==='/'&&!location.hash&&scrollY<80&&t!=='reload'&&t!=='back_forward')d.setAttribute('data-sobre-rua','');setTimeout(function(){if(!window.__ameneEntradas)d.removeAttribute('data-js')},6000)})()";
 
 export const metadata: Metadata = {
   metadataBase: new URL(site.url),
