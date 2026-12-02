@@ -112,8 +112,6 @@ html:has(.layer[data-live][data-active='true']) {
   display: flex;
   font-family: var(--ff-titulo);
   font-weight: 400;
-  /* o mesmo eixo óptico do logotipo do topo (sem ele, a Newsreader grande e a pequena teriam desenhos diferentes) */
-  font-variation-settings: var(--opsz-logo);
   font-size: clamp(3.25rem, 10vw, 9rem);
   line-height: 1;
   /* o mesmo desenho, em em, do logotipo do cabeçalho (letter-spacing 0,3em depois de cada letra, a última inclusive):

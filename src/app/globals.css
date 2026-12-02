@@ -1,7 +1,7 @@
 /*
  * Linguagem do Arbo com a paleta Amene (spec 2026-11-28 §6):
  *  - a rua (primeira dobra) é noite azul; a página abaixo dela é clara e calma, com cores fixas;
- *  - Newsreader (variável, 300 a 400, com itálico e eixo óptico) nos títulos e no logotipo; Schibsted Grotesk
+ *  - Newsreader (400, romana e itálica, estática) nos títulos e no logotipo; Schibsted Grotesk
  *    (400/500) no texto e na interface; as duas em layout.tsx (next/font, com o fallback ajustado contra o CLS).
  *  O destaque (<em>) é a itálica da Newsreader. Rótulos pequenos: Schibsted em caixa alta, sem caixa nem fundo.
  */
@@ -40,8 +40,6 @@
 
   --ff-titulo: var(--font-serif), Georgia, 'Times New Roman', serif;
   --ff-texto: var(--font-sans), system-ui, -apple-system, 'Segoe UI', sans-serif;
-  /* o eixo óptico do logotipo, fixo: o do topo e o da abertura (que voa até ele por escala) têm o mesmo desenho */
-  --opsz-logo: 'opsz' 36;
   /* nomes antigos (página do projeto, formulário) */
   --font-display-stack: var(--ff-titulo);
   --font-text-stack: var(--ff-texto);
@@ -146,9 +144,11 @@ section[id][tabindex='-1']:focus {
 
 /* ---------- links e botões em texto (spec 2026-12-01, "Os vícios a remover") ----------
    Sem seta, sem pílula, sem gradiente: o texto e um fio de 1 px embaixo. O fio é um ::after que só muda por
-   transform (scaleX) e opacity. Alvo de toque de 44 px de altura sem mudar o desenho.
-   - .link-fio: o fio aparece no hover/foco (no toque, onde não há hover, fica visível e mais leve);
-   - .botao-fio: o fio fica sempre; no hover, ele acende. */
+   opacity. Alvo de toque de 44 px de altura sem mudar o desenho.
+   - .link-fio: o fio fica sempre, baixo (0,3), e acende no hover e no foco. Decisão do construtor sobre o spec
+     ("sublinhado que aparece no hover"): sem o fio em repouso, os links dos ambientes pareciam texto comum
+     (revisão C2, I3);
+   - .botao-fio: o mesmo fio, um pouco mais presente (0,45), para os chamados. */
 /* :where() zera a especificidade: a classe do módulo (fonte, cor, margem) sempre ganha desta base */
 :where(.link-fio, .botao-fio) {
   position: relative;
@@ -174,14 +174,11 @@ section[id][tabindex='-1']:focus {
   bottom: calc(50% - 0.95em);
   height: 1px;
   background: currentColor;
-  transform-origin: 0 50%;
-  transition:
-    transform var(--dur-curta) var(--curva-out),
-    opacity var(--dur-curta) var(--curva-out);
+  transition: opacity var(--dur-curta) var(--curva-out);
 }
 
 .link-fio::after {
-  transform: scaleX(0);
+  opacity: 0.3;
 }
 
 .botao-fio::after {
@@ -189,28 +186,15 @@ section[id][tabindex='-1']:focus {
 }
 
 @media (hover: hover) {
-  .link-fio:hover::after {
-    transform: scaleX(1);
-  }
-
+  .link-fio:hover::after,
   .botao-fio:hover::after {
     opacity: 1;
   }
 }
 
-.link-fio:focus-visible::after {
-  transform: scaleX(1);
-}
-
+.link-fio:focus-visible::after,
 .botao-fio:focus-visible::after {
   opacity: 1;
-}
-
-@media (hover: none) {
-  .link-fio::after {
-    transform: scaleX(1);
-    opacity: 0.45;
-  }
 }
 
 @media (prefers-reduced-motion: reduce) {

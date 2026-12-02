@@ -10,21 +10,26 @@ import { Analytics } from "@vercel/analytics/next";
 import { Intro } from "@/components/intro/Intro";
 import "./globals.css";
 
-// Tipografia (spec 2026-12-01 "Tipografia"): Newsreader (serifada editorial, com eixo óptico) nos títulos e no
-// logotipo; Schibsted Grotesk no texto e na interface. O fallback ajustado do next/font segura o CLS da troca.
+// Tipografia (spec 2026-12-01 "Tipografia"): Newsreader (serifada editorial) nos títulos e no logotipo; Schibsted
+// Grotesk no texto e na interface. O fallback ajustado do next/font segura o CLS da troca.
+// A Newsreader vem estática, só no peso 400 (o único que o CSS usa): sem o eixo óptico, cada estilo pesa poucas
+// dezenas de KB (revisão C2, I1). O voo da abertura bate porque o logotipo do topo e o da abertura usam a mesma fonte.
 const serif = Newsreader({
-  // variável (peso e eixo óptico): os títulos usam 300 a 400; o logotipo fixa o opsz (o voo da abertura é uma escala)
+  weight: "400",
   style: "normal",
-  axes: ["opsz"],
   subsets: ["latin"],
   variable: "--font-serif",
   display: "swap",
 });
 
-// a itálica (só os destaques) vem na mesma família "Newsreader", sem preload: não disputa a banda da primeira dobra
+// A itálica (os destaques <em>) é um segundo loader de propósito: o next/font gera nos dois o mesmo nome de família,
+// "Newsreader", e o navegador junta as duas @font-face numa família só (normal + itálica). É por isso que
+// `--font-serif-italica` não é usada em lugar nenhum e que o `em` (globals.css) acha a itálica de verdade em
+// `--ff-titulo`. Não "consertar" a variável: se os nomes de família deixarem de coincidir, o `em` cai numa itálica
+// sintética. Sem preload: ela só aparece em trechos curtos.
 const serifItalica = Newsreader({
+  weight: "400",
   style: "italic",
-  axes: ["opsz"],
   subsets: ["latin"],
   variable: "--font-serif-italica",
   display: "swap",

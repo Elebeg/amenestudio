@@ -206,7 +206,7 @@
   color: var(--tinta-70);
 }
 
-/* os links em texto: o fio aparece no hover (.link-fio, globals.css) */
+/* os links em texto: o fio fino sempre, aceso no hover e no foco (.link-fio, globals.css) */
 .link {
   color: inherit;
 }
@@ -284,6 +284,11 @@
   .link,
   .link:first-of-type {
     color: var(--off);
+  }
+
+  /* o contorno do foco claro sobre o véu escuro (o freijó escuro global não passa de 3:1 aqui) */
+  .link:focus-visible {
+    outline-color: var(--off);
   }
 
   @media (hover: hover) {

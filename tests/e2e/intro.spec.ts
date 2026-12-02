@@ -157,11 +157,14 @@ test.describe('abertura', () => {
     await page.setViewportSize({ width: 1456, height: 840 })
     await observaPouso(page)
     await page.goto('/')
+    const corpo = () => page.locator(topo).evaluate((el) => parseFloat(getComputedStyle(el).fontSize))
     await expect(page.locator('html')).toHaveAttribute('data-intro', 'voando', { timeout: 20_000 })
+    const mesa = await corpo()
     await page.setViewportSize({ width: 390, height: 844 })
     await confereVoo(page)
-    // o logotipo do celular (18 px, ~94 px de largura na Newsreader), não o da mesa (22 px, ~115 px)
-    expect((await pouso(page))!.topo.width).toBeLessThan(105)
+    // o pouso (dentro de 2 px, em confereVoo) é no logotipo do celular, de corpo menor que o da mesa: o destino foi
+    // refeito. Pelo corpo da fonte, não pela largura: a medida não depende do desenho da fonte nem do tamanho exato
+    expect(await corpo()).toBeLessThan(mesa)
   })
 
   test('recarregar com a página rolada: o logo chega com a cor do topo (tinta sobre a pílula clara)', async ({ page }) => {

@@ -153,10 +153,20 @@
   }
 }
 
-/* pausar/retomar: mais leve, separado por espaço */
+/* pausar (alternar): mais leve, separado por espaço; a largura fixa não deixa o trilho mexer. Pressionado, o texto
+   fica cheio e o fio embaixo, aceso */
 .pausa {
+  min-width: 64px;
   margin-left: 14px;
   color: var(--tinta-70);
+}
+
+.pausa[aria-pressed='true'] {
+  color: var(--tinta);
+}
+
+.pausa[aria-pressed='true']::after {
+  transform: scaleX(1);
 }
 
 .trilho {

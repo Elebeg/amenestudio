@@ -113,17 +113,19 @@ export function interrompeRolagemAuto() {
 }
 
 /**
- * Rola a página até `alvo` (o elemento, ou o seu id, com ou sem '#'; '#top' sem elemento é o topo). Resolve quando a
+ * Rola a página até `alvo` (o elemento, ou o seu id, com ou sem '#'). Resolve quando a
  * rolagem termina, é interrompida (a roda, o dedo ou uma tecla de rolagem do usuário, outra rolagem, uma troca de
  * rota) ou o alvo não existe.
  */
 export async function rolaAte(alvo: HTMLElement | string, opts: { foco?: boolean } = {}): Promise<void> {
   const foco = opts.foco ?? true
-  let el: HTMLElement | null
+  let el: HTMLElement
   if (typeof alvo === 'string') {
     const id = decodeURIComponent(alvo.replace(/^#/, ''))
-    el = id ? document.getElementById(id) : null
-    if (!el && id !== 'top' && id !== '') return
+    const achado = id ? document.getElementById(id) : null
+    // sem o elemento, nada a fazer (o antigo "#top" saiu com o "Voltar ao topo" do rodapé)
+    if (!achado) return
+    el = achado
   } else el = alvo
 
   encerraAtual?.()
@@ -135,7 +137,7 @@ export async function rolaAte(alvo: HTMLElement | string, opts: { foco?: boolean
 
   html.setAttribute(ATRIBUTO_ROLAGEM, '')
   const lenis = reduzido() ? undefined : lenisAtual
-  const y = el ? destino(el) : 0
+  const y = destino(el)
 
   const rota = location.pathname
 
@@ -156,7 +158,7 @@ export async function rolaAte(alvo: HTMLElement | string, opts: { foco?: boolean
       pronto()
       if (substituida) return
       html.removeAttribute(ATRIBUTO_ROLAGEM)
-      const ficou = el && el.isConnected && location.pathname === rota ? el : null
+      const ficou = el.isConnected && location.pathname === rota ? el : null
       if (!interrompida && ficou) {
         // um ScrollTrigger refresh no caminho (a rua soltou a trava) pode ter mexido no destino: assenta nele, mas
         // nunca com a página travada (a rua andando: o fim do passo assenta a rolagem)
@@ -256,12 +258,12 @@ export function instalaAncoras(): () => void {
     if (u.origin !== location.origin || u.pathname !== location.pathname || u.search !== location.search || !u.hash) return
     const id = decodeURIComponent(u.hash.slice(1))
     const el = document.getElementById(id)
-    if (!el && id !== 'top') return
+    if (!el) return
     e.preventDefault()
     // a entrada no histórico, como a âncora nativa (a mesma âncora substitui, não empilha)
     if (location.hash === u.hash) history.replaceState(history.state, '', u.hash)
     else history.pushState(null, '', u.hash)
-    void rolaAte(el ?? 'top')
+    void rolaAte(el)
   }
   addEventListener('click', aoClicar)
   return () => removeEventListener('click', aoClicar)

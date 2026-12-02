@@ -256,7 +256,7 @@ export function PrincipiosSlider({
       {/* a paginação e o texto entram juntos (escalonados) quando a paginação cruza o marco */}
       <div className={s.base} data-entrada-grupo>
         <div className={s.pager} data-entrada="bloco" data-pager>
-          {/* em texto, sem setas nem contador: a posição fica para o leitor de tela (o slide diz "1 de 6") */}
+          {/* em texto, sem setas nem contador: a posição fica para o leitor de tela (cada slide diz "1 de N") */}
           <button type="button" className={s.seta} aria-label="Princípio anterior" aria-controls="principios-slides" onClick={() => vaiRef.current(-1)}>
             Anterior
           </button>
@@ -266,15 +266,17 @@ export function PrincipiosSlider({
           <button type="button" className={s.seta} aria-label="Próximo princípio" aria-controls="principios-slides" onClick={() => vaiRef.current(1)}>
             Próximo
           </button>
+          {/* um botão de alternar: o nome fica o mesmo e o estado vai no aria-pressed (o leitor não ouve a troca duas
+              vezes); pressionado, o fio embaixo fica aceso */}
           <button
             type="button"
             className={s.pausa}
-            aria-label={pausado ? 'Retomar a troca automática' : 'Pausar a troca automática'}
+            aria-label="Pausar a troca automática"
             aria-pressed={pausado}
             onClick={() => alternaRef.current()}
             data-pausa
           >
-            {pausado ? 'Retomar' : 'Pausar'}
+            Pausar
           </button>
         </div>
 

@@ -250,9 +250,8 @@ test.describe('menu e âncoras rolam até a seção', () => {
       }).observe(sec, { attributes: true, attributeFilter: ['data-animando', 'data-foco'] })
     })
 
-  // o rodapé não tem mais "Voltar ao topo" (spec 2026-12-01); a âncora #top continua tratada por rolaAte, e o teste
-  // a exercita com um link posto no rodapé só para ele
-  test('do rodapé, uma âncora #top chega à rua no prédio 3 e ela volta à vista geral pelo passo, sem corte', async ({ page }) => {
+  // o rodapé não tem mais "Voltar ao topo" (spec 2026-12-01): o caminho real de volta é "Caminhar pela rua" (/#casa)
+  test('do rodapé, "Caminhar pela rua" chega à rua no prédio 3 e ela volta à vista geral pelo passo, sem corte', async ({ page }) => {
     await page.goto('/')
     await expect(rua(page)).toHaveAttribute('data-hover', 'pronto', { timeout: 10_000 })
     // à mão até o fim da página: a rua, já fora da tela, fica no prédio 3
@@ -260,13 +259,7 @@ test.describe('menu e âncoras rolam até a seção', () => {
     await expect(rua(page)).toHaveAttribute('data-foco', '0', { timeout: 10_000 })
     await assentada(page)
     await gravaTrocas(page)
-    await page.evaluate(() => {
-      const a = document.createElement('a')
-      a.href = '#top'
-      a.textContent = 'Topo (teste)'
-      document.querySelector('footer [data-rodape-corpo]')!.append(a)
-    })
-    await page.locator('footer a[href="#top"]').click()
+    await page.locator('footer').getByRole('link', { name: 'Caminhar pela rua' }).click()
     await expect(rua(page)).toHaveAttribute('data-foco', 'geral', { timeout: 10_000 })
     await expect(rua(page)).toHaveAttribute('data-animando', 'false', { timeout: 10_000 })
     const { trocas, animou } = await page.evaluate(() => {
