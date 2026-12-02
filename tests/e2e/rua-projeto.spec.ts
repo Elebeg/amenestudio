@@ -2,11 +2,11 @@ import { type Page } from '@playwright/test'
 import { test, expect } from './fixtures'
 import { getProject } from '../../src/content/projetos'
 
-// O explorador sem a maquete: entrar no Brava (o 12º andar do prédio 3) vai do andar aceso até as fotos (a galeria,
-// no cômodo que a imagem de perto mostra, o living), com o card do projeto ao lado; "Voltar à rua" faz o caminho
-// inverso. Com o Brava sozinho na rua, não há "Próximo projeto". Âncora da nav e voltar do navegador fechando o
-// explorador (Review Focus 3), entradas rápidas durante a transição (Review Focus 1), imagem de perto ausente
-// (Review Focus 5), troca de foto atrasada depois do Esc, tablet em pé e celular.
+// O explorador sem a maquete: entrar no Brava (o 12º andar do prédio 3) vai do andar aceso até o filme de fotos do
+// projeto, parado na primeira foto do cômodo que a imagem de perto mostra (o living), centralizada; "Voltar à rua"
+// faz o caminho inverso a partir da foto mais central. Com o Brava sozinho na rua, não há "Próximo projeto". Âncora
+// da nav e voltar do navegador fechando o explorador (Review Focus 3), entradas rápidas durante a transição (Review
+// Focus 1), imagem de perto ausente (Review Focus 5), o filme quieto depois do Esc, tablet em pé e celular (pilha).
 
 const BRAVA = getProject('apartamento-brava')!
 const INICIAL = BRAVA.rooms.find((r) => r.id === 'living')!
@@ -42,28 +42,83 @@ async function entraNoBrava(page: Page) {
 
 const card = (page: Page) => page.locator('[data-card-projeto]')
 const galeria = (page: Page) => page.locator('[data-galeria]')
-const fotoVisivel = (page: Page) => galeria(page).locator('[data-foto]:not([style*="hidden"]) [data-foto-img]').first()
+const filme = (page: Page) => page.locator('[data-filme]')
+const indice = (page: Page) => galeria(page).getByRole('navigation', { name: 'Cômodos do projeto' })
+/** a foto mais central do filme (o índice dela na faixa) */
+const central = async (page: Page) => Number(await filme(page).getAttribute('data-central'))
+/** o índice, na faixa, da primeira foto de um cômodo */
+const primeiraDe = (id: string) => {
+  let n = 0
+  for (const r of BRAVA.rooms) {
+    if (r.id === id) return n
+    n += r.fotos.length
+  }
+  throw new Error(id)
+}
+/** quanto o centro da foto i está fora do centro da tela (px) */
+const foraDoCentro = (page: Page, i: number) =>
+  page.locator(`[data-filme-foto="${i}"]`).evaluate((el) => {
+    const r = el.getBoundingClientRect()
+    return Math.abs(r.left + r.width / 2 - innerWidth / 2)
+  })
+/** a faixa parada (a inércia acabou): o transform não muda entre dois quadros */
+async function faixaParada(page: Page) {
+  await expect
+    .poll(() =>
+      page.evaluate(
+        () =>
+          new Promise<boolean>((ok) => {
+            const f = document.querySelector('[data-filme] [data-filme-foto]')!.parentElement!
+            const a = f.style.transform
+            requestAnimationFrame(() => requestAnimationFrame(() => ok(f.style.transform === a)))
+          }),
+      ),
+    )
+    .toBe(true)
+}
 
 test.describe('explorador: do andar às fotos', () => {
-  test('entrar no Brava: a galeria no living, com o card ao lado; sem "Próximo projeto"; foco no título; página travada', async ({ page }) => {
+  test('entrar no Brava: o filme parado no living, centralizado, com o índice no Living; sem "Próximo projeto"; foco no nome; página travada', async ({ page }) => {
     const erros: string[] = []
     page.on('pageerror', (e) => erros.push(e.message))
     await entraNoBrava(page)
-    // a foto e o heading do cômodo que a imagem de perto mostra, na primeira foto
-    await expect(galeria(page).getByRole('heading', { level: 3, name: INICIAL.nome })).toBeVisible()
-    await expect(galeria(page).locator(`[data-foto-img][alt^="${INICIAL.nome}"]`)).toHaveCount(1)
-    if (INICIAL.fotos.length > 1) await expect(galeria(page)).toContainText(`1 / ${INICIAL.fotos.length}`)
-    await expect.poll(() => fotoVisivel(page).evaluate((i: HTMLImageElement) => i.complete && i.naturalWidth > 0)).toBe(true)
-    const aba = galeria(page).getByRole('navigation', { name: 'Cômodos do projeto' }).getByRole('button', { name: INICIAL.nome })
-    await expect(aba).toHaveAttribute('aria-current', 'true')
-    // as abas têm 44 px de altura (alvo de toque)
-    for (const b of await galeria(page).locator('[data-abas] button').all()) expect((await b.boundingBox())!.height).toBeGreaterThanOrEqual(44)
-    // o card do projeto junto das fotos
+    // o filme, no computador: a primeira foto do living no centro da tela
+    await expect(filme(page)).toHaveAttribute('data-modo', 'filme')
+    const i = primeiraDe(INICIAL.id)
+    await expect(filme(page)).toHaveAttribute('data-central', String(i))
+    expect(await foraDoCentro(page, i)).toBeLessThanOrEqual(2)
+    const foto = page.locator(`[data-filme-foto="${i}"] img`)
+    await expect(foto).toHaveAttribute('alt', new RegExp(`^${INICIAL.nome}, ${BRAVA.nome}`))
+    await expect.poll(() => foto.evaluate((im: HTMLImageElement) => im.complete && im.naturalWidth > 0)).toBe(true)
+    // todas as fotos na mesma altura, cada uma na proporção natural (nada cortado para caber)
+    const medidas = await page.locator('[data-filme-foto]').evaluateAll((els) =>
+      els.map((el) => {
+        const r = el.getBoundingClientRect()
+        return { w: r.width, h: r.height }
+      }),
+    )
+    const fotos = BRAVA.rooms.flatMap((r) => r.fotos)
+    expect(medidas).toHaveLength(fotos.length)
+    for (const m of medidas) expect(Math.abs(m.h - medidas[0].h)).toBeLessThan(0.5)
+    // a altura fica em ~76% da altura útil (entre a barra do topo e a linha de baixo)
+    const util = await page.locator('[data-filme-foto]').first().evaluate((el) => el.parentElement!.parentElement!.clientHeight)
+    expect(medidas[0].h / util).toBeGreaterThan(0.7)
+    expect(medidas[0].h / util).toBeLessThan(0.8)
+    // a lâmina do texto do projeto abre a faixa
+    await expect(page.locator('[data-filme-lamina]')).toContainText(BRAVA.conceito)
+    // o índice dos cômodos, com o atual marcado
+    await expect(indice(page).getByRole('button', { name: INICIAL.nome, exact: true })).toHaveAttribute('aria-current', 'true')
+    await expect(indice(page).locator('[aria-current]')).toHaveCount(1)
+    // sem contador, sem setas desenhadas: só texto
+    await expect(galeria(page)).not.toContainText(/\d+\s*\/\s*\d+|\d+ de \d+/)
+    await expect(galeria(page).getByRole('button', { name: /Próxima foto|Foto anterior/ })).toHaveCount(0)
+    // os itens do índice e as ações têm 44 px de altura (alvo de toque)
+    for (const b of await galeria(page).locator('[data-filme-linha] button').all()) expect((await b.boundingBox())!.height).toBeGreaterThanOrEqual(44)
+    // a linha de baixo: o nome, o andar e "Voltar à rua"
     const titulo = card(page).getByRole('heading', { level: 3, name: BRAVA.nome })
     await expect(titulo).toBeVisible()
     await expect(titulo).toBeFocused()
     await expect(card(page)).toContainText('12º andar')
-    await expect(card(page)).toContainText(BRAVA.conceito)
     await expect(card(page)).not.toContainText(/a definir|null/i)
     await expect(card(page).getByRole('button', { name: 'Voltar à rua' })).toBeVisible()
     // o Brava é o único projeto da rua: não há próximo
@@ -71,6 +126,9 @@ test.describe('explorador: do andar às fotos', () => {
     await expect(page.locator('html')).toHaveClass(/travado/)
     // a rua fica inerte por baixo
     await expect(page.locator('[data-rua-regua]')).toHaveAttribute('inert', '')
+    // só as fotos perto da tela carregam já; as outras ficam para depois
+    const cargas = await page.locator('[data-filme-foto] img').evaluateAll((ims) => ims.map((im) => (im as HTMLImageElement).loading))
+    expect(cargas.filter((l) => l === 'lazy').length).toBeGreaterThan(fotos.length / 2)
     expect(erros).toEqual([])
   })
 
@@ -96,23 +154,72 @@ test.describe('explorador: do andar às fotos', () => {
     expect(await page.evaluate(() => (window as unknown as { __webgl: number }).__webgl)).toBe(0)
   })
 
-  test('trocar de foto e de cômodo; "Voltar à rua" faz o caminho inverso (foco devolvido a "Entrar no projeto")', async ({ page }) => {
+  test('a seta, a roda, o clique numa foto e o índice andam a faixa; "Voltar à rua" faz o caminho inverso (foco devolvido a "Entrar no projeto")', async ({ page }) => {
     await entraNoBrava(page)
-    const g = galeria(page)
-    // seta para a direita: a próxima foto (dissolve entre as duas <figure>)
-    const antes = await fotoVisivel(page).getAttribute('alt')
+    const i = primeiraDe(INICIAL.id)
+    // seta para a direita: uma foto para a direita, centralizada
     await page.keyboard.press('ArrowRight')
-    await expect.poll(() => fotoVisivel(page).getAttribute('alt')).not.toBe(antes)
+    await expect(filme(page)).toHaveAttribute('data-central', String(i + 1))
+    await faixaParada(page)
+    expect(await foraDoCentro(page, i + 1)).toBeLessThanOrEqual(2)
+    // e para a esquerda, de volta
+    await page.keyboard.press('ArrowLeft')
+    await expect(filme(page)).toHaveAttribute('data-central', String(i))
+    await faixaParada(page)
 
-    // outro cômodo pela aba
-    await g.getByRole('button', { name: 'Lavabo' }).click()
-    await expect(g.getByRole('heading', { level: 3, name: 'Lavabo' })).toBeVisible()
-    await expect(g.getByRole('button', { name: 'Lavabo' })).toHaveAttribute('aria-current', 'true')
-    await expect(g.locator('[data-foto-img][alt^="Lavabo"]')).toHaveCount(1)
+    // a roda (vertical) anda a faixa para a direita, sem rolar a página
+    const y = await page.evaluate(() => scrollY)
+    await page.mouse.move(700, 400)
+    for (let k = 0; k < 4; k++) await page.mouse.wheel(0, 300)
+    await expect.poll(() => central(page)).toBeGreaterThan(i + 1)
+    expect(await page.evaluate(() => scrollY)).toBe(y)
+    await faixaParada(page)
 
-    // "Voltar à rua": o palco volta à frente do prédio (não é um corte), com o card e o foco em "Entrar no projeto"
+    // um clique numa foto à direita do centro a centraliza
+    const alvo = (await central(page)) + 1
+    await page.locator(`[data-filme-foto="${alvo}"]`).click({ position: { x: 20, y: 40 } })
+    await expect(filme(page)).toHaveAttribute('data-central', String(alvo))
+    await faixaParada(page)
+    expect(await foraDoCentro(page, alvo)).toBeLessThanOrEqual(2)
+
+    // o índice: "Suíte casal" leva à primeira foto da suíte e a marca como atual
+    const suite = BRAVA.rooms.find((r) => r.id === 'suite-casal')!
+    await indice(page).getByRole('button', { name: suite.nome, exact: true }).click()
+    await expect(filme(page)).toHaveAttribute('data-central', String(primeiraDe('suite-casal')))
+    await expect(indice(page).getByRole('button', { name: suite.nome, exact: true })).toHaveAttribute('aria-current', 'true')
+    await expect(indice(page).locator('[aria-current]')).toHaveCount(1)
+    await faixaParada(page)
+    expect(await foraDoCentro(page, primeiraDe('suite-casal'))).toBeLessThanOrEqual(2)
+
+    // arrastar para a esquerda anda para a direita
+    const antes = await central(page)
+    await page.mouse.move(1000, 400)
+    await page.mouse.down()
+    await page.mouse.move(800, 400, { steps: 6 })
+    await page.mouse.move(400, 400, { steps: 6 })
+    await page.mouse.up()
+    await expect.poll(() => central(page)).toBeGreaterThan(antes)
+    await faixaParada(page)
+
+    // "Voltar à rua": sai da foto mais central (ela fica por último) e o palco volta à frente do prédio (não é um
+    // corte), com o card e o foco em "Entrar no projeto"
+    const saida = await central(page)
+    await page.evaluate((n) => {
+      const w = window as unknown as { __ultima: string }
+      const fotos = [...document.querySelectorAll<HTMLElement>('[data-filme-foto]')]
+      const le = () => {
+        // a foto mais opaca enquanto a galeria some
+        const vis = fotos.filter((f) => Number(getComputedStyle(f).opacity) > 0.5).map((f) => f.dataset.filmeFoto)
+        if (vis.length === 1) w.__ultima = vis[0]!
+        if (document.querySelector('section[data-rua]')!.getAttribute('data-explorador') !== 'rua' || !w.__ultima) requestAnimationFrame(le)
+      }
+      w.__ultima = ''
+      void n
+      requestAnimationFrame(le)
+    }, saida)
     await card(page).getByRole('button', { name: 'Voltar à rua' }).click()
     await expect(rua(page)).toHaveAttribute('data-explorador-ocupado', 'true')
+    await expect.poll(() => page.evaluate(() => (window as unknown as { __ultima: string }).__ultima)).toBe(String(saida))
     await noEstado(page, 'rua')
     await parado(page, 0)
     await expect(entrarNoBrava(page)).toBeFocused()
@@ -130,27 +237,24 @@ test.describe('explorador: do andar às fotos', () => {
     await expect(entrarNoBrava(page)).toBeFocused()
   })
 
-  test('uma troca de foto que chega depois do Esc não muda a galeria da entrada seguinte', async ({ page }) => {
+  test('a faixa andando no Esc não mexe na entrada seguinte: ela abre de novo no living, centralizado', async ({ page }) => {
     await entraNoBrava(page)
-    // daqui em diante as fotos demoram: a troca pedida fica esperando a imagem
-    await page.route('**/_next/image**', async (r) => {
-      await new Promise((ok) => setTimeout(ok, 6000))
-      await r.continue().catch(() => {})
-    })
-    await page.keyboard.press('ArrowRight')
+    // um gesto longo (a inércia ainda corre) e o Esc logo em seguida
+    await page.mouse.move(700, 400)
+    for (let k = 0; k < 6; k++) await page.mouse.wheel(0, 500)
     await page.keyboard.press('Escape')
     await noEstado(page, 'rua')
     await entrarNoBrava(page).click()
     await noEstado(page, 'galeria')
-    // a troca velha (6 s) já teve tempo de chegar, com a galeria aberta de novo: ela continua na primeira foto
-    await page.waitForTimeout(4500)
-    await expect(galeria(page).getByRole('heading', { level: 3, name: INICIAL.nome })).toBeVisible()
-    await expect(fotoVisivel(page)).toHaveAttribute('alt', new RegExp(`^${INICIAL.nome}, ${BRAVA.nome}(, foto 1 de|$)`))
-    if (INICIAL.fotos.length > 1) await expect(galeria(page)).toContainText(`1 / ${INICIAL.fotos.length}`)
-    // e a galeria não ficou presa na troca velha: a seta ainda anda para a foto seguinte
-    await page.unroute('**/_next/image**')
+    const i = primeiraDe(INICIAL.id)
+    await expect(filme(page)).toHaveAttribute('data-central', String(i))
+    await page.waitForTimeout(600)
+    await expect(filme(page)).toHaveAttribute('data-central', String(i))
+    expect(await foraDoCentro(page, i)).toBeLessThanOrEqual(2)
+    await expect(indice(page).getByRole('button', { name: INICIAL.nome, exact: true })).toHaveAttribute('aria-current', 'true')
+    // e o filme não ficou preso: a seta ainda anda
     await page.keyboard.press('ArrowRight')
-    await expect(galeria(page)).toContainText(`2 / ${INICIAL.fotos.length}`)
+    await expect(filme(page)).toHaveAttribute('data-central', String(i + 1))
   })
 
   test('âncora da nav com o explorador aberto fecha o explorador antes de rolar (Review Focus 3)', async ({ page }) => {
@@ -257,7 +361,8 @@ test.describe('explorador: do andar às fotos', () => {
     await rua(page).locator('[data-rua-alvo]').focus()
     const entrar = entrarNoBrava(page)
     await entrar.dblclick()
-    await entrar.click({ force: true }).catch(() => {})
+    // o card fica inerte assim que a entrada começa: o clique extra só vale se ainda o pegar (sem esperar o teste todo)
+    await entrar.click({ force: true, timeout: 400 }).catch(() => {})
     for (let k = 0; k < 3; k++) await page.keyboard.press('Escape')
     await noEstado(page, 'galeria')
     await expect(rua(page)).toHaveAttribute('data-foco', '0')
@@ -270,16 +375,20 @@ test.describe('explorador: do andar às fotos', () => {
     await page.route(/perto-brava/, (r) => r.abort())
     await entraNoBrava(page)
     await expect(card(page).getByRole('heading', { level: 3, name: BRAVA.nome })).toBeVisible()
-    await expect(galeria(page).getByRole('heading', { level: 3, name: INICIAL.nome })).toBeVisible()
+    await expect(filme(page)).toHaveAttribute('data-central', String(primeiraDe(INICIAL.id)))
   })
 
   test.describe('movimento reduzido', () => {
     test.use({ reducedMotion: 'reduce' })
-    test('só fades: a galeria abre direto, com o card, e o Esc volta à rua', async ({ page }) => {
+    test('só fades e saltos: o filme abre direto no living, a seta salta sem deslizar, e o Esc volta à rua', async ({ page }) => {
       await entraNoBrava(page)
       await expect(page.locator('section[data-rua] canvas').first()).toBeHidden()
-      await expect(galeria(page).getByRole('heading', { level: 3, name: INICIAL.nome })).toBeVisible()
+      const i = primeiraDe(INICIAL.id)
+      await expect(filme(page)).toHaveAttribute('data-central', String(i))
       await expect(card(page).getByRole('heading', { level: 3, name: BRAVA.nome })).toBeVisible()
+      // a seta salta direto para a foto seguinte (no mesmo quadro, sem inércia)
+      await page.keyboard.press('ArrowRight')
+      expect(await foraDoCentro(page, i + 1)).toBeLessThanOrEqual(2)
       await page.keyboard.press('Escape')
       await noEstado(page, 'rua')
       await expect(entrarNoBrava(page)).toBeFocused()
@@ -288,36 +397,23 @@ test.describe('explorador: do andar às fotos', () => {
 
   test.describe('tablet em pé', () => {
     test.use({ viewport: { width: 820, height: 1180 } })
-    test('o card entra por baixo (é uma faixa de ponta a ponta) e nunca passa da borda da tela', async ({ page }) => {
-      await page.goto('/')
-      await expect(rua(page)).toHaveAttribute('data-hover', 'pronto', { timeout: 10_000 })
-      await page.keyboard.press('ArrowRight')
-      await parado(page, 0)
-      // mede a borda direita do card a cada quadro, durante toda a entrada
-      await page.evaluate(() => {
-        const w = window as unknown as { __direita: number }
-        w.__direita = 0
-        const mede = () => {
-          const c = document.querySelector<HTMLElement>('[data-card-projeto]')
-          if (c && getComputedStyle(c).visibility !== 'hidden') w.__direita = Math.max(w.__direita, c.getBoundingClientRect().right)
-          requestAnimationFrame(mede)
-        }
-        requestAnimationFrame(mede)
-      })
-      await rua(page).locator('[data-rua-alvo]').focus()
-      await entrarNoBrava(page).click()
-      await noEstado(page, 'galeria')
-      await page.waitForTimeout(300)
-      const direita = await page.evaluate(() => (window as unknown as { __direita: number }).__direita)
-      expect(direita).toBeGreaterThan(0)
-      expect(direita).toBeLessThanOrEqual(820 + 0.5)
+    test('o filme cabe na largura: nenhuma foto mais larga que a tela, a linha de baixo inteira na tela, sem rolagem horizontal', async ({ page }) => {
+      await entraNoBrava(page)
+      await expect(filme(page)).toHaveAttribute('data-modo', 'filme')
+      const larguras = await page.locator('[data-filme-foto]').evaluateAll((els) => els.map((el) => el.getBoundingClientRect().width))
+      for (const w of larguras) expect(w).toBeLessThanOrEqual(820)
+      const linha = await page.locator('[data-filme-linha]').boundingBox()
+      expect(linha!.x).toBeGreaterThanOrEqual(0)
+      expect(linha!.x + linha!.width).toBeLessThanOrEqual(820 + 0.5)
+      expect(linha!.y + linha!.height).toBeLessThanOrEqual(1180 + 0.5)
+      await expect(card(page).getByRole('button', { name: 'Voltar à rua' })).toBeInViewport()
       expect(await page.evaluate(() => document.documentElement.scrollWidth - window.innerWidth)).toBeLessThanOrEqual(0)
     })
   })
 
   test.describe('celular', () => {
     test.use({ viewport: { width: 390, height: 844 }, hasTouch: true, isMobile: true })
-    test('entra pelo card; a foto e o card do projeto na tela, sem rolagem horizontal; abas', async ({ page }) => {
+    test('entra pelo card; as fotos empilhadas na largura toda, o nome e o índice presos no topo, sem rolagem horizontal', async ({ page }) => {
       await page.goto('/')
       await expect(rua(page)).toHaveAttribute('data-hover', 'pronto', { timeout: 10_000 })
       await page.getByRole('button', { name: 'Próximo prédio' }).tap()
@@ -326,13 +422,38 @@ test.describe('explorador: do andar às fotos', () => {
       await expect(entrarNoBrava(page)).toBeVisible({ timeout: 3_000 })
       await entrarNoBrava(page).tap()
       await noEstado(page, 'galeria')
-      await expect(fotoVisivel(page)).toBeInViewport()
+      await expect(filme(page)).toHaveAttribute('data-modo', 'pilha')
+      // a primeira foto do living na tela, logo abaixo do índice
+      const i = primeiraDe(INICIAL.id)
+      await expect(page.locator(`[data-filme-foto="${i}"]`)).toBeInViewport()
+      await expect(indice(page).getByRole('button', { name: INICIAL.nome, exact: true })).toHaveAttribute('aria-current', 'true')
+      // empilhadas: largura toda, uma embaixo da outra, na proporção natural
+      const caixas = await page.locator('[data-filme-foto]').evaluateAll((els) =>
+        els.slice(0, 6).map((el) => {
+          const r = el.getBoundingClientRect()
+          return { x: r.x, w: r.width, h: r.height, top: r.top, bottom: r.bottom }
+        }),
+      )
+      const fotos = BRAVA.rooms.flatMap((r) => r.fotos)
+      for (const c of caixas) {
+        expect(c.x).toBe(0)
+        expect(c.w).toBe(390)
+      }
+      for (let k = 1; k < caixas.length; k++) expect(caixas[k].top).toBeGreaterThanOrEqual(caixas[k - 1].bottom)
+      expect(fotos.length).toBe(30)
       await expect(card(page).getByRole('heading', { level: 3, name: BRAVA.nome })).toBeInViewport()
       await expect(card(page).getByRole('button', { name: 'Voltar à rua' })).toBeInViewport()
       expect(await page.evaluate(() => document.documentElement.scrollWidth - window.innerWidth)).toBeLessThanOrEqual(0)
       await expect(page.locator('[data-abas] button')).toHaveCount(BRAVA.rooms.length)
+      // o índice leva ao cômodo e o marca
       await page.locator('[data-abas]').getByRole('button', { name: 'Lavabo' }).tap()
-      await expect(galeria(page).getByRole('heading', { level: 3, name: 'Lavabo' })).toBeVisible()
+      await expect(page.locator(`[data-filme-foto="${primeiraDe('lavabo')}"]`)).toBeInViewport()
+      await expect(indice(page).getByRole('button', { name: 'Lavabo', exact: true })).toHaveAttribute('aria-current', 'true')
+      // o nome e o índice continuam presos no topo
+      await expect(card(page).getByRole('heading', { level: 3, name: BRAVA.nome })).toBeInViewport()
+      expect(await page.evaluate(() => document.documentElement.scrollWidth - window.innerWidth)).toBeLessThanOrEqual(0)
+      await card(page).getByRole('button', { name: 'Voltar à rua' }).tap()
+      await noEstado(page, 'rua')
     })
   })
 })

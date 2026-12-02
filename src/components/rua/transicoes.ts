@@ -6,14 +6,15 @@
 //      (a versão acesa recortada por ele); o resto escurece, um contorno fino marca a varanda, e a imagem de perto
 //      dissolve no mesmo lugar (alinhada a ela);
 //   2. a imagem de perto (ou a frente, sem ela) aproxima mais um pouco e desfoca (um desfoque estático, pré-assado;
-//      nada de animar `filter`), e a primeira foto do cômodo inicial dissolve por cima; o card entra ao lado.
-// Voltar à rua faz o caminho inverso até a frente. Próximo projeto: volta à frente e entra no próximo andar com
+//      nada de animar `filter`), e a primeira foto do cômodo inicial dissolve por cima, já no lugar dela no filme de
+//      fotos (Filme.tsx, Review Focus 3: nada salta); as outras fotos, o texto e a linha de baixo chegam depois.
+// Voltar à rua faz o caminho inverso, a partir da foto mais central do filme, até a frente. Próximo projeto: volta à frente e entra no próximo andar com
 // projeto (no mesmo prédio, direto; em outro prédio, depois de andar pela rua até ele).
 // Movimento reduzido (ou dados incompletos): só fades.
 import { gsap } from 'gsap'
-import { getImageProps } from 'next/image'
 import type { RoomId } from '@/content/projetos'
-import type { ItemRua, FotoRua, ProjetoRua } from './itens'
+import type { FilmeApi } from '@/components/project/FilmeProjeto'
+import type { ItemRua, ProjetoRua } from './itens'
 import type { Motor } from './motor'
 import { alinhaGeral, clamp, cobre, frenteNaGeral, interpola, retNaTela, type Quadro, type Ret, type Vista } from './palco'
 import { retNaGeral } from './hover'
@@ -157,14 +158,13 @@ export type ExploradorVisivel = {
   ocupado: boolean
   /** o projeto aberto (índice em entradasDaRua) */
   projeto: number | null
-  /** cômodo e foto na galeria */
-  comodo: RoomId | null
-  foto: number
 }
 
 export type ExploradorRefs = {
   raiz: HTMLElement
   galeria: HTMLElement
+  /** o filme de fotos do projeto (Filme.tsx), quando montado */
+  filme: () => FilmeApi | null
 }
 
 type Opcoes = {
@@ -186,8 +186,6 @@ const DESFOCA_FACHADA = 0.35 // s: a fachada em volta da imagem de perto passa p
 // versão inteira só entra quando as bordas já estão fora (nunca uma quina dura na tela)
 const SOBRA_FINAL = 1.03
 const MOVEL = '(max-width: 760px)'
-// tela em pé (o tablet em retrato também): o card é uma faixa de ponta a ponta embaixo da foto (explorador.module.css)
-const EM_PE = '(max-aspect-ratio: 1/1)'
 
 const espera = (ms: number) => new Promise<void>((r) => setTimeout(r, ms))
 const tl = (t: gsap.core.Timeline) => t.then() as Promise<unknown>
@@ -261,9 +259,6 @@ export function criaExplorador(refs: ExploradorRefs, op: Opcoes) {
   const { galeria: camGaleria } = refs
   const mqMovel = matchMedia(MOVEL)
   const movel = () => mqMovel.matches
-  const mqEmPe = matchMedia(EM_PE)
-  /** o card entra por baixo (faixa embaixo da foto: celular e qualquer tela em pé) em vez de pela direita */
-  const cardEmbaixo = () => movel() || mqEmPe.matches
   const pintura = motor.pintor.canvas
   const ctx = motor.pintor.ctx
   const entradas = entradasDaRua(itens)
@@ -274,17 +269,12 @@ export function criaExplorador(refs: ExploradorRefs, op: Opcoes) {
   const predioDe = (k: number) => entradas[k].predio
 
   const q = <T extends Element = HTMLElement>(raiz: Element, sel: string) => raiz.querySelector<T>(sel)!
-  const card = q(camGaleria, '[data-card-projeto]')
   const titulo = q(camGaleria, '[data-card-titulo]')
-  const fotos = [...camGaleria.querySelectorAll<HTMLElement>('[data-foto]')]
-  const legenda = q(camGaleria, '[data-legenda]')
-  const abas = q(camGaleria, '[data-abas]')
+  const filme = () => refs.filme()
   const uiRua = () => [...refs.raiz.querySelectorAll<HTMLElement>('[data-rua-regua]')]
 
   let st: ExploradorEstado = EXPLORADOR_INICIAL
   let projeto: number | null = null
-  let comodo: RoomId | null = null
-  let foto = 0
   let vivo = true
   let tlAtual: gsap.core.Timeline[] = []
   const ctl = new AbortController()
@@ -297,8 +287,6 @@ export function criaExplorador(refs: ExploradorRefs, op: Opcoes) {
       estado: st.estado,
       ocupado: st.ocupado,
       projeto,
-      comodo,
-      foto,
     })
   }
   const vp = () => motor.vp()
@@ -597,21 +585,19 @@ export function criaExplorador(refs: ExploradorRefs, op: Opcoes) {
     return quadroJanelaSemPerto(f.janela, vp(), movel() ? 0.92 : 0.72)
   }
 
-  // ---------- card e legenda ----------
-  // ao lado da foto o card entra pela direita; embaixo dela (celular, tela em pé), de baixo: nunca passa da tela
-  function entradaCard() {
-    const t = gsap.timeline()
-    const embaixo = cardEmbaixo()
-    t.fromTo(
-      card,
-      { autoAlpha: 0, x: embaixo ? 0 : 56, y: embaixo ? 24 : 0 },
-      { autoAlpha: 1, x: 0, y: 0, duration: 0.55, ease: 'power3.out' },
-      0,
-    )
-    return t
+  // ---------- o filme em volta da foto da entrada ----------
+  /** as outras fotos, a lâmina do texto e a linha de baixo: chegam depois da foto da entrada, e saem antes dela */
+  const restoDe = (el: HTMLElement | null) => filme()?.resto(el) ?? []
+  /** a foto de uma <figure> do filme pronta para o dissolve (ela fica com loading="eager"); não segura além de ESPERA_FOTO */
+  async function fotoPronta(el: HTMLElement | null) {
+    if (!el) return
+    // as fotos entram no DOM no render que abriu o explorador ("Ver na rua" chega sem a rua ter parado no prédio)
+    for (let n = 0; n < 30 && !el.querySelector('img'); n++) await espera(16)
+    const img = el.querySelector('img')
+    if (!img) return
+    img.loading = 'eager'
+    await Promise.race([img.decode().catch(() => {}), espera(ESPERA_FOTO)])
   }
-  const saidaCard = () =>
-    gsap.timeline().to(card, { autoAlpha: 0, x: cardEmbaixo() ? 0 : 32, duration: 0.3, ease: 'power2.in' }, 0)
 
   // ---------- história e âncoras (Review Focus 3) ----------
   let empurrado = false
@@ -750,21 +736,23 @@ export function criaExplorador(refs: ExploradorRefs, op: Opcoes) {
     const i = predioDe(k)
     zeraTroca()
     projeto = k
-    comodo = null
-    foto = 0
     notifica()
     motor.abreExplorador()
     empurra()
     const pPerto = carregaPerto(k)
-    gsap.set([card, legenda, abas], { autoAlpha: 0 })
     // a régua sai; o título e a dica já estão escondidos na frente
     gsap.to(uiRua(), { autoAlpha: 0, duration: 0.25, ease: 'power2.out' })
-    await espera(0) // o React aplica o estado (o card e as abas do projeto certo) antes de medir
+    await espera(0) // o React aplica o estado (o filme do projeto certo, com as fotos no DOM) antes de medir
     if (!vale(g)) return abandona(g)
-    // a primeira foto do cômodo inicial já começa a chegar, durante o zoom
-    fotoAtual = 0
-    const pFoto = abreFoto(comodoInicial(), 0, g)
-    const el = fotos[fotoAtual]
+    await filme()?.pronto()
+    if (!vale(g)) return abandona(g)
+    // o filme parado na primeira foto do cômodo inicial, já no lugar dela: é nela que a entrada dissolve. A foto já
+    // começa a chegar, durante o zoom; o resto do filme fica escondido até ela aparecer
+    const el = filme()?.poeNoComodo(comodoInicial()) ?? null
+    const resto = restoDe(el)
+    const pFoto = fotoPronta(el)
+    gsap.set(resto, { autoAlpha: 0, y: 0 })
+    if (el) gsap.set(el, { autoAlpha: 1, scale: 1 })
 
     // sem a frente (dados incompletos), a entrada é o fade no lugar, como no movimento reduzido
     const ac = reduzido ? null : await acesaDe(k)
@@ -773,8 +761,7 @@ export function criaExplorador(refs: ExploradorRefs, op: Opcoes) {
     if (reduzido || !f) {
       await pFoto
       if (!vale(g)) return abandona(g)
-      gsap.set([card, legenda, abas], { autoAlpha: 1 })
-      gsap.set(el, { scale: 1 })
+      gsap.set(resto, { autoAlpha: 1 })
       await tl(registra(gsap.timeline().to(camGaleria, { autoAlpha: 1, duration: 0.45, ease: 'power1.inOut' })))
       if (!vale(g)) return abandona(g)
       motor.poeFrente(i, 0)
@@ -819,22 +806,24 @@ export function criaExplorador(refs: ExploradorRefs, op: Opcoes) {
     await tl(t1)
     if (!vale(g)) return abandona(g)
 
-    // a foto não segura a entrada além de ESPERA_FOTO (poeFoto): aparece quando chegar
+    // a foto não segura a entrada além de ESPERA_FOTO (fotoPronta): aparece quando chegar
     await pFoto
     if (!vale(g)) return abandona(g)
 
-    // 2. o mergulho: a imagem de perto aproxima mais um pouco e desfoca; a foto dissolve por cima (a galeria fica
-    //    acima da pintura até cobri-la), a legenda e as abas sobem e o card entra
+    // 2. o mergulho: a imagem de perto aproxima mais um pouco e desfoca; a foto dissolve por cima, já no lugar dela
+    //    no filme (a galeria fica acima da pintura até cobri-la); depois chegam as outras fotos, o texto e a linha
     camGaleria.style.zIndex = '8'
-    gsap.set(el, { scale: 1.08, transformOrigin: '50% 50%' })
+    const linha = resto.filter((x) => x.hasAttribute('data-filme-linha'))
+    const outras = resto.filter((x) => !x.hasAttribute('data-filme-linha'))
+    if (el) gsap.set(el, { scale: 1.04, transformOrigin: '50% 50%' })
     const t2 = registra(gsap.timeline())
     t2.to(z, { k: MERGULHO, duration: 1.0, ease: 'power2.in' }, 0)
       .to(z, { borra: 1, duration: 0.6, ease: 'power2.in' }, 0.1)
       .to(camGaleria, { autoAlpha: 1, duration: 0.55, ease: 'power1.inOut' }, 0.45)
-      .to(el, { scale: 1, duration: 1.2, ease: 'power3.out' }, 0.45)
-      .fromTo([legenda, abas], { autoAlpha: 0, y: 14 }, { autoAlpha: 1, y: 0, duration: 0.7, stagger: 0.08, ease: 'power3.out' }, 0.9)
-      .add(entradaCard(), 1.0)
-      .call(
+      .to(outras, { autoAlpha: 1, duration: 0.7, ease: 'power1.inOut' }, 0.95)
+      .fromTo(linha, { autoAlpha: 0, y: 14 }, { autoAlpha: 1, y: 0, duration: 0.7, ease: 'power3.out' }, 1.0)
+    if (el) t2.to(el, { scale: 1, duration: 1.2, ease: 'power3.out' }, 0.45)
+    t2.call(
         () => {
           // a galeria cobre a tela: a pintura sai de baixo dela (e os canvases fora da tela são soltos)
           pintaNoRelogio(null)
@@ -855,6 +844,9 @@ export function criaExplorador(refs: ExploradorRefs, op: Opcoes) {
     const g = geracao
     zeraTroca()
     const i = predioDe(k)
+    // a volta sai da foto mais central do filme (parado aqui: a inércia não a troca no meio da saída)
+    const el = filme()?.fotoCentral() ?? null
+    const resto = restoDe(el)
     const ac = reduzido ? null : await acesaDe(k)
     if (!vale(g)) return abandona(g)
     const f = fonteDe(k, ac)
@@ -872,7 +864,6 @@ export function criaExplorador(refs: ExploradorRefs, op: Opcoes) {
       )
       return
     }
-    const el = fotos[fotoAtual]
     const q1 = quadroFinal(f, pt)
     // o caminho inverso: a pintura volta por baixo da galeria, no ponto em que a entrada a deixou
     // a mesma troca da entrada, ao contrário: a fachada só volta nítida quando o recuo a traz ao limite de ampliação
@@ -894,13 +885,12 @@ export function criaExplorador(refs: ExploradorRefs, op: Opcoes) {
     motor.pintor.mostra(true)
     pintaNoRelogio(pinta)
 
-    // 1. a foto dissolve, recuando, sobre a imagem de perto desfocada; 2. ela fica nítida e volta ao enquadramento
-    //    da varanda; 3. a fachada recua até o repouso
+    // 1. o resto do filme sai e a foto central dissolve, aproximando, sobre a imagem de perto desfocada; 2. ela fica
+    //    nítida e volta ao enquadramento da varanda; 3. a fachada recua até o repouso
     const t = registra(gsap.timeline())
-    t.add(saidaCard(), 0)
-      .to([legenda, abas], { autoAlpha: 0, duration: 0.25 }, 0)
-      .to(el, { scale: 1.06, duration: 0.7, ease: 'power2.in' }, 0.1)
-      .to(camGaleria, { autoAlpha: 0, duration: 0.5, ease: 'power1.inOut' }, 0.25)
+    t.to(resto, { autoAlpha: 0, duration: 0.3, ease: 'power1.in' }, 0)
+    if (el) t.to(el, { scale: 1.06, transformOrigin: '50% 50%', duration: 0.7, ease: 'power2.in' }, 0.1)
+    t.to(camGaleria, { autoAlpha: 0, duration: 0.5, ease: 'power1.inOut' }, 0.25)
       .to(z, { k: 1, duration: 0.9, ease: 'power2.out' }, 0.3)
       .to(z, { borra: 0, duration: 0.45, ease: 'power2.out' }, 0.4)
       .call(
@@ -919,7 +909,7 @@ export function criaExplorador(refs: ExploradorRefs, op: Opcoes) {
     await tl(t)
     if (!vale(g)) return abandona(g)
     pintaNoRelogio(null)
-    gsap.set(el, { scale: 1 })
+    if (el) gsap.set(el, { scale: 1 })
     // de volta à rua: os canvases fora da tela são soltos (a próxima entrada os refaz)
     liberaCanvases()
   }
@@ -934,7 +924,6 @@ export function criaExplorador(refs: ExploradorRefs, op: Opcoes) {
     if (!vale(g)) return abandona(g)
     motor.fechaExplorador()
     projeto = null
-    comodo = null
     if (comCard) {
       motor.mostraCard(k)
       // o foco volta a "Entrar no projeto" (no fim da transição, em depois())
@@ -962,134 +951,16 @@ export function criaExplorador(refs: ExploradorRefs, op: Opcoes) {
   const projetoAtual = () => projetoDe(projeto!)
   /** a galeria abre no cômodo que a imagem de perto mostra, na primeira foto */
   const comodoInicial = (): RoomId => projetoAtual().comodoInicial
-  const fotosDe = (c: RoomId): FotoRua[] => projetoAtual().comodos.find((x) => x.id === c)?.fotos ?? []
-  let fotoAtual = 0 // qual dos dois <figure> está visível
-  let trocando = false
-
-  function poeFoto(el: HTMLElement, f: FotoRua, alt: string) {
-    const img = el.querySelector<HTMLImageElement>('[data-foto-img]')!
-    const fundo = el.querySelector<HTMLElement>('[data-foto-fundo]')!
-    const { props } = getImageProps({
-      src: f.src,
-      width: f.width,
-      height: f.height,
-      alt,
-      sizes: '100vw',
-      quality: 75,
-    })
-    const retrato = f.height > f.width
-    el.toggleAttribute('data-retrato', retrato)
-    img.alt = alt
-    img.sizes = props.sizes ?? '100vw'
-    img.srcset = props.srcSet ?? ''
-    img.src = props.src
-    // o fundo desfocado só precisa de uma versão pequena da foto
-    if (retrato) {
-      const peq = getImageProps({
-        src: f.src,
-        width: 640,
-        height: Math.round((640 * f.height) / f.width),
-        alt: '',
-        quality: 75,
-      }).props
-      fundo.style.backgroundImage = `url("${peq.src}")`
-    } else fundo.style.backgroundImage = ''
-    // a transição não espera a rede além disso: a foto aparece quando chegar (otimizador frio, rede lenta)
-    return Promise.race([img.decode().catch(() => {}), espera(ESPERA_FOTO)])
-  }
-  const altDe = (c: RoomId, n: number) => {
-    const nome = projetoAtual().comodos.find((x) => x.id === c)?.nome ?? ''
-    const tot = fotosDe(c).length
-    return `${nome}, ${projetoAtual().nome}${tot > 1 ? `, foto ${n + 1} de ${tot}` : ''}`
-  }
-
-  /** a foto `n` do cômodo `c` no <figure> visível, sem animação (a entrada é que a dissolve) */
-  async function abreFoto(c: RoomId, n: number, g: number) {
-    const el = fotos[fotoAtual]
-    await poeFoto(el, fotosDe(c)[n], altDe(c, n))
-    if (!vale(g)) return
-    gsap.set(el, { autoAlpha: 1, scale: 1, zIndex: 2 })
-    gsap.set(fotos[1 - fotoAtual], { autoAlpha: 0, zIndex: 1 })
-    comodo = c
-    foto = n
-    notifica()
-    // as outras fotos do cômodo já começam a chegar
-    for (const f of fotosDe(c)) {
-      const { props } = getImageProps({
-        src: f.src,
-        width: f.width,
-        height: f.height,
-        alt: '',
-        sizes: '100vw',
-        quality: 75,
-      })
-      const im = new Image()
-      im.sizes = props.sizes ?? '100vw'
-      im.srcset = props.srcSet ?? ''
-      im.src = props.src
-    }
-  }
-
-  /** troca de foto (ou de cômodo) por dissolve, as duas <figure> se alternando */
-  let pendente: { c: RoomId; n: number } | null = null
   /**
-   * Toda transição (entrar, voltar, fechar) começa sem troca de foto em curso: a troca que estava esperando a foto
-   * sai pela geração (vale(g)) e não pode deixar `trocando` preso, senão as setas e as abas param nas visitas
-   * seguintes à galeria.
+   * Toda transição (entrar, voltar, fechar) começa com o filme quieto: a inércia de um gesto não pode trocar a foto
+   * central no meio da saída nem mexer na faixa de uma entrada nova.
    */
   function zeraTroca() {
-    trocando = false
-    pendente = null
-  }
-  async function trocaFoto(c: RoomId, n: number) {
-    if (st.estado !== 'galeria' || st.ocupado) return
-    // no meio de um dissolve, fica só o último pedido (sem fila): ele roda quando o atual termina
-    if (trocando) {
-      pendente = { c, n }
-      return
-    }
-    if (c === comodo && n === foto) return
-    // a geração da galeria: um Esc (ou um fechamento) durante a espera da foto invalida a troca, que então não
-    // mexe em nada (nem na galeria de uma entrada nova)
-    const g = geracao
-    trocando = true
-    try {
-      const prox = fotos[1 - fotoAtual]
-      const ant = fotos[fotoAtual]
-      await poeFoto(prox, fotosDe(c)[n], altDe(c, n))
-      if (!vale(g) || st.estado !== 'galeria' || st.ocupado) return
-      fotoAtual = 1 - fotoAtual
-      comodo = c
-      foto = n
-      notifica()
-      gsap.set(prox, { zIndex: 2 })
-      gsap.set(ant, { zIndex: 1 })
-      const t = registra(gsap.timeline())
-      if (reduzido) t.fromTo(prox, { autoAlpha: 0 }, { autoAlpha: 1, duration: 0.3 })
-      else t.fromTo(prox, { autoAlpha: 0, scale: 1.04 }, { autoAlpha: 1, scale: 1, duration: 0.8, ease: 'power2.out' })
-      await tl(t)
-      if (!vale(g)) return
-      gsap.set(ant, { autoAlpha: 0 })
-    } finally {
-      if (g === geracao) trocando = false
-    }
-    const p = pendente
-    pendente = null
-    if (p && vale(g)) void trocaFoto(p.c, p.n)
+    filme()?.para()
   }
   function passo(d: 1 | -1) {
-    if (!comodo) return
-    const cs = projetoAtual().comodos
-    let ci = cs.findIndex((x) => x.id === comodo)
-    let n = foto + d
-    if (n >= cs[ci].fotos.length) {
-      ci = (ci + 1) % cs.length
-      n = 0
-    } else if (n < 0) {
-      ci = (ci - 1 + cs.length) % cs.length
-      n = cs[ci].fotos.length - 1
-    }
-    void trocaFoto(cs[ci].id, n)
+    if (st.estado !== 'galeria' || st.ocupado) return
+    filme()?.passo(d)
   }
 
   /** volta à rua sem animação (âncora da nav, voltar do navegador no meio de uma transição) */
@@ -1102,14 +973,15 @@ export function criaExplorador(refs: ExploradorRefs, op: Opcoes) {
     camGaleria.style.zIndex = ''
     // a caminhada do "Próximo projeto" termina já (a âncora repassada não pode encontrar a página travada)
     motor.terminaPasso()
-    gsap.killTweensOf([camGaleria, card, legenda, abas, pintura, ...fotos, ...uiRua()])
+    const doFilme = restoDe(null)
+    gsap.killTweensOf([camGaleria, pintura, ...doFilme, ...uiRua()])
+    gsap.set(doFilme, { autoAlpha: 1, scale: 1, y: 0 })
     gsap.set(camGaleria, { autoAlpha: 0 })
     gsap.set(uiRua(), { autoAlpha: 1 })
     gsap.set(pintura, { opacity: 1 })
     const tinha = projeto !== null || st.estado !== 'rua' || st.ocupado
     st = EXPLORADOR_INICIAL
     projeto = null
-    comodo = null
     zeraTroca()
     liberaCanvases()
     if (tinha) motor.fechaExplorador()
@@ -1145,7 +1017,6 @@ export function criaExplorador(refs: ExploradorRefs, op: Opcoes) {
     },
     voltar: () => void executa({ tipo: 'voltar' }),
     proximo: () => void executa({ tipo: 'proximo' }),
-    trocaComodo: (c: RoomId) => void trocaFoto(c, 0),
     passo,
     /** as imagens de perto dos projetos do prédio i já podem vir (o prédio parou na tela) */
     prepara: (i: number) => entradas.forEach((e, k) => e.predio === i && void carregaPerto(k)),
@@ -1158,7 +1029,7 @@ export function criaExplorador(refs: ExploradorRefs, op: Opcoes) {
       ctl.abort()
       for (const t of tlAtual) t.kill()
       pintaNoRelogio(null)
-      gsap.killTweensOf([camGaleria, card, legenda, abas, ...fotos])
+      gsap.killTweensOf([camGaleria, ...restoDe(null)])
     },
   }
 }

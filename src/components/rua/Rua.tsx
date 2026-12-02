@@ -6,8 +6,8 @@ import { criaMotor, type LenisMin, type Motor, type MotorVisivel } from './motor
 import type { GeralRua, ItemRua, ProjetoRua } from './itens'
 import { criaExplorador, type Explorador, type ExploradorVisivel } from './transicoes'
 import { entradasDaRua, proximaEntrada } from './passeio'
-import { Projeto } from './Projeto'
 import { Galeria } from './Galeria'
+import type { FilmeApi } from '@/components/project/FilmeProjeto'
 import s from './rua.module.css'
 
 type Props = {
@@ -49,7 +49,10 @@ export function Rua({ itens, geral, onEntrar }: Props) {
   const motor = useRef<Motor | null>(null)
   const explorador = useRef<Explorador | null>(null)
   const camGaleria = useRef<HTMLDivElement>(null)
-  const [exp, setExp] = useState<ExploradorVisivel>({ estado: 'rua', ocupado: false, projeto: null, comodo: null, foto: 0 })
+  const filme = useRef<FilmeApi | null>(null)
+  const [exp, setExp] = useState<ExploradorVisivel>({ estado: 'rua', ocupado: false, projeto: null })
+  // as fotos do filme só entram no DOM quando a rua para num prédio com projeto (a home não baixa as fotos à toa)
+  const [carregar, setCarregar] = useState(false)
 
   const lenis = useLenis()
   const lenisRef = useRef<LenisMin | undefined>(undefined)
@@ -91,9 +94,13 @@ export function Rua({ itens, geral, onEntrar }: Props) {
         aoMudar: (v) => {
           setVis(v)
           // o prédio parou na tela: as imagens de perto dos projetos dele já podem vir
-          if (v.foco !== null && !v.animando) explorador.current?.prepara(v.foco)
+          if (v.foco !== null && !v.animando) {
+            explorador.current?.prepara(v.foco)
+            setCarregar(true)
+          }
         },
         aoEntrar: (k) => {
+          setCarregar(true)
           const slug = projetoDaRua(k).slug
           raiz.current?.dispatchEvent(new CustomEvent('rua:entrar', { detail: { projeto: slug }, bubbles: true }))
           entrarRef.current?.(slug)
@@ -102,7 +109,7 @@ export function Rua({ itens, geral, onEntrar }: Props) {
       },
     )
     motor.current = m
-    const ex = criaExplorador({ raiz: raiz.current!, galeria: camGaleria.current! }, { motor: m, itens, reduzido, aoMudar: setExp })
+    const ex = criaExplorador({ raiz: raiz.current!, galeria: camGaleria.current!, filme: () => filme.current }, { motor: m, itens, reduzido, aoMudar: setExp })
     explorador.current = ex
     return () => {
       ex.destroi()
@@ -297,21 +304,15 @@ export function Rua({ itens, geral, onEntrar }: Props) {
 
         <Galeria
           projeto={pjAberto}
+          numero={pjAberto ? andar(pjAberto) : ''}
+          temProximo={temProximo}
           ativo={exp.estado === 'galeria' && !exp.ocupado}
-          comodo={exp.comodo}
-          foto={exp.foto}
+          carregar={carregar || aberto}
           camadaRef={camGaleria}
-          onComodo={(c) => explorador.current?.trocaComodo(c)}
-          onPasso={(d) => explorador.current?.passo(d)}
-        >
-          <Projeto
-            projeto={pjAberto}
-            numero={pjAberto ? andar(pjAberto) : ''}
-            temProximo={temProximo}
-            onProximo={() => explorador.current?.proximo()}
-            onRua={() => explorador.current?.voltar()}
-          />
-        </Galeria>
+          filmeRef={filme}
+          onProximo={() => explorador.current?.proximo()}
+          onRua={() => explorador.current?.voltar()}
+        />
       </div>
 
       <div className="sr-only">
