@@ -119,7 +119,7 @@ test.describe('cena 6 · perguntas', () => {
 })
 
 test.describe('cena 7 · convite e rodapé', () => {
-  test('o convite se recolhe numa moldura enquanto o rodapé sobe; formulário, Instagram e "Voltar ao topo"', async ({ page }) => {
+  test('o convite se recolhe numa moldura enquanto o rodapé sobe; formulário e Instagram; sem "Voltar ao topo"', async ({ page }) => {
     await page.goto('/')
     const H = await page.evaluate(() => innerHeight)
     const rod = await topoDe(page, 'footer')
@@ -147,17 +147,15 @@ test.describe('cena 7 · convite e rodapé', () => {
     await expect(contato.locator('h2')).toHaveText('Conte um pouco da sua casa')
     await expect.poll(() => contato.locator('h2').evaluate((el) => getComputedStyle(el).opacity), { timeout: 5_000 }).toBe('1')
 
-    // "Voltar ao topo" volta ao começo
-    await rola(page, await page.evaluate(() => document.documentElement.scrollHeight))
-    await page.getByRole('link', { name: 'Voltar ao topo' }).click()
-    await expect.poll(() => page.evaluate(() => scrollY), { timeout: 5_000 }).toBeLessThan(5)
+    // "Voltar ao topo" saiu do rodapé (spec 2026-12-01, os vícios a remover)
+    await expect(page.getByRole('link', { name: 'Voltar ao topo' })).toHaveCount(0)
   })
 
   test('fora da home o rodapé não sobe por baixo de nada (a home guardada pelo Next não conta)', async ({ page }) => {
     await page.goto('/')
     expect(await page.locator('footer').evaluate((el) => getComputedStyle(el).marginTop)).not.toBe('0px')
-    await page.locator('footer a[href="/projetos/apartamento-pedra"]').click()
-    await expect(page).toHaveURL(/projetos\/apartamento-pedra/)
+    await page.locator('footer a[href="/projetos/apartamento-brava"]').click()
+    await expect(page).toHaveURL(/projetos\/apartamento-brava/)
     await expect.poll(() => page.locator('footer').evaluate((el) => getComputedStyle(el).marginTop)).toBe('0px')
     await expect(page.locator('footer #contato form')).toHaveCount(1)
     expect(await page.locator('[data-rodape-corpo]').evaluate((el) => getComputedStyle(el).opacity)).toBe('1')
@@ -193,7 +191,7 @@ for (const vp of [
     // o texto do estúdio entrou (parágrafo como bloco no celular: sem divisão em linhas)
     await expect.poll(() => page.locator('#estudio p[data-entrada="p"]').first().evaluate((el) => getComputedStyle(el).opacity)).toBe('1')
     await expect(page.locator('#estudio .rv-linha')).toHaveCount(0)
-    await expect(page.getByRole('link', { name: 'Voltar ao topo' })).toBeVisible()
+    await expect(page.locator('footer').getByText('Imagens meramente ilustrativas')).toBeVisible()
     await ctx.close()
   })
 }

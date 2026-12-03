@@ -45,7 +45,6 @@ const MARCO_TRILHO = 'left 78%'
 /** altura da barriga da onda, em fração da faixa da linha */
 const ONDA = 0.3
 
-const dois = (n: number) => String(n).padStart(2, '0')
 
 /**
  * O trilho do processo. Computador (com movimento): a área fica presa e a faixa anda para a esquerda em scrub
@@ -316,7 +315,7 @@ export function ProcessoTrilho({ intro, etapas }: { intro: string; etapas: Etapa
                     </span>
                     <div className={s.texto}>
                       <p className={s.num} data-entrada="bloco" aria-hidden="true">
-                        Etapa {dois(i + 1)}
+                        Etapa {i + 1}
                       </p>
                       <h3 className={s.etapaTitulo} data-entrada="h">
                         {e.titulo}

@@ -26,7 +26,7 @@ export const metadata: Metadata = {
 export default function Home() {
   return (
     <main>
-      {/* 01 · A rua: o explorador (a maquete vive dentro dele); abaixo, a página clara em cenas */}
+      {/* 01 · A rua: o explorador (as fotos dos projetos vivem dentro dele); abaixo, a página clara em cenas */}
       <Rua itens={itensDaRua()} geral={geralDaRua()} />
       {/* a volta do explorador refaz as medidas de todas as cenas presas (uma vez, para a página toda) */}
       <RefreshNaVoltaDaRua />
@@ -36,7 +36,7 @@ export default function Home() {
       <Principios />
       {/* cena 3 · o processo num trilho, com a linha do tempo */}
       <Processo />
-      {/* cena 4 · os ambientes do Apartamento Pedra em abas; o estúdio sobe por cima em arco */}
+      {/* cena 4 · os ambientes do Apartamento Brava em abas; o estúdio sobe por cima em arco */}
       <Ambientes />
       {/* cena 5 · o estúdio: duas janelas que se fundem e crescem até a foto tomar a tela, e "Amene" */}
       <Estudio />

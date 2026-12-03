@@ -5,38 +5,49 @@
  * O relógio segura no começo da fase seguinte até a vista geral da rua e as fontes chegarem (introClock).
  *
  *  full    → primeira visita da sessão: carregador, a rua escurecida aparece, as letras A·M·E·N·E caem
- *            sobre ela e se juntam no logo, o clarão revela a rua.
- *  short   → visitas seguintes na mesma sessão: carregador (curto, a imagem já está em cache), logo e clarão.
- *  reduced → prefers-reduced-motion: carregador, logo com fade sobre a rua escurecida, fade de saída.
+ *            sobre ela e se juntam no logo; o logo voa até o da barra do topo enquanto a rua sai do escuro (`voo`).
+ *  short   → visitas seguintes na mesma sessão: carregador (curto, a imagem já está em cache), logo e um voo mais
+ *            rápido.
+ *  reduced → prefers-reduced-motion: carregador, logo com fade sobre a rua escurecida, fade de saída (sem voo).
  *
  * Tempos em segundos desde o início da abertura, sem contar a espera do carregador.
  */
 
-export type IntroPhase = 'black' | 'letters' | 'logo' | 'flash' | 'done'
+export type IntroPhase = 'black' | 'letters' | 'logo' | 'voo' | 'done'
 export type IntroMode = 'full' | 'short' | 'reduced'
 export type IntroEvent = { type: 'tick'; t: number; mode: IntroMode } | { type: 'skip' }
 
-export const PHASE_ORDER: readonly IntroPhase[] = ['black', 'letters', 'logo', 'flash', 'done']
+export const PHASE_ORDER: readonly IntroPhase[] = ['black', 'letters', 'logo', 'voo', 'done']
 
 const TIMELINES: Record<IntroMode, ReadonlyArray<{ phase: IntroPhase; at: number }>> = {
   full: [
     { phase: 'black', at: 0 },
     { phase: 'letters', at: 0.6 },
     { phase: 'logo', at: 4.0 },
-    { phase: 'flash', at: 5.4 },
-    { phase: 'done', at: 6.0 },
+    { phase: 'voo', at: 5.6 },
+    { phase: 'done', at: 6.7 },
   ],
   short: [
     { phase: 'black', at: 0 },
     { phase: 'logo', at: 0.2 },
-    { phase: 'flash', at: 1.0 },
-    { phase: 'done', at: 1.5 },
+    { phase: 'voo', at: 1.1 },
+    { phase: 'done', at: 1.85 },
   ],
   reduced: [
     { phase: 'black', at: 0 },
     { phase: 'logo', at: 0.2 },
     { phase: 'done', at: 1.4 },
   ],
+}
+
+/**
+ * O voo do logo (fases `voo` → `done`): de onde até onde, em segundos da linha do tempo; `null` no modo sem voo.
+ * O pouso é o próprio `done`: o logo chega, o do topo aparece e a camada sai no mesmo quadro.
+ */
+export function vooWindow(mode: IntroMode): { from: number; to: number } | null {
+  const from = phaseStart(mode, 'voo')
+  const to = phaseStart(mode, 'done')
+  return from === undefined || to === undefined ? null : { from, to }
 }
 
 /** Atraso entre o fim do carregador e a primeira letra (a rua escurecida aparece antes). */

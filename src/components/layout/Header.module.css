@@ -1,239 +1,253 @@
-/* As pílulas do Arbo (nav.css): vidro claro sobre a página, vidro escuro sobre a rua. */
+/* A barra do topo: uma faixa única de ponta a ponta, sem caixa e sem vidro.
+   Sobre a página: tinta sobre o papel, com um fio de 1 px embaixo quando a página rolou.
+   Sobre a rua (noite): texto claro, fundo transparente. */
 
 .header {
   position: fixed;
-  inset: 12px 0 auto;
+  inset: 0 0 auto;
   z-index: 50;
+  /* a mesma medida das âncoras (scroll-padding) e das cenas que descontam a barra (globals.css) */
+  height: var(--header-h);
   display: flex;
   align-items: center;
   justify-content: space-between;
-  gap: 16px;
-  padding: 0 clamp(16px, 3.2vw, 48px);
-  /* o vão entre as pílulas deixa a rua livre: o hover nas construções passa por ele */
+  gap: 24px;
+  padding: 0 var(--lado);
+  color: var(--tinta);
+  background-color: var(--papel);
+  font-family: var(--ff-texto);
+  transition:
+    background-color var(--dur-curta) var(--curva-out),
+    color var(--dur-curta) var(--curva-out);
+}
+
+/* o fio de baixo: só com a página rolada, e nunca sobre a rua */
+.header::after {
+  content: '';
+  position: absolute;
+  inset: auto 0 0;
+  height: 1px;
+  background: var(--tinta-12);
+  opacity: 0;
+  pointer-events: none;
+  transition: opacity var(--dur-curta) var(--curva-out);
+}
+.header[data-rolou]::after {
+  opacity: 1;
+}
+
+:global(html[data-sobre-rua]:not([data-sobre-arco])) .header:not([data-menu]) {
+  color: var(--off);
+  background-color: transparent;
+  /* transparente, a faixa deixa a rua livre entre o logotipo e os links: o hover nos prédios passa por ali */
   pointer-events: none;
 }
-
-.pilula {
-  position: relative;
-  height: 56px;
-  display: flex;
-  align-items: center;
-  border-radius: 999px;
-  color: var(--tinta);
-  background: rgba(247, 244, 239, 0.74);
-  backdrop-filter: blur(10px);
-  -webkit-backdrop-filter: blur(10px);
-  box-shadow: inset 0 0 0 1px rgba(28, 25, 22, 0.1);
+.marca,
+.nav {
   pointer-events: auto;
-  transition:
-    background-color 0.4s var(--ease),
-    color 0.4s var(--ease),
-    box-shadow 0.4s var(--ease);
 }
-
-:global(html[data-sobre-rua]:not([data-sobre-arco])) .pilula {
-  color: var(--off);
-  background: rgba(12, 18, 26, 0.42);
-  box-shadow: inset 0 0 0 1px rgba(239, 235, 229, 0.2);
+/* sobre o céu da rua, uma sombra quase invisível separa o logotipo e o subtítulo das folhas da árvore do canto.
+   É a mesma do logo que voa na abertura (intro.module.css), que chega aqui sem trocar de sombra no pouso. */
+:global(html[data-sobre-rua]:not([data-sobre-arco])) .header:not([data-menu]) :is(.logo, .local) {
+  text-shadow:
+    0 0.03em 0.08em rgba(7, 11, 17, 0.35),
+    0 0.04em 0.5em rgba(7, 11, 17, 0.5);
+}
+:global(html[data-sobre-rua]:not([data-sobre-arco])) .header:not([data-menu])::after {
+  opacity: 0;
 }
 
 .marca {
-  gap: 16px;
-  padding: 0 24px;
+  display: flex;
+  align-items: baseline;
+  gap: 18px;
+  min-width: 0;
 }
 
 .logo {
+  /* a caixa é a do texto (o voo da abertura pousa nela); o alvo de toque cresce pelo ::before */
+  position: relative;
   font-family: var(--ff-titulo);
+  font-weight: 400;
   font-size: 22px;
   line-height: 1;
   letter-spacing: 0.3em;
+  /* sem kerning: o mesmo desenho das letras soltas do logo da abertura, que pousa aqui */
+  font-kerning: none;
   margin-right: -0.3em;
   color: inherit;
   text-decoration: none;
 }
+.logo::before {
+  content: '';
+  position: absolute;
+  inset: calc((100% - 44px) / 2) 0;
+}
+/* durante a abertura o logo está no centro da tela; este aparece no quadro do pouso (sem transição) */
+:global(html[data-intro='abrindo']) .logo,
+:global(html[data-intro='voando']) .logo {
+  opacity: 0;
+}
 
 .local {
-  padding-left: 16px;
-  border-left: 1px solid currentColor;
-  border-left-color: color-mix(in srgb, currentColor 22%, transparent);
   font-size: 12.5px;
   line-height: 1.3;
+  letter-spacing: 0.01em;
   white-space: nowrap;
-  opacity: 0.74;
+  opacity: 0.68;
+}
+
+.nav {
+  display: flex;
+  align-items: center;
 }
 
 .links {
-  padding: 0 9px 0 26px;
-}
-.links ul {
   display: flex;
   align-items: center;
-  gap: 22px;
+  gap: clamp(20px, 2.2vw, 32px);
   margin: 0;
   padding: 0;
   list-style: none;
 }
-.links a {
-  color: inherit;
-  text-decoration: none;
+
+.link {
   font-size: 14px;
-  font-weight: 500;
+  font-weight: 400;
+  letter-spacing: 0.01em;
 }
-.item a {
-  opacity: 0.82;
-  transition: opacity 0.3s;
+
+/* na barra, o fio é só da seção atual: os outros links ficam sem fio em repouso e o mostram no hover e no foco.
+   Os seletores com o pai (0,2,1 e 0,3,1) vencem o .link-fio de globals.css (0,1,1) sem depender da ordem de carga. */
+.links .link::after,
+.painel .linkGrande::after {
+  opacity: 0;
 }
-.item a:hover,
-.item a:focus-visible {
+.links .link[aria-current='true']::after,
+.painel .linkGrande[aria-current='true']::after,
+.links .link:focus-visible::after,
+.painel .linkGrande:focus-visible::after {
   opacity: 1;
 }
-
-.cta {
-  display: inline-flex;
-  align-items: center;
-  height: 38px;
-  padding: 0 18px;
-  border-radius: 999px;
-  background: var(--tinta);
-  color: var(--off) !important;
-  transition:
-    background-color 0.3s var(--ease),
-    transform 0.3s var(--ease);
-}
-.cta:hover {
-  background: var(--freijo-escuro);
-  transform: scale(1.03);
-}
-:global(html[data-sobre-rua]:not([data-sobre-arco])) .cta {
-  background: var(--off);
-  color: var(--tinta) !important;
-}
-:global(html[data-sobre-rua]:not([data-sobre-arco])) .cta:hover {
-  background: #fff;
+@media (hover: hover) {
+  .links .link:hover::after,
+  .painel .linkGrande:hover::after {
+    opacity: 1;
+  }
 }
 
-/* tablet: a navegação recolhe, fica o contato (como no Arbo) */
-/* "Menu" e o painel só existem abaixo de 1020 px */
-.menuItem,
+/* "Menu" e a tela cheia só existem abaixo de 1020 px */
+.menu,
 .painel {
   display: none;
 }
 
 .menu {
-  height: 38px;
-  padding: 0 16px;
-  border: 0;
-  border-radius: 999px;
-  background: transparent;
-  color: inherit;
-  font: inherit;
   font-size: 14px;
-  font-weight: 500;
-  cursor: pointer;
-  box-shadow: inset 0 0 0 1px color-mix(in srgb, currentColor 22%, transparent);
+  font-weight: 400;
+  letter-spacing: 0.01em;
+}
+/* o alvo de toque cresce para os lados até 44 px, sem mudar o desenho (o fio fica do tamanho da palavra) */
+.menu::before {
+  content: '';
+  position: absolute;
+  inset: 0 -12px;
 }
 
 @media (max-width: 1020px) {
-  .item {
+  .links {
     display: none;
   }
-  .menuItem {
-    display: list-item;
+  .menu {
+    display: inline-flex;
   }
-  .links {
-    padding: 0 9px;
-  }
-  .links ul {
-    gap: 8px;
-  }
-  /* o painel: um cartão de vidro sob a pílula, com os links grandes */
-  .painel:not([hidden]) {
-    display: block;
-    position: absolute;
-    top: calc(100% + 8px);
-    right: 0;
-    min-width: 220px;
-    padding: 10px;
-    border-radius: 22px;
-    background: rgba(247, 244, 239, 0.96);
+
+  /* a tela cheia sobre o papel, por baixo da faixa (que fica com o logotipo e "Fechar") */
+  .painel {
+    position: fixed;
+    inset: 0;
+    z-index: -1;
+    display: flex;
+    flex-direction: column;
+    justify-content: space-between;
+    padding: calc(var(--header-h) + clamp(24px, 6svh, 56px)) var(--lado) calc(28px + env(safe-area-inset-bottom));
+    overflow-y: auto;
+    overscroll-behavior: contain;
+    background: var(--papel);
     color: var(--tinta);
-    box-shadow:
-      inset 0 0 0 1px rgba(28, 25, 22, 0.1),
-      0 12px 32px rgba(7, 11, 17, 0.18);
+    opacity: 1;
+    transform: none;
+    transition:
+      opacity 0.32s var(--curva-out),
+      transform 0.32s var(--curva-out),
+      display 0.32s allow-discrete;
   }
-  :global(html[data-sobre-rua]:not([data-sobre-arco])) .painel:not([hidden]) {
-    background: var(--vidro);
-    color: var(--off);
-    box-shadow: inset 0 0 0 1px rgba(239, 235, 229, 0.2);
+  .painel[hidden] {
+    display: none;
+    /* saindo (0,32 s ainda desenhada): não pega mais toques */
+    pointer-events: none;
+    opacity: 0;
+    transform: translateY(-12px);
   }
+  @starting-style {
+    .painel:not([hidden]) {
+      opacity: 0;
+      transform: translateY(-12px);
+    }
+  }
+
   .painel ul {
     display: grid;
-    gap: 2px;
+    gap: 4px;
+    margin: 0;
+    padding: 0;
+    list-style: none;
   }
-  .painel a {
-    display: flex;
-    align-items: center;
-    min-height: 46px;
-    padding: 0 16px;
-    border-radius: 14px;
-    font-size: 16px;
+  .linkGrande {
+    font-family: var(--ff-titulo);
+    font-weight: 400;
+    font-size: clamp(34px, 9.5vw, 52px);
+    line-height: 1.15;
+    letter-spacing: -0.01em;
+    min-height: 56px;
   }
-  .painel a:hover,
-  .painel a:focus-visible {
-    background: color-mix(in srgb, currentColor 8%, transparent);
+  /* o fio perto da palavra (o bottom do .link-fio é para texto de 14 px): logo abaixo da linha de base */
+  .painel .linkGrande::after {
+    bottom: calc(50% - 0.62em);
+  }
+
+  .rodapePainel {
+    margin: 32px 0 0;
+    font-size: 13px;
+    opacity: 0.62;
   }
 }
 
 @media (max-width: 760px) {
-  .header {
-    inset: 8px 0 auto;
-    padding: 0 10px;
-  }
-  .pilula {
-    height: 46px;
-  }
-  .marca {
-    padding: 0 18px;
-  }
-  .links {
-    padding: 0 6px;
-  }
   .logo {
     font-size: 18px;
   }
+  /* no celular a faixa tem só o logotipo e "Menu" (o subtítulo fica no pé da tela cheia) */
   .local {
     display: none;
   }
-  .cta,
-  .menu {
-    height: 34px;
-    padding: 0 14px;
-    font-size: 13px;
+  .painel {
+    padding-top: calc(var(--header-h) + clamp(20px, 5svh, 48px));
   }
 }
 
-/* abaixo de 1020 px, "Menu" e "Contato" são alvos de toque: a área cresce até 44 px de altura
-   por um pseudo-elemento, sem mudar o desenho da pílula */
-@media (max-width: 1020px) {
-  .cta,
-  .menu {
-    position: relative;
-  }
-  .cta::before,
-  .menu::before {
-    content: '';
-    position: absolute;
-    inset: min(0px, calc((100% - 44px) / 2)) 0;
-  }
+:global(html[data-menu-aberto]) {
+  overflow: hidden;
 }
 
 @media (prefers-reduced-motion: reduce) {
-  .pilula,
-  .cta,
-  .item a {
+  .header,
+  .header::after,
+  .painel {
     transition: none;
   }
-  .cta:hover {
-    transform: none;
+  /* sem voo: o logotipo do topo aparece com fade enquanto a abertura some */
+  .logo {
+    transition: opacity 0.6s ease;
   }
 }

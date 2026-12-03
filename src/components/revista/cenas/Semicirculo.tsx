@@ -91,7 +91,7 @@ export function Semicirculo() {
           const texto = el.querySelector<SVGTextElement>(`[data-titulo="${desk ? 'desk' : 'cel'}"]`)
           // onde o topo do arco para: um pouco abaixo do topo da tela
           const fim = () => palco.clientHeight * (desk ? 0.08 : 0.11)
-          // o topo fixo passa ao vidro claro quando a cúpula está por trás dele (o motor da rua ainda diz "sobre a rua")
+          // a barra do topo passa ao papel claro quando a cúpula está por trás dele (o motor da rua ainda diz "sobre a rua")
           const topoFixo = () => document.querySelector('header')?.getBoundingClientRect().bottom ?? 84
           const sobreArco = (sim: boolean) => document.documentElement.toggleAttribute('data-sobre-arco', sim)
           const tl = gsap.timeline({
@@ -114,17 +114,14 @@ export function Semicirculo() {
           return () => sobreArco(false)
         })
 
-        // a régua e o card da rua deslizam pela faixa transparente do topo enquanto a rua sai: somem (e deixam de
-        // pegar cliques: autoAlpha põe visibility) no começo da cena e voltam ao rolar para cima. A régua vai de 1 a
-        // 0; os cards, do valor que o motor da rua deixou no último passo (to: o início é lido na primeira vez, e é
-        // sempre o do último passo, a única posição da rua em que esta faixa começa).
+        // a régua da rua desliza pela faixa transparente do topo enquanto a rua sai: some (e deixa de pegar cliques:
+        // autoAlpha põe visibility) no começo da cena e volta ao rolar para cima. O card do projeto NÃO entra aqui:
+        // quem manda nele é o motor da rua (ele some ao sair da rua e só volta com a rua parada no prédio). Um tween
+        // preso à rolagem sobre o card devolvia, ao voltar para cima, a opacidade gravada na primeira vez, por cima do
+        // motor: o card reaparecia (ou não) conforme o quanto se tinha rolado.
         const faixa = { trigger: el, start: 'top top', end: '+=20%', scrub: true }
         const regua = document.querySelectorAll('[data-rua] [data-rua-regua]')
-        const outros = Array.from(document.querySelectorAll<HTMLElement>('[data-rua] [data-rua-ui]')).filter(
-          (x) => !x.hasAttribute('data-rua-regua'),
-        )
         if (regua.length) gsap.fromTo(regua, { autoAlpha: 1 }, { autoAlpha: 0, ease: 'none', immediateRender: false, scrollTrigger: faixa })
-        if (outros.length) gsap.to(outros, { autoAlpha: 0, ease: 'none', immediateRender: false, scrollTrigger: { ...faixa } })
 
         const st = ScrollTrigger.create({
           trigger: el,

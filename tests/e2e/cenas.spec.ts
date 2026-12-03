@@ -147,8 +147,10 @@ test.describe('cena 2 · princípios', () => {
     await pausa.click()
     await page.mouse.move(2, 2)
     await expect(cena(page)).toHaveAttribute('data-auto', 'parado')
-    await expect(cena(page).getByRole('button', { name: 'Retomar a troca automática' })).toHaveAttribute('aria-pressed', 'true')
-    await cena(page).getByRole('button', { name: 'Retomar a troca automática' }).click()
+    // botão de alternar: o mesmo nome, o estado no aria-pressed
+    await expect(pausa).toHaveAttribute('aria-pressed', 'true')
+    await pausa.click()
+    await expect(pausa).toHaveAttribute('aria-pressed', 'false')
     await page.mouse.move(2, 2)
     await expect(cena(page)).toHaveAttribute('data-auto', 'rodando')
     // fora da tela: pausa

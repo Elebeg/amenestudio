@@ -1,7 +1,7 @@
 import { Fragment, type ReactNode } from 'react'
 
 /**
- * A marca da tipografia do Arbo: o título em Inter com um trecho em Instrument Serif itálica (<em>).
+ * O destaque do título: um trecho na itálica da Newsreader (<em>).
  * Destaca a primeira ocorrência de cada trecho; trecho ausente fica sem destaque (o texto sai inteiro).
  */
 export function comDestaque(texto: string, trechos: string[]): ReactNode {

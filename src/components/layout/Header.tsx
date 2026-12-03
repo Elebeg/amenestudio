@@ -1,7 +1,10 @@
 'use client'
 
 import Link from 'next/link'
-import { useEffect, useId, useRef, useState } from 'react'
+import { usePathname } from 'next/navigation'
+import { useCallback, useEffect, useId, useRef, useState } from 'react'
+import { getIntroPhase } from '@/components/intro/introStore'
+import { useLenis } from '@/components/providers/SmoothScroll'
 import styles from './Header.module.css'
 
 const links = [
@@ -10,52 +13,138 @@ const links = [
   { href: '/#processo', label: 'Processo' },
   { href: '/#ambientes', label: 'Ambientes' },
   { href: '/#estudio', label: 'Estúdio' },
+  { href: '/#contato', label: 'Contato' },
 ]
-const contato = { href: '/#contato', label: 'Contato' }
+const ids = links.map((l) => l.href.slice(2))
 
 /**
- * Depois de um link do menu do celular: o foco vai para a seção da âncora (tabindex -1, sem rolar: a rolagem é da
- * âncora), para o teclado seguir dali e não do topo. Seção que não está nesta página (link para a home a partir de
- * outra rota): o foco fica no botão "Menu", não cai no body com o painel escondido.
+ * Depois de um link do menu do celular. Seção desta página: a âncora rola até ela e leva o foco junto (rolaAte, ao
+ * chegar: tabindex -1, sem rolar), para o teclado seguir dali e não do topo. Seção que não está nesta página (link
+ * para a home a partir de outra rota): o foco fica no botão "Menu", não cai no body com a tela cheia escondida.
  */
 function focaSecao(href: string, reserva: HTMLElement | null) {
   const u = new URL(href, location.href)
-  const alvo = u.pathname === location.pathname && u.hash ? document.getElementById(decodeURIComponent(u.hash.slice(1))) : null
-  if (!alvo) {
-    reserva?.focus()
-    return
-  }
-  if (!alvo.hasAttribute('tabindex')) alvo.setAttribute('tabindex', '-1')
-  // depois do clique (e de quem o repassa, como o explorador da rua aberto): o foco não disputa com eles
-  requestAnimationFrame(() => alvo.focus({ preventScroll: true }))
+  const alvo =
+    u.pathname === location.pathname && u.hash ? document.getElementById(decodeURIComponent(u.hash.slice(1))) : null
+  if (!alvo) reserva?.focus()
 }
 
 /**
- * Cabeçalho no padrão do Arbo: duas pílulas fixas (a marca à esquerda, a navegação e o contato à direita), em
- * vidro escuro sobre a rua (html[data-sobre-rua], posto pelo motor da rua) e em vidro claro sobre a página (e sobre
- * o arco do semicírculo quando ele passa por trás do topo: html[data-sobre-arco], posto pela cena 1).
- * Abaixo de 1020 px os links das seções vão para um painel aberto pela pílula "Menu" (foco preso nele, Esc fecha).
+ * A seção da página que está na tela: a que cruza a linha a 45% da altura da janela (uma faixa de 1% em volta dela,
+ * pelo IntersectionObserver). Fora da home, ou numa seção sem link (o manifesto, as perguntas), nenhuma. Só na home:
+ * o #contato é do rodapé, que existe em toda rota, mas o link aponta para o da home.
+ */
+function useSecaoAtual(pathname: string): string | null {
+  // a seção vale para a rota em que foi vista: em outra rota (o observador já desligado), nenhuma
+  const [atual, setAtual] = useState<{ rota: string; id: string | null }>({
+    rota: '',
+    id: null,
+  })
+  useEffect(() => {
+    if (pathname !== '/') return
+    const els = ids.map((id) => document.getElementById(id)).filter((el): el is HTMLElement => !!el)
+    if (!els.length) return
+    const dentro = new Set<string>()
+    const io = new IntersectionObserver(
+      (entradas) => {
+        for (const e of entradas) {
+          if (e.isIntersecting) dentro.add(e.target.id)
+          else dentro.delete(e.target.id)
+        }
+        // as seções não se sobrepõem; se duas tocarem a faixa no mesmo quadro, vale a de baixo (a que está chegando)
+        const id = ids.filter((id) => dentro.has(id)).at(-1) ?? null
+        setAtual((a) => (a.rota === pathname && a.id === id ? a : { rota: pathname, id }))
+      },
+      { rootMargin: '-45% 0px -54% 0px' },
+    )
+    for (const el of els) io.observe(el)
+    return () => io.disconnect()
+  }, [pathname])
+  return pathname === '/' && atual.rota === pathname ? atual.id : null
+}
+
+/**
+ * A barra do topo: uma faixa única de ponta a ponta, sem caixa e sem vidro. À esquerda o logotipo e o subtítulo;
+ * à direita os links em texto, com a seção atual sublinhada pelo fio (aria-current).
+ * Sobre a rua (html[data-sobre-rua], posto pelo motor da rua) o texto é claro e o fundo transparente; sobre a página
+ * (e sobre o arco do semicírculo quando ele passa por trás do topo: html[data-sobre-arco], posto pela cena 1) o texto
+ * é tinta sobre o papel, com um fio de 1 px embaixo quando a página rolou.
+ * Abaixo de 1020 px os links vão para uma tela cheia sobre o papel (um diálogo modal com o botão "Fechar"), aberta
+ * por "Menu" e fechada por "Fechar" ou Esc (foco preso nela, devolvido ao botão ao fechar; as teclas não chegam à rua
+ * nem ao explorador enquanto ela está aberta).
  */
 export function Header() {
-  const [menu, setMenu] = useState(false)
+  const pathname = usePathname()
+  // o menu fica aberto na rota em que foi aberto: trocar de rota (o logotipo, o voltar do navegador) o fecha
+  const [menuEm, setMenuEm] = useState<string | null>(null)
+  const menu = menuEm === pathname
+  const [rolou, setRolou] = useState(false)
   const botao = useRef<HTMLButtonElement>(null)
   const painel = useRef<HTMLDivElement>(null)
+  // o menu travou a página?
+  const travou = useRef(false)
   const id = useId()
+  const atual = useSecaoAtual(pathname)
+  const lenis = useLenis()
+
+  // a página parada por baixo da tela cheia; solta já no clique que fecha (antes de a âncora pedir a rolagem). Não
+  // solta o que outro dono ainda segura ao fechar: a rua (html.travado, num passo ou com o explorador aberto) e a
+  // abertura em curso. Um passo da rua que termina com o menu aberto não religa o Lenis (motor.ts: trava); quem
+  // religa é este fechamento.
+  const trava = useCallback(
+    (sim: boolean) => {
+      if (sim === travou.current) return
+      travou.current = sim
+      const html = document.documentElement
+      html.toggleAttribute('data-menu-aberto', sim)
+      if (!lenis) return
+      if (sim) lenis.stop()
+      else if (!html.classList.contains('travado') && getIntroPhase() === 'done') lenis.start()
+    },
+    [lenis],
+  )
+  const fecha = useCallback(
+    (volta: boolean) => {
+      trava(false)
+      setMenuEm(null)
+      if (volta) botao.current?.focus()
+    },
+    [trava],
+  )
+
+  useEffect(() => {
+    let raf = 0
+    const onScroll = () => {
+      cancelAnimationFrame(raf)
+      raf = requestAnimationFrame(() => setRolou(scrollY > 4))
+    }
+    onScroll()
+    addEventListener('scroll', onScroll, { passive: true })
+    return () => {
+      cancelAnimationFrame(raf)
+      removeEventListener('scroll', onScroll)
+    }
+  }, [])
+
+  // o menu deixou de valer (outra rota) ou o Header saiu: a página não fica travada
+  useEffect(() => {
+    if (!menu) trava(false)
+  }, [menu, trava])
+  useEffect(() => () => trava(false), [trava])
 
   useEffect(() => {
     if (!menu) return
     const p = painel.current
     p?.querySelector<HTMLElement>('a')?.focus()
-    const fecha = (volta: boolean) => {
-      setMenu(false)
-      if (volta) botao.current?.focus()
-    }
+    // em captura na janela, antes da rua e do explorador (que escutam em borbulha): com o menu aberto, nenhuma tecla
+    // chega a eles (o Esc fecharia o explorador por trás, as setas andariam a rua)
     const onKey = (e: KeyboardEvent) => {
+      e.stopPropagation()
       if (e.key === 'Escape') {
         e.preventDefault()
         fecha(true)
       } else if (e.key === 'Tab' && p) {
-        // foco preso: o botão "Menu" e os links do painel
+        // foco preso: o botão "Fechar" e os links da tela cheia
         const alvos = [botao.current, ...Array.from(p.querySelectorAll<HTMLElement>('a'))].filter(
           (el): el is HTMLElement => !!el,
         )
@@ -65,69 +154,89 @@ export function Header() {
         alvos[prox].focus()
       }
     }
-    const onDown = (e: PointerEvent) => {
-      const t = e.target as Node
-      if (!p?.contains(t) && !botao.current?.contains(t)) fecha(false)
-    }
-    // a tela cresceu além do ponto do menu: o painel some
+    // a tela cresceu além do ponto do menu: a tela cheia some
     const mq = matchMedia('(min-width: 1021px)')
     const onMq = () => mq.matches && fecha(false)
-    addEventListener('keydown', onKey)
-    addEventListener('pointerdown', onDown)
+    addEventListener('keydown', onKey, { capture: true })
     mq.addEventListener('change', onMq)
     return () => {
-      removeEventListener('keydown', onKey)
-      removeEventListener('pointerdown', onDown)
+      removeEventListener('keydown', onKey, { capture: true })
       mq.removeEventListener('change', onMq)
     }
-  }, [menu])
+  }, [menu, fecha])
 
   return (
-    <header className={styles.header} data-site-header>
-      <div className={`${styles.pilula} ${styles.marca}`}>
-        <Link href="/" className={styles.logo} aria-label="Amene, página inicial">
+    <header className={styles.header} data-site-header data-rolou={rolou || undefined} data-menu={menu || undefined}>
+      <div className={styles.marca}>
+        {/* data-logo-topo: onde o logo da abertura pousa (fica com opacity 0 até o pouso, html[data-intro]) */}
+        <Link
+          href="/"
+          className={styles.logo}
+          aria-label="Amene, página inicial"
+          data-logo-topo
+          onClick={() => menu && fecha(false)}
+        >
           AMENE
         </Link>
         <span className={styles.local}>Arquitetura e interiores</span>
       </div>
-      <nav className={`${styles.pilula} ${styles.links}`} aria-label="Principal">
-        <ul>
+      <nav className={styles.nav} aria-label="Principal">
+        <ul className={styles.links}>
           {links.map((l) => (
-            <li key={l.href} className={styles.item}>
-              <a href={l.href}>{l.label}</a>
+            <li key={l.href}>
+              <a
+                href={l.href}
+                className={`link-fio ${styles.link}`}
+                aria-current={atual === l.href.slice(2) ? 'true' : undefined}
+              >
+                {l.label}
+              </a>
             </li>
           ))}
-          <li className={styles.menuItem}>
-            <button
-              ref={botao}
-              type="button"
-              className={styles.menu}
-              aria-expanded={menu}
-              aria-controls={id}
-              onClick={() => setMenu((v) => !v)}
-            >
-              {menu ? 'Fechar' : 'Menu'}
-            </button>
-          </li>
-          <li>
-            <a href={contato.href} className={styles.cta}>
-              {contato.label}
-            </a>
-          </li>
         </ul>
-        <div ref={painel} id={id} className={styles.painel} hidden={!menu}>
-          <ul>
-            {[...links, contato].map((l) => (
-              <li key={l.href}>
-                <a href={l.href} onClick={() => {
-                  setMenu(false)
-                  focaSecao(l.href, botao.current)
-                }}>
-                  {l.label}
-                </a>
-              </li>
-            ))}
-          </ul>
+        {/* aberto, o botão e a tela cheia são um diálogo modal: o leitor de tela fica nele, com o "Fechar" junto */}
+        <div
+          role={menu ? 'dialog' : undefined}
+          aria-modal={menu || undefined}
+          aria-label={menu ? 'Menu' : undefined}
+        >
+          <button
+            ref={botao}
+            type="button"
+            className={`botao-fio ${styles.menu}`}
+            aria-expanded={menu}
+            aria-controls={id}
+            onClick={() => {
+              if (menu) fecha(false)
+              else {
+                trava(true)
+                setMenuEm(pathname)
+              }
+            }}
+          >
+            {menu ? 'Fechar' : 'Menu'}
+          </button>
+          {/* data-lenis-prevent: com o Lenis parado, ele barraria a roda e o toque; assim a tela cheia rola (celular deitado) */}
+          <div ref={painel} id={id} className={styles.painel} hidden={!menu} data-lenis-prevent>
+            <ul>
+              {links.map((l) => (
+                <li key={l.href}>
+                  <a
+                    href={l.href}
+                    className={`link-fio ${styles.linkGrande}`}
+                    aria-current={atual === l.href.slice(2) ? 'true' : undefined}
+                    onClick={() => {
+                      fecha(false)
+                      focaSecao(l.href, botao.current)
+                    }}
+                  >
+                    {l.label}
+                  </a>
+                </li>
+              ))}
+            </ul>
+            <p className={styles.rodapePainel}>Arquitetura e interiores</p>
+          </div>
         </div>
       </nav>
     </header>

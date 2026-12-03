@@ -5,6 +5,7 @@ import type { LenisRef } from 'lenis/react'
 import { gsap } from 'gsap'
 import { ScrollTrigger } from 'gsap/ScrollTrigger'
 import { useEffect, useRef, type ReactNode } from 'react'
+import { instalaAncoras, registraLenis } from '@/components/motion/rolaAte'
 
 gsap.registerPlugin(ScrollTrigger)
 
@@ -38,11 +39,14 @@ export function SmoothScroll({ children }: { children: ReactNode }) {
       if (mq.matches) {
         lenis.destroy()
         destroyed = true
+        registraLenis(undefined)
         return
       }
       if (!attached) {
         lenis.on('scroll', onScroll)
         attached = true
+        // o menu e as âncoras rolam por ele (rolaAte)
+        registraLenis(lenis)
       }
       lenis.raf(time * 1000)
     }
@@ -52,8 +56,12 @@ export function SmoothScroll({ children }: { children: ReactNode }) {
       gsap.ticker.remove(tick)
       gsap.ticker.lagSmoothing(500, 33)
       lenis?.off('scroll', onScroll)
+      registraLenis(undefined)
     }
   }, [])
+
+  // menu e âncoras internas: a página rola até a seção em vez de saltar
+  useEffect(() => instalaAncoras(), [])
 
   return (
     <ReactLenis root options={{ autoRaf: false }} ref={lenisRef}>

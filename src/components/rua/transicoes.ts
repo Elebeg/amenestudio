@@ -1,35 +1,32 @@
-// O explorador da rua (R3): os estados `projeto` e `galeria` no mesmo palco da rua, e as transições entre eles.
-// Porte do index.js / zoom.js / planta.js / galeria.js do Arbo.
+// O explorador da rua: o estado `galeria` (as fotos do projeto, com o card ao lado) no mesmo palco da rua, e as
+// transições entre a rua e ele. Porte do index.js / zoom.js / galeria.js do Arbo.
 //
 // Entrar (o "mergulho"):
-//   1. a frente aproxima, pintada no canvas da caminhada quadro a quadro, até a janela do apartamento; o resto
-//      escurece, um contorno fino marca a varanda, e a imagem de perto dissolve no mesmo lugar (alinhada a ela);
-//   2. a imagem de perto desfoca (um desfoque estático, pré-assado; nada de animar `filter`) e fica transparente
-//      sobre a maquete, que está por baixo, de frente, na mesma área;
-//   3. a câmera sobe até a vista do corte e o card entra pela direita. Parada, a maquete gira com o arrasto.
-// Ver fotos: a câmera mergulha no cômodo (viewFor) e a foto real dissolve por cima. Voltar faz o caminho inverso.
-// Próximo projeto: volta à frente e anda pela rua (a caminhada da R2) até a próxima construção; com projeto,
-// entra; "Em breve", para em frente a ela.
-// Reserva (sem WebGL, tier none, movimento reduzido ou o modelo ainda carregando): a imagem fixa do corte,
-// inclinada em CSS 3D (só fades no movimento reduzido). Se o modelo chega depois, entra por dissolve.
+//   1. a frente aproxima, pintada no canvas da caminhada quadro a quadro, até o andar do projeto, que fica aceso
+//      (a versão acesa recortada por ele); o resto escurece, um contorno fino marca a varanda, e a imagem de perto
+//      dissolve no mesmo lugar (alinhada a ela);
+//   2. a imagem de perto (ou a frente, sem ela) aproxima mais um pouco e desfoca (um desfoque estático, pré-assado;
+//      nada de animar `filter`), e a primeira foto do cômodo inicial dissolve por cima, já no lugar dela no filme de
+//      fotos (Filme.tsx, Review Focus 3: nada salta); as outras fotos, o texto e a linha de baixo chegam depois.
+// Voltar à rua faz o caminho inverso, a partir da foto mais central do filme, até a frente. Próximo projeto: volta à frente e entra no próximo andar com
+// projeto (no mesmo prédio, direto; em outro prédio, depois de andar pela rua até ele).
+// Movimento reduzido (ou dados incompletos): só fades.
 import { gsap } from 'gsap'
-import { getImageProps } from 'next/image'
-import type { Pose } from '@/three/camera/cameraMath'
-import { interpolaPose, poseComodo, poseCorte, poseFrente } from '@/three/camera/cameraMath'
-import type { PoseApi } from '@/three/camera/PoseRig'
 import type { RoomId } from '@/content/projetos'
-import type { ItemRua, FotoRua } from './itens'
+import type { FilmeApi } from '@/components/project/FilmeProjeto'
+import type { ItemRua, ProjetoRua } from './itens'
 import type { Motor } from './motor'
-import { alinhaGeral, cobre, frenteNaGeral, interpola, rapido, retNaTela, type Quadro, type Ret, type Vista } from './palco'
-import { frenteParaGeral } from './hover'
+import { alinhaGeral, clamp, cobre, frenteNaGeral, interpola, retNaTela, type Quadro, type Ret, type Vista } from './palco'
+import { retNaGeral } from './hover'
+import { entradasDaRua, proximaEntrada } from './passeio'
 
 // ---------------------------------------------------------------- máquina pura
 
-export type EstadoExplorador = 'rua' | 'projeto' | 'galeria'
+export type EstadoExplorador = 'rua' | 'galeria'
 export type ExploradorEstado = { estado: EstadoExplorador; ocupado: boolean }
 export type ExploradorEvento =
-  { tipo: 'entrar' } | { tipo: 'fotos' } | { tipo: 'voltar' } | { tipo: 'voltar-tudo' } | { tipo: 'proximo' } | { tipo: 'fim' } | { tipo: 'fecha' }
-export type Transicao = 'entrar' | 'fotos' | 'voltar-maquete' | 'voltar-rua' | 'sair' | 'proximo' | 'fecha'
+  { tipo: 'entrar' } | { tipo: 'voltar' } | { tipo: 'voltar-tudo' } | { tipo: 'proximo' } | { tipo: 'fim' } | { tipo: 'fecha' }
+export type Transicao = 'entrar' | 'voltar-rua' | 'proximo' | 'fecha'
 
 export const EXPLORADOR_INICIAL: ExploradorEstado = {
   estado: 'rua',
@@ -39,7 +36,7 @@ export const EXPLORADOR_INICIAL: ExploradorEstado = {
 /**
  * Cada transição tem tempo fixo; enquanto ela roda (`ocupado`), toda entrada é descartada (sem fila: clique duplo,
  * Esc repetido). Só `fecha` (âncora da nav, voltar do navegador no meio de uma transição) interrompe: volta à rua
- * na hora. `voltar` sobe um nível (Esc, "← Voltar à maquete", "Voltar à rua").
+ * na hora. `voltar` (Esc, "Voltar à rua") e `voltar-tudo` (voltar do navegador) fazem o caminho inverso da entrada.
  */
 export function exploradorReducer(
   s: ExploradorEstado,
@@ -59,212 +56,135 @@ export function exploradorReducer(
   })
   switch (e.tipo) {
     case 'entrar':
-      return s.estado === 'rua' ? vai('projeto', 'entrar') : nada
-    case 'fotos':
-      return s.estado === 'projeto' ? vai('galeria', 'fotos') : nada
+      return s.estado === 'rua' ? vai('galeria', 'entrar') : nada
     case 'proximo':
-      return s.estado === 'projeto' ? vai('rua', 'proximo') : nada
+      return s.estado === 'galeria' ? vai('rua', 'proximo') : nada
     case 'voltar':
-      if (s.estado === 'galeria') return vai('projeto', 'voltar-maquete')
-      if (s.estado === 'projeto') return vai('rua', 'voltar-rua')
-      return nada
     case 'voltar-tudo':
-      // voltar do navegador: do projeto, o caminho inverso da entrada; da galeria, um fade curto até a rua
-      if (s.estado === 'galeria') return vai('rua', 'sair')
-      if (s.estado === 'projeto') return vai('rua', 'voltar-rua')
-      return nada
+      return s.estado === 'galeria' ? vai('rua', 'voltar-rua') : nada
   }
 }
 
 // ---------------------------------------------------------------- enquadramentos puros
 
-/**
- * Onde a varanda da janela aparece na imagem de perto (fração da imagem): de uma laje à outra, da ponta da laje
- * até o ripado. É o que casa com o retângulo `janela` da frente no dissolve.
- */
-export const PERTO_JANELA = { x: 0.027, y: 0.18, w: 0.84, h: 0.64 }
-
-const pertoPx = (pw: number, ph: number): Ret => ({
-  x: PERTO_JANELA.x * pw,
-  y: PERTO_JANELA.y * ph,
-  w: PERTO_JANELA.w * pw,
-  h: PERTO_JANELA.h * ph,
+/** o andar na imagem de perto (o `recorte`, em fração) em px dela */
+const pertoPx = (recorte: Ret, pw: number, ph: number): Ret => ({
+  x: recorte.x * pw,
+  y: recorte.y * ph,
+  w: recorte.w * pw,
+  h: recorte.h * ph,
 })
 
 /** a imagem de perto parada: cobre a tela (centrada) */
-export const quadroPerto = (pw: number, ph: number, vp: Vista): Quadro => cobre(pw, ph, vp, 0.5, 0.5)
+const quadroPerto = (pw: number, ph: number, vp: Vista): Quadro => cobre(pw, ph, vp, 0.5, 0.5)
 
-/** fim do zoom: a frente no quadro em que a janela coincide com a varanda da imagem de perto (centro e área) */
-export const quadroJanela = (janela: Ret, pw: number, ph: number, vp: Vista): Quadro =>
-  alinhaGeral(janela, pertoPx(pw, ph), quadroPerto(pw, ph, vp))
+/**
+ * Fim do zoom: a frente no quadro em que o alvo (o andar, px da frente) coincide com o mesmo andar na imagem de
+ * perto (`recorte`, fração dela): mesmo centro e mesma área.
+ */
+export const quadroJanela = (alvo: Ret, recorte: Ret, pw: number, ph: number, vp: Vista): Quadro =>
+  alinhaGeral(alvo, pertoPx(recorte, pw, ph), quadroPerto(pw, ph, vp))
 
 /** a imagem de perto acompanhando a frente no quadro `qf` (pintadas juntas, quadro a quadro) */
-export const pertoNaFrente = (janela: Ret, pw: number, ph: number, qf: Quadro): Quadro =>
-  frenteNaGeral(janela, pertoPx(pw, ph), qf)
+export const pertoNaFrente = (alvo: Ret, recorte: Ret, pw: number, ph: number, qf: Quadro): Quadro =>
+  frenteNaGeral(alvo, pertoPx(recorte, pw, ph), qf)
 
-/** a varanda da imagem de perto, na tela: onde a maquete entra de frente */
-export const retPertoNaTela = (pw: number, ph: number, vp: Vista): Ret => retNaTela(quadroPerto(pw, ph, vp), pertoPx(pw, ph))
-
-/** sem a imagem de perto (Review Focus 5): a janela centrada, ocupando `frac` da largura (o zoom é suave sobre a frente) */
-export function quadroJanelaSemPerto(janela: Ret, vp: Vista, frac: number): Quadro {
-  const s = Math.min((frac * vp.w) / janela.w, (0.6 * vp.h) / janela.h)
+/** sem a imagem de perto (Review Focus 5): o alvo centrado, ocupando `frac` da largura (o zoom é suave sobre a frente) */
+export function quadroJanelaSemPerto(alvo: Ret, vp: Vista, frac: number): Quadro {
+  const s = Math.min((frac * vp.w) / alvo.w, (0.6 * vp.h) / alvo.h)
   return {
-    x: vp.w / 2 - (janela.x + janela.w / 2) * s,
-    y: vp.h / 2 - (janela.y + janela.h / 2) * s,
+    x: vp.w / 2 - (alvo.x + alvo.w / 2) * s,
+    y: vp.h / 2 - (alvo.y + alvo.h / 2) * s,
     s,
   }
 }
 
-/** a janela (px da frente) levada à vista geral, pelo mesmo afim do hover (frente.ret → vistaGeral) */
-export function janelaNaGeral(vg: Ret, ret: Ret, janela: Ret): Ret {
-  const [x0, y0] = frenteParaGeral(vg, ret, janela.x, janela.y)
-  const [x1, y1] = frenteParaGeral(vg, ret, janela.x + janela.w, janela.y + janela.h)
-  return { x: x0, y: y0, w: x1 - x0, h: y1 - y0 }
+/** o quadro `q` aproximado `k` vezes em torno do centro da tela (o mergulho, depois do zoom até a varanda) */
+export function mergulha(q: Quadro, k: number, vp: Vista): Quadro {
+  if (k === 1) return q
+  const cx = vp.w / 2
+  const cy = vp.h / 2
+  return { x: cx - (cx - q.x) * k, y: cy - (cy - q.y) * k, s: q.s * k }
 }
 
-// ---------------------------------------------------------------- a imagem fixa do corte
+/** a ampliação máxima da fachada no zoom: pixels do dispositivo por pixel do original (acima disso, ela serrilha) */
+export const LIMITE_AMPLIACAO = 1.6
 
-export type CorteFixo = {
-  largura: number
-  altura: number
-  fundo: string
-  foco: { x0: number; y0: number; x1: number; y1: number }
-  pontos: Partial<Record<RoomId, [number, number]>>
+/** a troca nunca vem antes de a fachada aproximar ao menos isto além do repouso (com densidade 2 ela já repousa além) */
+export const FOLGA_REPOUSO = 1.1
+
+/**
+ * Até onde a fachada aguenta o zoom: o progresso `u` (0..1) do zoom em que ela chega a `limite` pixels do
+ * dispositivo por pixel do original. `natural` é a largura (px) do original, `largura0` e `largura1` a largura com
+ * que a imagem inteira é desenhada na tela (px CSS) no começo e no fim do zoom, e `dpr` a densidade do canvas. A
+ * escala do zoom é interpolada em log (palco.ts: interpola), então a largura em `u` é largura0 * (largura1 /
+ * largura0)^u. A imagem de perto tem de estar inteira por cima até esse ponto. 1 = a fachada aguenta o zoom todo.
+ *
+ * O limite é medido também contra o repouso: numa tela de densidade 2 a fachada parada já passa de `limite`, e a
+ * troca então vem quando ela tiver aproximado `folga` vezes além do repouso (nunca em tempo zero, no primeiro quadro).
+ */
+export function progressoDoDissolve(
+  natural: number,
+  largura0: number,
+  largura1: number,
+  dpr: number,
+  limite = LIMITE_AMPLIACAO,
+  folga = FOLGA_REPOUSO,
+): number {
+  if (!(natural > 0 && largura0 > 0 && largura1 > 0 && dpr > 0)) return 1
+  // a largura desenhada (px CSS) em que a troca tem de estar feita
+  const alvo = Math.max((limite * natural) / dpr, largura0 * folga)
+  if (largura1 <= alvo) return 1
+  if (largura0 >= alvo) return 0
+  return clamp(Math.log(alvo / largura0) / Math.log(largura1 / largura0), 0, 1)
 }
 
-/** encaixa o retângulo `foco` (fração da imagem) na área, centrado */
-export function encaixaCorte(c: CorteFixo, area: Ret): Quadro {
-  const fw = (c.foco.x1 - c.foco.x0) * c.largura
-  const fh = (c.foco.y1 - c.foco.y0) * c.altura
-  const s = Math.min(area.w / fw, area.h / fh)
-  const cx = ((c.foco.x0 + c.foco.x1) / 2) * c.largura
-  const cy = ((c.foco.y0 + c.foco.y1) / 2) * c.altura
-  return {
-    x: area.x + area.w / 2 - cx * s,
-    y: area.y + area.h / 2 - cy * s,
-    s,
+/** o tempo (0..1) em que uma curva crescente `ease` chega a `v` (bissecção) */
+export function tempoDaCurva(ease: (t: number) => number, v: number): number {
+  let a = 0
+  let b = 1
+  for (let i = 0; i < 40; i++) {
+    const m = (a + b) / 2
+    if (ease(m) < v) a = m
+    else b = m
   }
+  return (a + b) / 2
 }
-
-// ---------------------------------------------------------------- a ponte com a maquete 3D (React)
-
-/** O componente Projeto monta a cena 3D quando pedido e avisa quando ela fica pronta (ou falha). */
-export type PonteMaquete = {
-  /** a maquete 3D pode existir aqui (WebGL utilizável, tier ≠ none, sem movimento reduzido) */
-  pode3d: boolean
-  /** monta a cena (o three é importado aqui, ao entrar num projeto) */
-  pede(): void
-  /** a api da câmera, quando a cena está pronta */
-  api(): PoseApi | null
-  /** espera a cena por no máximo `ms` */
-  espera(ms: number): Promise<PoseApi | null>
-  /** chamado quando a cena fica pronta depois de uma espera vencida */
-  aoChegar(f: (() => void) | null): void
-  /** chamado quando a cena cai (contexto WebGL perdido, erro do R3F) */
-  aoFalhar(f: (() => void) | null): void
-}
-
-/** `pode3d` pode ser uma função: a sonda de WebGL (um contexto novo, ~80 ms num aparelho comum) só roda na primeira
- * pergunta, fora da carga */
-export function criaPonte(pode3d: boolean | (() => boolean), montar: () => void) {
-  let api: PoseApi | null = null
-  let sondado = typeof pode3d === 'boolean'
-  let falhouJa = typeof pode3d === 'boolean' ? !pode3d : false
-  const fn = typeof pode3d === 'function' ? pode3d : null
-  const falhouAgora = () => {
-    if (!sondado && fn) {
-      sondado = true
-      falhouJa = falhouJa || !fn()
-    }
-    return falhouJa
-  }
-  let pedido = false
-  const esperando = new Set<(a: PoseApi | null) => void>()
-  let chegou: (() => void) | null = null
-  let caiu: (() => void) | null = null
-  const avisa = () => {
-    for (const r of esperando) r(api)
-    esperando.clear()
-  }
-  const ponte: PonteMaquete & { pronta(a: PoseApi): void; falha(): void } = {
-    get pode3d() {
-      return !falhouAgora()
-    },
-    pede() {
-      if (pedido || falhouAgora()) return
-      pedido = true
-      montar()
-    },
-    api: () => (falhouAgora() ? null : api),
-    espera(ms) {
-      if (falhouAgora()) return Promise.resolve(null)
-      if (api) return Promise.resolve(api)
-      return new Promise((res) => {
-        esperando.add(res)
-        setTimeout(() => {
-          if (esperando.delete(res)) res(null)
-        }, ms)
-      })
-    },
-    aoChegar(f) {
-      chegou = f
-    },
-    aoFalhar(f) {
-      caiu = f
-    },
-    pronta(a) {
-      if (falhouAgora()) return
-      api = a
-      avisa()
-      chegou?.()
-    },
-    falha() {
-      sondado = true
-      falhouJa = true
-      api = null
-      avisa()
-      caiu?.()
-    },
-  }
-  return ponte
-}
-export type Ponte = ReturnType<typeof criaPonte>
 
 // ---------------------------------------------------------------- o explorador (imperativo)
 
 export type ExploradorVisivel = {
   estado: EstadoExplorador
   ocupado: boolean
-  /** construção aberta (índice nos itens) */
-  indice: number | null
-  /** cômodo e foto na galeria */
-  comodo: RoomId | null
-  foto: number
-  /** a planta está na maquete 3D ou na imagem fixa */
-  modo: '3d' | 'imagem'
+  /** o projeto aberto (índice em entradasDaRua) */
+  projeto: number | null
 }
 
 export type ExploradorRefs = {
   raiz: HTMLElement
-  palco: HTMLElement
-  projeto: HTMLElement
   galeria: HTMLElement
+  /** o filme de fotos do projeto (Filme.tsx), quando montado */
+  filme: () => FilmeApi | null
 }
 
 type Opcoes = {
   motor: Motor
   itens: ItemRua[]
-  corte: CorteFixo
-  ponte: PonteMaquete
   reduzido: boolean
   aoMudar: (v: ExploradorVisivel) => void
 }
 
 const NOITE = '#0f1620'
 const MARCA_HIST = 'amene-explorador'
-const INCLINA = 55 // graus do corte na reserva em CSS 3D
 const ESPERA_FOTO = 2500 // ms
-const ZOOM_FIXO = 2.4 // mergulho no cômodo sem 3D (a imagem fixa aproxima do ponto do cômodo)
+const MERGULHO = 1.12 // quanto a imagem de perto ainda aproxima enquanto a foto dissolve por cima
+const CURVA_ZOOM = 'power3.inOut'
+const DISSOLVE_PERTO = 0.45 // s: a fachada dissolvendo na imagem de perto (no máximo)
+const TROCA_MIN = 0.35 // s: a troca (o dissolve e o desfoque do entorno) nunca é mais curta que isto
+const DESFOCA_FACHADA = 0.35 // s: a fachada em volta da imagem de perto passa para a versão desfocada, até o limite
+// o quadro final passa um pouco da tela: as bordas macias da imagem de perto saem dela antes de o zoom parar, e a
+// versão inteira só entra quando as bordas já estão fora (nunca uma quina dura na tela)
+const SOBRA_FINAL = 1.03
 const MOVEL = '(max-width: 760px)'
 
 const espera = (ms: number) => new Promise<void>((r) => setTimeout(r, ms))
@@ -272,9 +192,10 @@ const tl = (t: gsap.core.Timeline) => t.then() as Promise<unknown>
 
 /**
  * Desfoque estático: a imagem reduzida pela metade várias vezes e ampliada de volta em passos (pré-assado uma vez;
- * sem `filter`, que o Safari não tem no canvas, e nada de animar desfoque).
+ * sem `filter`, que o Safari não tem no canvas, e nada de animar desfoque). `w` e `h` são o tamanho NATURAL da imagem
+ * (o retângulo de origem do primeiro passo); `fundo` é quanto ela encolhe (o desfoque) e `topo` até onde volta.
  */
-function desfocada(img: CanvasImageSource, w: number, h: number): HTMLCanvasElement {
+function desfocada(img: CanvasImageSource, w: number, h: number, fundo = 24, topo = 3): HTMLCanvasElement {
   let src: CanvasImageSource = img
   let sw = w
   let sh = h
@@ -291,61 +212,69 @@ function desfocada(img: CanvasImageSource, w: number, h: number): HTMLCanvasElem
     return c
   }
   let c = passo(w / 2, h / 2)
-  while (sw > w / 24) c = passo(sw / 2, sh / 2)
-  while (sw < w / 3) c = passo(sw * 2, sh * 2)
+  while (sw > w / fundo) c = passo(sw / 2, sh / 2)
+  while (sw < w / topo) c = passo(sw * 2, sh * 2)
   return c
 }
 
-/** a imagem com as bordas esfumadas (rampas de alfa): pintada alinhada à frente, sem emenda dura na tela */
+/** a borda macia da imagem de perto: a fração da largura e da altura em que o alfa vai de 0 a 1 */
+const BORDA_PERTO = 0.18
+
+/**
+ * A imagem com as bordas esfumadas, em resolução cheia: uma máscara de alfa estática (pré-assada uma vez num canvas
+ * fora da tela), com a queda suave (smoothstep) em BORDA_PERTO de cada lado. Pintada alinhada à frente, ela se funde
+ * no entorno sem quina dura.
+ */
 function esfumada(img: CanvasImageSource, w: number, h: number): HTMLCanvasElement {
   const c = document.createElement('canvas')
-  c.width = Math.round(w / 2)
-  c.height = Math.round(h / 2)
+  c.width = Math.round(w)
+  c.height = Math.round(h)
   const g = c.getContext('2d')!
   g.imageSmoothingQuality = 'high'
   g.drawImage(img, 0, 0, c.width, c.height)
   g.globalCompositeOperation = 'destination-in'
   const rampa = (gr: CanvasGradient, f: number) => {
-    gr.addColorStop(0, 'rgba(0,0,0,0)')
-    gr.addColorStop(f, 'rgba(0,0,0,1)')
-    gr.addColorStop(1 - f, 'rgba(0,0,0,1)')
-    gr.addColorStop(1, 'rgba(0,0,0,0)')
+    // smoothstep em passos: a borda não tem degrau nem "joelho" visível
+    const N = 8
+    for (let i = 0; i <= N; i++) {
+      const t = i / N
+      const a = t * t * (3 - 2 * t)
+      gr.addColorStop(t * f, `rgba(0,0,0,${a})`)
+      gr.addColorStop(1 - t * f, `rgba(0,0,0,${a})`)
+    }
     g.fillStyle = gr
     g.fillRect(0, 0, c.width, c.height)
   }
-  rampa(g.createLinearGradient(0, 0, c.width, 0), 0.08)
-  rampa(g.createLinearGradient(0, 0, 0, c.height), 0.12)
+  rampa(g.createLinearGradient(0, 0, c.width, 0), BORDA_PERTO)
+  rampa(g.createLinearGradient(0, 0, 0, c.height), BORDA_PERTO)
+  g.globalCompositeOperation = 'source-over'
   return c
 }
 
+/** quanto o entorno (a fachada desfocada, depois da troca) escurece, no máximo */
+const ESCURECE_ENTORNO = 0.1
+
 export function criaExplorador(refs: ExploradorRefs, op: Opcoes) {
-  const { motor, itens, corte, ponte, reduzido } = op
-  const { projeto: camProjeto, galeria: camGaleria } = refs
-  const html = document.documentElement
+  const { motor, itens, reduzido } = op
+  const { galeria: camGaleria } = refs
   const mqMovel = matchMedia(MOVEL)
   const movel = () => mqMovel.matches
   const pintura = motor.pintor.canvas
   const ctx = motor.pintor.ctx
+  const entradas = entradasDaRua(itens)
+  const projetoDe = (k: number): ProjetoRua => {
+    const e = entradas[k]
+    return itens[e.predio].projetos.find((p) => p.andar === e.andar)!
+  }
+  const predioDe = (k: number) => entradas[k].predio
 
   const q = <T extends Element = HTMLElement>(raiz: Element, sel: string) => raiz.querySelector<T>(sel)!
-  const card = q(camProjeto, '[data-card-projeto]')
-  const titulo = q(camProjeto, '[data-card-titulo]')
-  const host3d = q(camProjeto, '[data-maquete3d]')
-  const pontos3d = q(camProjeto, '[data-pontos3d]')
-  const vista = q(camProjeto, '[data-corte-vista]')
-  const zoomCorte = q(camProjeto, '[data-corte-zoom]')
-  const cenaCorte = q(camProjeto, '[data-corte-cena]')
-  const pontosFixos = q(camProjeto, '[data-pontos-fixos]')
-  const fotos = [...camGaleria.querySelectorAll<HTMLElement>('[data-foto]')]
-  const legenda = q(camGaleria, '[data-legenda]')
-  const abas = q(camGaleria, '[data-abas]')
+  const titulo = q(camGaleria, '[data-card-titulo]')
+  const filme = () => refs.filme()
   const uiRua = () => [...refs.raiz.querySelectorAll<HTMLElement>('[data-rua-regua]')]
 
   let st: ExploradorEstado = EXPLORADOR_INICIAL
-  let indice: number | null = null
-  let comodo: RoomId | null = null
-  let foto = 0
-  let modo3d = false
+  let projeto: number | null = null
   let vivo = true
   let tlAtual: gsap.core.Timeline[] = []
   const ctl = new AbortController()
@@ -357,126 +286,63 @@ export function criaExplorador(refs: ExploradorRefs, op: Opcoes) {
     op.aoMudar({
       estado: st.estado,
       ocupado: st.ocupado,
-      indice,
-      comodo,
-      foto,
-      modo: modo3d ? '3d' : 'imagem',
+      projeto,
     })
   }
-  const W = () => motor.vp().w
-  const H = () => motor.vp().h
   const vp = () => motor.vp()
   const registra = (t: gsap.core.Timeline) => {
     tlAtual.push(t)
     return t
   }
 
-  gsap.set([camProjeto, camGaleria], { autoAlpha: 0 })
-  gsap.set(zoomCorte, { transformOrigin: '0 0' })
-
-  // ---------- área livre da maquete (ao lado do card; no celular, a faixa de cima) ----------
-  const cabecalho = () => parseFloat(getComputedStyle(html).getPropertyValue('--header-h')) * 16 || 72
-  function area(): Ret {
-    const w = W()
-    const h = H()
-    const nav = cabecalho()
-    if (movel()) {
-      const faixa = Math.min(nav + w * 0.62 + 12, h * 0.48)
-      return { x: 6, y: nav + 4, w: w - 12, h: faixa - nav - 10 }
-    }
-    const m = Math.min(48, Math.max(16, w * 0.033))
-    const cw = card.offsetWidth || 380
-    return {
-      x: m,
-      y: nav + 16,
-      w: w - cw - m * 3.2,
-      h: h - nav - m * 1.6 - 16,
-    }
-  }
-  const poseDoCorte = () => poseCorte(area(), vp())
-
-  // ---------- a imagem fixa do corte ----------
-  let tCorte: Quadro = { x: 0, y: 0, s: 1 }
-  function ajustaCorte() {
-    tCorte = encaixaCorte(corte, area())
-    gsap.set(cenaCorte, {
-      x: tCorte.x,
-      y: tCorte.y,
-      scale: tCorte.s,
-      transformOrigin: '0 0',
-    })
-    cenaCorte.style.setProperty('--inv', String(1 / tCorte.s))
-  }
-  const focoCorteTela = () => {
-    const f = corte.foco
-    const fx = tCorte.x + ((f.x0 + f.x1) / 2) * corte.largura * tCorte.s
-    const fy = tCorte.y + ((f.y0 + f.y1) / 2) * corte.altura * tCorte.s
-    return { fx, fy, mw: (f.x1 - f.x0) * corte.largura * tCorte.s }
-  }
-  /** o corte inclinado (quase de frente), com o centro da maquete sobre a varanda */
-  function inclinado(alvo: Ret) {
-    const { fx, fy, mw } = focoCorteTela()
-    return {
-      origem: `${fx}px ${fy}px`,
-      inclinado: {
-        rotationX: INCLINA,
-        x: alvo.x + alvo.w / 2 - fx,
-        y: alvo.y + alvo.h / 2 - fy,
-        scale: alvo.w / mw,
-      },
-      deitado: { rotationX: 0, x: 0, y: 0, scale: 1 },
-    }
-  }
-  function preparaInclinacao(origem: string) {
-    vista.style.overflow = 'visible'
-    gsap.set(zoomCorte, {
-      transformOrigin: origem,
-      transformPerspective: Math.max(W(), H()) * 0.85,
-    })
-  }
-  function soltaInclinacao() {
-    vista.style.overflow = ''
-    gsap.set(zoomCorte, { clearProps: 'transform,transformOrigin' })
-    gsap.set(zoomCorte, { x: 0, y: 0, scale: 1, transformOrigin: '0 0' })
-  }
-  const pontoFixo = (id: RoomId): [number, number] => {
-    const p = corte.pontos[id]
-    if (!p) return [W() / 2, H() / 2]
-    return [tCorte.x + p[0] * corte.largura * tCorte.s, tCorte.y + p[1] * corte.altura * tCorte.s]
-  }
-
-  function modoMaquete(sim: boolean) {
-    modo3d = sim
-    camProjeto.dataset.modo = sim ? '3d' : 'imagem'
-    host3d.style.visibility = sim ? 'visible' : 'hidden'
-    host3d.style.opacity = sim ? '1' : '0'
-  }
-  modoMaquete(false)
+  gsap.set(camGaleria, { autoAlpha: 0 })
 
   // ---------- a imagem de perto ----------
+  // as versões desfocada e de bordas macias são canvases fora da tela do tamanho da imagem (até 2560x1440, ~15 MB
+  // cada): feitas na entrada, antes do primeiro quadro, e soltas (width = 0) quando a galeria abre e quando a rua
+  // volta (liberaCanvases)
   type Perto = {
     img: HTMLImageElement
-    borrada: HTMLCanvasElement
-    suave: HTMLCanvasElement
+    borrada: HTMLCanvasElement | null
+    suave: HTMLCanvasElement | null
+    recorte: Ret
+  }
+  const pertos = new Set<Perto>()
+  const borradaDe = (pt: Perto) => (pt.borrada ??= desfocada(pt.img, pt.img.naturalWidth, pt.img.naturalHeight))
+  const suaveDe = (pt: Perto) => (pt.suave ??= esfumada(pt.img, pt.img.naturalWidth, pt.img.naturalHeight))
+  const solta = (c: HTMLCanvasElement | null) => {
+    if (c) c.width = c.height = 0
+  }
+  function liberaCanvases() {
+    for (const pt of pertos) {
+      solta(pt.borrada)
+      solta(pt.suave)
+      pt.borrada = null
+      pt.suave = null
+    }
+    for (const c of borradas.values()) solta(c)
+    for (const c of entornos.values()) solta(c)
+    borradas.clear()
+    entornos.clear()
   }
   const perto = new Map<number, Promise<Perto | null>>()
-  function carregaPerto(i: number) {
-    const p = itens[i]?.projeto?.janela?.perto
+  function carregaPerto(k: number) {
+    const p = entradas[k] ? projetoDe(k).perto : null
     if (!p) return Promise.resolve(null)
-    let pr = perto.get(i)
+    let pr = perto.get(k)
     if (!pr) {
       const img = new Image()
       img.decoding = 'async'
       img.src = motor.url(p)
       pr = img.decode().then(
-        () => ({
-          img,
-          borrada: desfocada(img, img.naturalWidth, img.naturalHeight),
-          suave: esfumada(img, img.naturalWidth, img.naturalHeight),
-        }),
+        () => {
+          const pt: Perto = { img, borrada: null, suave: null, recorte: p.recorte }
+          pertos.add(pt)
+          return pt
+        },
         () => null,
       )
-      perto.set(i, pr)
+      perto.set(k, pr)
     }
     return pr
   }
@@ -484,34 +350,45 @@ export function criaExplorador(refs: ExploradorRefs, op: Opcoes) {
   // ---------- pintura do zoom (no canvas da caminhada) ----------
   type Fonte = {
     img: CanvasImageSource
+    /** a versão acesa da mesma imagem: o andar do projeto fica aceso durante o zoom */
+    acesa: CanvasImageSource | null
     w: number
     h: number
     q0: Quadro
+    /** o alvo do zoom e o andar inteiro, nos px da imagem */
     janela: Ret
+    andar: Ret
+    /** quantos pixels de detalhe a imagem tem na largura (a carregada, ou o original de onde ela saiu, o menor) */
+    natural: number
   }
-  function fonteDe(i: number): Fonte | null {
+  /** a imagem do prédio na tela (a frente, ou o recorte da vista geral sem ela) e o andar do projeto k nela */
+  function fonteDe(k: number, acesa: HTMLImageElement | null): Fonte | null {
+    const i = predioDe(k)
     const it = itens[i]
-    const j = it.projeto?.janela?.ret
-    if (!j) return null
+    const pj = projetoDe(k)
     const fr = motor.frente(i)
-    if (fr)
-      return {
-        img: fr.img,
-        w: fr.f.width,
-        h: fr.f.height,
-        q0: fr.q,
-        janela: j,
-      }
-    // sem a frente: o recorte da vista geral, com a janela levada a ela
+    if (fr) {
+      const natural = Math.min(fr.img.naturalWidth || fr.f.width, fr.f.origem ?? Infinity)
+      return { img: fr.img, acesa, w: fr.f.width, h: fr.f.height, q0: fr.q, janela: pj.alvo, andar: pj.ret, natural }
+    }
+    if (!it.frente) return null
+    // sem a frente: o recorte da vista geral, com o andar levado a ela
     const pa = motor.parada(i)
+    const gi = pa.img as HTMLImageElement
     return {
+      natural: gi.naturalWidth || pa.w,
       img: pa.img,
+      acesa,
       w: pa.w,
       h: pa.h,
       q0: pa.q,
-      janela: janelaNaGeral(it.vistaGeral, it.frente!.ret, j),
+      janela: retNaGeral(it.vistaGeral, it.frente.ret, pj.alvo),
+      andar: retNaGeral(it.vistaGeral, it.frente.ret, pj.ret),
     }
   }
+  /** a versão acesa da imagem que fonteDe usa (já carregada pelo convite; não segura a entrada) */
+  const acesaDe = (k: number) =>
+    Promise.race([motor.acesa(predioDe(k), !!motor.frente(predioDe(k))), espera(250).then(() => null)])
 
   type Z = {
     u: number
@@ -519,29 +396,107 @@ export function criaExplorador(refs: ExploradorRefs, op: Opcoes) {
     mira: number
     aPerto: number
     borra: number
+    /** o mergulho: aproximação extra em torno do centro da tela, depois do zoom */
+    k: number
+    /** a fachada em volta da imagem de perto, passada à versão desfocada (além do limite de ampliação dela) */
+    desfoca: number
   }
+
+  /**
+   * A troca da fachada pela imagem de perto no zoom de entrada (e, ao contrário, na volta): o progresso `u` em que a
+   * fachada chega ao limite de ampliação (progressoDoDissolve, com a escala desenhada de verdade e a densidade do
+   * canvas) e o tempo disso numa tl de duração D com a curva do zoom.
+   */
+  function troca(f: Fonte, q1: Quadro, D: number) {
+    const dpr = Math.min(devicePixelRatio || 1, 2)
+    const u = progressoDoDissolve(f.natural, f.w * f.q0.s, f.w * q1.s, dpr)
+    const t = D * tempoDaCurva(gsap.parseEase(CURVA_ZOOM), u)
+    const dur = clamp(t, TROCA_MIN, DISSOLVE_PERTO)
+    return { u, t, dur, lnR: Math.log(q1.s / f.q0.s) }
+  }
+
+  /**
+   * Na volta, o instante (s, na tl da volta) em que a fachada desce ao limite: o recuo (u de 1 a 0 em DV a partir de
+   * 0,8 s) e o mergulho que ainda desfaz (k de MERGULHO a 1, de 0,3 a 1,2 s) somam na escala. Amostrado a 240 Hz.
+   */
+  function instanteDaVolta(uL: number, lnR: number, DV: number) {
+    const e3 = gsap.parseEase(CURVA_ZOOM)
+    const e2 = gsap.parseEase('power2.out')
+    for (let t = 0.8; t <= 0.8 + DV; t += 1 / 240) {
+      const u = 1 - e3(clamp((t - 0.8) / DV, 0, 1))
+      const k = MERGULHO + (1 - MERGULHO) * e2(clamp((t - 0.3) / 0.9, 0, 1))
+      if (u * lnR + Math.log(k) <= uL * lnR) return t
+    }
+    return 0.8 + DV
+  }
+
   function pintaZoom(f: Fonte, pt: Perto | null, q1: Quadro, z: Z) {
-    // no meio do zoom, menos pixels (o canvas é esticado pelo CSS); parado na varanda ou na fachada, resolução cheia
-    const d = motor.pintor.mede(rapido(z.u))
-    const qf = interpola(f.q0, q1, z.u, vp())
+    // resolução cheia o zoom todo (nada de canvas reduzido aqui: a fachada e a imagem de perto têm de ficar nítidas)
+    const d = motor.pintor.mede(false)
+    const V = vp()
+    const qf = mergulha(interpola(f.q0, q1, z.u, V), z.k, V)
     ctx.setTransform(1, 0, 0, 1, 0, 0)
     ctx.globalAlpha = 1
     ctx.fillStyle = NOITE
     ctx.fillRect(0, 0, pintura.width, pintura.height)
     ctx.imageSmoothingEnabled = true
     ctx.imageSmoothingQuality = 'high'
-    if (z.aPerto < 1) {
-      ctx.setTransform(d * qf.s, 0, 0, d * qf.s, d * qf.x, d * qf.y)
-      ctx.drawImage(f.img, 0, 0, f.w, f.h)
+    // a imagem de perto, alinhada à fachada: quanto ela passa da tela decide se as bordas macias ainda aparecem
+    let qp: Quadro | null = null
+    let duro = 0 // 0 = a versão de bordas macias; 1 = a inteira (as bordas já saíram da tela)
+    if (pt) {
+      const pw = pt.img.naturalWidth
+      const ph = pt.img.naturalHeight
+      qp = pertoNaFrente(f.janela, pt.recorte, pw, ph, qf)
+      const x1 = qp.x + pw * qp.s
+      const y1 = qp.y + ph * qp.s
+      // a versão inteira só entra com as quatro bordas já fora da tela (pela sobra do quadro final)
+      const fora = Math.min(-qp.x, x1 - V.w, -qp.y, y1 - V.h)
+      duro = clamp(fora / (((SOBRA_FINAL - 1) / 2.5) * Math.min(V.w, V.h)), 0, 1)
+    }
+    const desfoca = pt ? z.desfoca : 0
+    // a imagem de perto inteira cobrindo a tela: a fachada nem é pintada
+    const fachada = !(pt && z.aPerto >= 1 && duro >= 1)
+    if (fachada) {
+      if (desfoca < 1) {
+        ctx.setTransform(d * qf.s, 0, 0, d * qf.s, d * qf.x, d * qf.y)
+        ctx.drawImage(f.img, 0, 0, f.w, f.h)
+      }
+      if (f.acesa && desfoca < 1) {
+        // o andar do projeto aceso (a original recortada por ele)
+        const a = retNaTela(qf, f.andar)
+        ctx.setTransform(1, 0, 0, 1, 0, 0)
+        ctx.save()
+        ctx.beginPath()
+        ctx.rect(Math.round(a.x * d), Math.round(a.y * d), Math.round(a.w * d), Math.round(a.h * d))
+        ctx.clip()
+        ctx.setTransform(d * qf.s, 0, 0, d * qf.s, d * qf.x, d * qf.y)
+        ctx.drawImage(f.acesa, 0, 0, f.w, f.h)
+        ctx.restore()
+      }
+      if (desfoca > 0) {
+        // além do limite, a fachada em volta da imagem de perto fica fora de foco (pré-assada; nada serrilha)
+        ctx.setTransform(d * qf.s, 0, 0, d * qf.s, d * qf.x, d * qf.y)
+        ctx.globalAlpha = desfoca
+        ctx.drawImage(fonteEntorno(f), 0, 0, f.w, f.h)
+        ctx.globalAlpha = 1
+      }
       const r = retNaTela(qf, f.janela)
       ctx.setTransform(1, 0, 0, 1, 0, 0)
-      if (z.escurece > 0) {
-        // o resto da fachada escurece; a varanda continua acesa
-        ctx.fillStyle = `rgba(4,7,12,${z.escurece})`
+      // o resto da fachada escurece e a varanda continua acesa; depois da troca, o entorno inteiro fica quase com o
+      // brilho da fachada (ESCURECE_ENTORNO, por igual: a imagem de perto é quem mostra a varanda)
+      const fora = z.escurece * (1 - desfoca) + ESCURECE_ENTORNO * desfoca
+      const dentro = ESCURECE_ENTORNO * desfoca
+      if (fora > 0) {
+        ctx.fillStyle = `rgba(4,7,12,${fora})`
         ctx.beginPath()
         ctx.rect(0, 0, pintura.width, pintura.height)
         ctx.rect(r.x * d, r.y * d, r.w * d, r.h * d)
         ctx.fill('evenodd')
+      }
+      if (dentro > 0) {
+        ctx.fillStyle = `rgba(4,7,12,${dentro})`
+        ctx.fillRect(r.x * d, r.y * d, r.w * d, r.h * d)
       }
       if (z.mira > 0) {
         ctx.globalAlpha = z.mira * (1 - z.aPerto)
@@ -551,16 +506,15 @@ export function criaExplorador(refs: ExploradorRefs, op: Opcoes) {
         ctx.globalAlpha = 1
       }
     }
-    if (pt && z.aPerto > 0) {
+    if (pt && qp && z.aPerto > 0) {
       const pw = pt.img.naturalWidth
       const ph = pt.img.naturalHeight
-      const qp = pertoNaFrente(f.janela, pw, ph, qf)
       ctx.setTransform(d * qp.s, 0, 0, d * qp.s, d * qp.x, d * qp.y)
-      // no meio do dissolve, a versão de bordas macias (a imagem ainda não cobre a tela); no fim, a inteira
-      const k = z.aPerto >= 1 ? 1 : Math.max(0, (z.aPerto - 0.7) / 0.3) ** 2
+      // enquanto as bordas dela estão na tela, a versão de bordas macias; quando passam da tela, a inteira
+      const k = duro
       if (k < 1) {
         ctx.globalAlpha = z.aPerto
-        ctx.drawImage(pt.suave, 0, 0, pw, ph)
+        ctx.drawImage(suaveDe(pt), 0, 0, pw, ph)
       }
       if (k > 0) {
         ctx.globalAlpha = z.aPerto * k
@@ -568,7 +522,7 @@ export function criaExplorador(refs: ExploradorRefs, op: Opcoes) {
       }
       if (z.borra > 0) {
         ctx.globalAlpha = z.aPerto * z.borra
-        ctx.drawImage(pt.borrada, 0, 0, pw, ph)
+        ctx.drawImage(borradaDe(pt), 0, 0, pw, ph)
       }
     } else if (z.borra > 0) {
       // sem a imagem de perto: o desfoque é o da própria fachada
@@ -579,12 +533,28 @@ export function criaExplorador(refs: ExploradorRefs, op: Opcoes) {
     ctx.setTransform(1, 0, 0, 1, 0, 0)
     ctx.globalAlpha = 1
   }
-  const borradas = new WeakMap<object, HTMLCanvasElement>()
+  const borradas = new Map<object, HTMLCanvasElement>()
+  /**
+   * A fachada desfocada. O desfoque parte do tamanho NATURAL da imagem: a carregada pode ser a de 1280 desenhada nos
+   * 2560 px da frente (passar f.w como origem recortava só um quarto dela, ampliado, e o resto da tela ficava preto).
+   */
   function fonteBorrada(f: Fonte) {
     let b = borradas.get(f.img as object)
     if (!b) {
-      b = desfocada(f.img, f.w, f.h)
+      const el = f.img as HTMLImageElement
+      b = desfocada(f.img, el.naturalWidth || f.w, el.naturalHeight || f.h)
       borradas.set(f.img as object, b)
+    }
+    return b
+  }
+  /** o entorno da imagem de perto depois da troca: a fachada só levemente fora de foco (sem lama nem breu) */
+  const entornos = new Map<object, HTMLCanvasElement>()
+  function fonteEntorno(f: Fonte) {
+    let b = entornos.get(f.img as object)
+    if (!b) {
+      const el = f.img as HTMLImageElement
+      b = desfocada(f.img, el.naturalWidth || f.w, el.naturalHeight || f.h, 8, 2)
+      entornos.set(f.img as object, b)
     }
     return b
   }
@@ -595,7 +565,10 @@ export function criaExplorador(refs: ExploradorRefs, op: Opcoes) {
   /** um passo velho (o explorador foi fechado ou outra transição começou) sai sem deixar a pintura por cima */
   function abandona(g: number) {
     if (pintandoG === g) pintaNoRelogio(null)
-    if (!st.ocupado && st.estado === 'rua') pintura.style.zIndex = ''
+    if (!st.ocupado && st.estado === 'rua') {
+      pintura.style.zIndex = ''
+      camGaleria.style.zIndex = ''
+    }
   }
   let pintandoG = -1
   let pintando: (() => void) | null = null
@@ -606,76 +579,25 @@ export function criaExplorador(refs: ExploradorRefs, op: Opcoes) {
     if (fn) gsap.ticker.add(fn)
   }
 
-  /** o quadro final do zoom e onde a maquete entra de frente */
-  function alvosDoZoom(i: number, f: Fonte, pt: { img: HTMLImageElement } | null) {
-    if (pt) {
-      const pw = pt.img.naturalWidth
-      const ph = pt.img.naturalHeight
-      return {
-        q1: quadroJanela(f.janela, pw, ph, vp()),
-        alvo: retPertoNaTela(pw, ph, vp()),
-      }
-    }
-    const q1 = quadroJanelaSemPerto(f.janela, vp(), movel() ? 0.92 : 0.72)
-    return { q1, alvo: retNaTela(q1, f.janela) }
+  /** o quadro final do zoom: o andar alinhado à imagem de perto, ou centrado na tela sem ela */
+  function quadroFinal(f: Fonte, pt: Perto | null): Quadro {
+    if (pt) return mergulha(quadroJanela(f.janela, pt.recorte, pt.img.naturalWidth, pt.img.naturalHeight, vp()), SOBRA_FINAL, vp())
+    return quadroJanelaSemPerto(f.janela, vp(), movel() ? 0.92 : 0.72)
   }
 
-  // ---------- card e pontos ----------
-  function entradaCard() {
-    const t = gsap.timeline()
-    t.fromTo(
-      card,
-      { autoAlpha: 0, x: movel() ? 0 : 56, y: movel() ? 24 : 0 },
-      { autoAlpha: 1, x: 0, y: 0, duration: 0.55, ease: 'power3.out' },
-      0,
-    )
-    t.fromTo([pontos3d, pontosFixos], { autoAlpha: 0 }, { autoAlpha: 1, duration: 0.45, ease: 'power1.out' }, 0.1)
-    return t
+  // ---------- o filme em volta da foto da entrada ----------
+  /** as outras fotos, a lâmina do texto e a linha de baixo: chegam depois da foto da entrada, e saem antes dela */
+  const restoDe = (el: HTMLElement | null) => filme()?.resto(el) ?? []
+  /** a foto de uma <figure> do filme pronta para o dissolve (ela fica com loading="eager"); não segura além de ESPERA_FOTO */
+  async function fotoPronta(el: HTMLElement | null) {
+    if (!el) return
+    // as fotos entram no DOM no render que abriu o explorador ("Ver na rua" chega sem a rua ter parado no prédio)
+    for (let n = 0; n < 30 && !el.querySelector('img'); n++) await espera(16)
+    const img = el.querySelector('img')
+    if (!img) return
+    img.loading = 'eager'
+    await Promise.race([img.decode().catch(() => {}), espera(ESPERA_FOTO)])
   }
-  const saidaCard = () =>
-    gsap
-      .timeline()
-      .to(card, { autoAlpha: 0, x: movel() ? 0 : 32, duration: 0.3, ease: 'power2.in' }, 0)
-      .to([pontos3d, pontosFixos], { autoAlpha: 0, duration: 0.25 }, 0)
-
-  // ---------- a maquete 3D ----------
-  function api() {
-    return modo3d ? ponte.api() : null
-  }
-  function arcoPose(a: PoseApi, A: Pose, B: Pose, dur: number, ease = 'power2.inOut') {
-    const p = { u: 0 }
-    return gsap.to(p, {
-      u: 1,
-      duration: dur,
-      ease,
-      onUpdate: () => a.set(interpolaPose(A, B, p.u)),
-    })
-  }
-  /** o modelo chegou depois da transição: dissolve sobre a imagem fixa, já na pose do corte */
-  function assenta3d() {
-    const a = ponte.api()
-    if (!a || modo3d || st.ocupado || st.estado !== 'projeto') return
-    const pc = poseDoCorte()
-    a.set(pc)
-    a.arrasto(pc)
-    modo3d = true
-    camProjeto.dataset.modo = '3d'
-    host3d.style.visibility = 'visible'
-    gsap.fromTo(host3d, { opacity: 0 }, { opacity: 1, duration: 0.5, ease: 'power1.inOut', onComplete: notifica })
-    gsap.to(pontosFixos, { autoAlpha: 0, duration: 0.3 })
-    gsap.to(pontos3d, { autoAlpha: 1, duration: 0.45, delay: 0.2 })
-  }
-  ponte.aoChegar(() => queueMicrotask(assenta3d))
-  // o canvas caiu (contexto WebGL perdido): a planta volta à imagem fixa, com os pontos dela
-  ponte.aoFalhar(() => {
-    if (!modo3d) return
-    modoMaquete(false)
-    soltaInclinacao()
-    ajustaCorte()
-    gsap.set(pontos3d, { autoAlpha: 0 })
-    if (st.estado === 'projeto' && !st.ocupado) gsap.set(pontosFixos, { autoAlpha: 1 })
-    notifica()
-  })
 
   // ---------- história e âncoras (Review Focus 3) ----------
   let empurrado = false
@@ -749,7 +671,7 @@ export function criaExplorador(refs: ExploradorRefs, op: Opcoes) {
   }
 
   // ---------- transições ----------
-  async function executa(ev: ExploradorEvento, arg?: { indice?: number; comodo?: RoomId }) {
+  async function executa(ev: ExploradorEvento, arg?: { projeto?: number }) {
     if (!vivo) return
     const r = exploradorReducer(st, ev)
     if (!r.transicao) return
@@ -764,19 +686,10 @@ export function criaExplorador(refs: ExploradorRefs, op: Opcoes) {
     try {
       switch (r.transicao) {
         case 'entrar':
-          await entrar(arg?.indice ?? 0)
-          break
-        case 'fotos':
-          await irGaleria(arg?.comodo ?? comodoInicial())
-          break
-        case 'voltar-maquete':
-          await voltarMaquete()
+          await entrar(arg?.projeto ?? 0)
           break
         case 'voltar-rua':
           await voltarRua(true)
-          break
-        case 'sair':
-          await sair()
           break
         case 'proximo':
           await proximo()
@@ -800,11 +713,8 @@ export function criaExplorador(refs: ExploradorRefs, op: Opcoes) {
 
   /** o foco depois de cada transição */
   function depois(t: Transicao) {
-    // a camada ativa deixa de ser inerte já (o React confirma o mesmo valor no próximo render)
-    const ativa = st.estado === 'projeto' ? camProjeto : st.estado === 'galeria' ? camGaleria : null
-    if (ativa) ativa.inert = false
-    // o modelo chegou durante a transição: entra agora, por dissolve sobre a imagem fixa
-    if (st.estado === 'projeto' && !modo3d && ponte.api()) queueMicrotask(assenta3d)
+    // a galeria deixa de ser inerte já (o React confirma o mesmo valor no próximo render)
+    if (st.estado === 'galeria') camGaleria.inert = false
     if (focoNaRua) {
       const el = refs.raiz.querySelector<HTMLElement>(focoNaRua)
       focoNaRua = null
@@ -817,47 +727,42 @@ export function criaExplorador(refs: ExploradorRefs, op: Opcoes) {
       }
       return
     }
-    if (t === 'entrar' || t === 'voltar-maquete') {
-      if (t === 'entrar') titulo.focus({ preventScroll: true })
-      else card.querySelector<HTMLElement>(`[data-comodo="${comodo}"]`)?.focus({ preventScroll: true })
-    } else if (t === 'fotos') {
-      abas.querySelector<HTMLElement>('[aria-current="true"]')?.focus({ preventScroll: true })
-    }
+    if (t === 'entrar') titulo.focus({ preventScroll: true })
   }
 
   // -- entrar --
-  async function entrar(i: number) {
+  async function entrar(k: number) {
     const g = geracao
-    indice = i
-    comodo = null
+    const i = predioDe(k)
+    zeraTroca()
+    projeto = k
     notifica()
     motor.abreExplorador()
     empurra()
-    if (ponte.pode3d) ponte.pede()
-    const pPerto = carregaPerto(i)
-    gsap.set([card, pontos3d, pontosFixos], { autoAlpha: 0 })
-    gsap.set(zoomCorte, { x: 0, y: 0, scale: 1 })
-    modoMaquete(false)
+    const pPerto = carregaPerto(k)
     // a régua sai; o título e a dica já estão escondidos na frente
     gsap.to(uiRua(), { autoAlpha: 0, duration: 0.25, ease: 'power2.out' })
-    await espera(0) // o React aplica o estado (o card do projeto certo) antes de medir
+    await espera(0) // o React aplica o estado (o filme do projeto certo, com as fotos no DOM) antes de medir
     if (!vale(g)) return abandona(g)
-    ajustaCorte()
+    await filme()?.pronto()
+    if (!vale(g)) return abandona(g)
+    // o filme parado na primeira foto do cômodo inicial, já no lugar dela: é nela que a entrada dissolve. A foto já
+    // começa a chegar, durante o zoom; o resto do filme fica escondido até ela aparecer
+    const el = filme()?.poeNoComodo(comodoInicial()) ?? null
+    const resto = restoDe(el)
+    const pFoto = fotoPronta(el)
+    gsap.set(resto, { autoAlpha: 0, y: 0 })
+    if (el) gsap.set(el, { autoAlpha: 1, scale: 1 })
 
-    // sem a janela ou a frente (dados incompletos), a entrada é o fade no lugar, como no movimento reduzido
-    const f = fonteDe(i)
+    // sem a frente (dados incompletos), a entrada é o fade no lugar, como no movimento reduzido
+    const ac = reduzido ? null : await acesaDe(k)
+    if (!vale(g)) return abandona(g)
+    const f = fonteDe(k, ac)
     if (reduzido || !f) {
-      gsap.set(camProjeto, { autoAlpha: 0 })
-      gsap.set([card, pontosFixos], { autoAlpha: 1 })
-      await tl(
-        registra(
-          gsap.timeline().to(camProjeto, {
-            autoAlpha: 1,
-            duration: 0.45,
-            ease: 'power1.inOut',
-          }),
-        ),
-      )
+      await pFoto
+      if (!vale(g)) return abandona(g)
+      gsap.set(resto, { autoAlpha: 1 })
+      await tl(registra(gsap.timeline().to(camGaleria, { autoAlpha: 1, duration: 0.45, ease: 'power1.inOut' })))
       if (!vale(g)) return abandona(g)
       motor.poeFrente(i, 0)
       return
@@ -866,8 +771,17 @@ export function criaExplorador(refs: ExploradorRefs, op: Opcoes) {
     // a imagem de perto não segura o zoom: se não chegou em ~0,7 s, o zoom é suave sobre a frente
     const pt = await Promise.race([pPerto, espera(700).then(() => null)])
     if (!vale(g)) return abandona(g)
-    const { q1, alvo } = alvosDoZoom(i, f, pt)
-    const z: Z = { u: 0, escurece: 0, mira: 0, aPerto: 0, borra: 0 }
+    const q1 = quadroFinal(f, pt)
+    const D = pt ? 1.25 : 0.9
+    // a troca pela imagem de perto acontece antes de a fachada passar do limite de ampliação (e a desfocada que a
+    // substitui em volta já fica pronta aqui, fora do zoom)
+    const tr = pt ? troca(f, q1, D) : null
+    if (tr && tr.u < 1) fonteEntorno(f)
+    if (pt) {
+      suaveDe(pt)
+      borradaDe(pt)
+    } else fonteBorrada(f)
+    const z: Z = { u: 0, escurece: 0, mira: 0, aPerto: 0, borra: 0, k: 1, desfoca: 0 }
     const pinta = () => pintaZoom(f, pt, q1, z)
     pinta()
     pintura.style.zIndex = '7'
@@ -875,57 +789,68 @@ export function criaExplorador(refs: ExploradorRefs, op: Opcoes) {
     motor.poeFrente(i, 0)
     pintaNoRelogio(pinta)
 
-    // 1. a mira: a fachada aproxima até a varanda, o resto escurece; a imagem de perto dissolve no fim
-    const D = pt ? 1.25 : 0.9
+    // 1. a mira: a fachada aproxima até o andar, o resto escurece; a imagem de perto dissolve por cima, inteira
+    //    antes de a fachada passar do limite de ampliação, e o zoom segue nela (a fachada em volta, desfocada)
     const t1 = registra(gsap.timeline())
-    t1.to(z, { u: 1, duration: D, ease: 'power3.inOut' }, 0)
+    t1.to(z, { u: 1, duration: D, ease: CURVA_ZOOM }, 0)
       .to(z, { escurece: 0.45, duration: 0.45, ease: 'power1.out' }, 0.06)
       .to(z, { mira: 1, duration: 0.25, ease: 'power1.out' }, 0.18)
-    if (pt) t1.to(z, { aPerto: 1, duration: D * 0.36, ease: 'power1.inOut' }, D * 0.6)
+    if (tr) {
+      // a troca nunca em tempo zero: começa no primeiro quadro, no mais cedo, e dura ao menos TROCA_MIN
+      t1.to(z, { aPerto: 1, duration: tr.dur, ease: 'power1.inOut' }, Math.min(D * 0.6, Math.max(0, tr.t - tr.dur)))
+      if (tr.u < 1) {
+        const ini = Math.max(0, tr.t - DESFOCA_FACHADA)
+        t1.to(z, { desfoca: 1, duration: Math.max(TROCA_MIN, tr.t - ini), ease: 'power1.inOut' }, ini)
+      }
+    }
     await tl(t1)
     if (!vale(g)) return abandona(g)
 
-    // a maquete pode ter chegado durante o zoom; senão, a imagem fixa (e a 3D entra depois, por dissolve)
-    const a = ponte.pode3d ? await ponte.espera(pt ? 450 : 300) : null
+    // a foto não segura a entrada além de ESPERA_FOTO (fotoPronta): aparece quando chegar
+    await pFoto
     if (!vale(g)) return abandona(g)
-    const ci = inclinado(alvo)
-    let A: Pose | null = null
-    let B: Pose | null = null
-    if (a) {
-      A = poseFrente(alvo, vp())
-      B = poseDoCorte()
-      a.arrasto(null)
-      a.set(A)
-      modoMaquete(true)
-    } else {
-      preparaInclinacao(ci.origem)
-      gsap.set(zoomCorte, ci.inclinado)
-    }
-    gsap.set(camProjeto, { autoAlpha: 1 })
 
-    // 2. a imagem de perto desfoca e fica transparente sobre a maquete
+    // 2. o mergulho: a imagem de perto aproxima mais um pouco e desfoca; a foto dissolve por cima, já no lugar dela
+    //    no filme (a galeria fica acima da pintura até cobri-la); depois chegam as outras fotos, o texto e a linha
+    camGaleria.style.zIndex = '8'
+    const linha = resto.filter((x) => x.hasAttribute('data-filme-linha'))
+    const outras = resto.filter((x) => !x.hasAttribute('data-filme-linha'))
+    if (el) gsap.set(el, { scale: 1.04, transformOrigin: '50% 50%' })
     const t2 = registra(gsap.timeline())
-    t2.to(z, { borra: 1, duration: 0.42, ease: 'power2.in' }, 0).to(pintura, { opacity: 0, duration: 0.42, ease: 'power2.in' }, 0)
-    // 3. a câmera sobe até a vista do corte; o card entra
-    const t3 = registra(gsap.timeline({ delay: 0.1 }))
-    if (a && A && B) t3.add(arcoPose(a, A, B, 1.3), 0).add(entradaCard(), 0.8)
-    else t3.to(zoomCorte, { ...ci.deitado, duration: 1.1, ease: 'power2.inOut' }, 0).add(entradaCard(), 0.7)
+    t2.to(z, { k: MERGULHO, duration: 1.0, ease: 'power2.in' }, 0)
+      .to(z, { borra: 1, duration: 0.6, ease: 'power2.in' }, 0.1)
+      .to(camGaleria, { autoAlpha: 1, duration: 0.55, ease: 'power1.inOut' }, 0.45)
+      .to(outras, { autoAlpha: 1, duration: 0.7, ease: 'power1.inOut' }, 0.95)
+      .fromTo(linha, { autoAlpha: 0, y: 14 }, { autoAlpha: 1, y: 0, duration: 0.7, ease: 'power3.out' }, 1.0)
+    if (el) t2.to(el, { scale: 1, duration: 1.2, ease: 'power3.out' }, 0.45)
+    t2.call(
+        () => {
+          // a galeria cobre a tela: a pintura sai de baixo dela (e os canvases fora da tela são soltos)
+          pintaNoRelogio(null)
+          motor.pintor.mostra(false)
+          pintura.style.zIndex = ''
+          camGaleria.style.zIndex = ''
+          liberaCanvases()
+        },
+        undefined,
+        1.0,
+      )
     await tl(t2)
     if (!vale(g)) return abandona(g)
-    pintaNoRelogio(null)
-    motor.pintor.mostra(false)
-    pintura.style.zIndex = ''
-    await tl(t3)
-    if (!vale(g)) return abandona(g)
-    if (a && B) a.arrasto(B)
-    else soltaInclinacao()
   }
 
   // -- voltar à rua (e o começo do "Próximo projeto") --
-  async function fechaMaquete(i: number) {
+  async function fechaGaleria(k: number) {
     const g = geracao
-    const f = fonteDe(i)
-    const pt = f ? await Promise.race([carregaPerto(i), espera(300).then(() => null)]) : null
+    zeraTroca()
+    const i = predioDe(k)
+    // a volta sai da foto mais central do filme (parado aqui: a inércia não a troca no meio da saída)
+    const el = filme()?.fotoCentral() ?? null
+    const resto = restoDe(el)
+    const ac = reduzido ? null : await acesaDe(k)
+    if (!vale(g)) return abandona(g)
+    const f = fonteDe(k, ac)
+    const pt = f ? await Promise.race([carregaPerto(k), espera(300).then(() => null)]) : null
     if (!vale(g)) return abandona(g)
     if (reduzido || !f) {
       motor.repouso(i)
@@ -933,365 +858,109 @@ export function criaExplorador(refs: ExploradorRefs, op: Opcoes) {
         registra(
           gsap
             .timeline()
-            .to(camProjeto, {
-              autoAlpha: 0,
-              duration: 0.45,
-              ease: 'power1.inOut',
-            })
+            .to(camGaleria, { autoAlpha: 0, duration: 0.45, ease: 'power1.inOut' })
             .to(uiRua(), { autoAlpha: 1, duration: 0.45 }, 0),
         ),
       )
       return
     }
-    const { q1, alvo } = alvosDoZoom(i, f, pt)
-    const ci = inclinado(alvo)
-    registra(saidaCard())
-    // 1. a câmera desce do corte até a varanda, de frente
-    const a = api()
-    if (a) {
-      a.arrasto(null)
-      registra(gsap.timeline().add(arcoPose(a, a.get(), poseFrente(alvo, vp()), 1.05)))
-    } else {
-      ajustaCorte()
-      preparaInclinacao(ci.origem)
-      gsap.set(zoomCorte, ci.deitado)
-      registra(
-        gsap.timeline().to(zoomCorte, {
-          ...ci.inclinado,
-          duration: 0.9,
-          ease: 'power2.inOut',
-          delay: 0.05,
-        }),
-      )
+    const q1 = quadroFinal(f, pt)
+    // o caminho inverso: a pintura volta por baixo da galeria, no ponto em que a entrada a deixou
+    // a mesma troca da entrada, ao contrário: a fachada só volta nítida quando o recuo a traz ao limite de ampliação
+    const DV = 0.95
+    const tr = pt ? troca(f, q1, DV) : null
+    if (tr && tr.u < 1) fonteEntorno(f)
+    if (pt) {
+      suaveDe(pt)
+      borradaDe(pt)
     }
-    await espera(900)
-    if (!vale(g)) return abandona(g)
-
-    // 2. a imagem de perto volta por cima, do desfoque ao nítido; 3. a fachada recua até o repouso
-    const z: Z = {
-      u: 1,
-      escurece: 0.45,
-      mira: 0,
-      aPerto: pt ? 1 : 0,
-      borra: 1,
-    }
+    // a fachada volta nítida quando desce ao limite (com o mergulho ainda desfazendo), e sempre antes de a câmera parar
+    const fimVolta = 0.8 + DV
+    const tVolta = tr ? Math.min(instanteDaVolta(tr.u, tr.lnR, DV), fimVolta - DESFOCA_FACHADA) : 0.85
+    const z: Z = { u: 1, escurece: 0.45, mira: 0, aPerto: pt ? 1 : 0, borra: 1, k: MERGULHO, desfoca: tr && tr.u < 1 ? 1 : 0 }
     const pinta = () => pintaZoom(f, pt, q1, z)
     pinta()
+    camGaleria.style.zIndex = '8'
     pintura.style.zIndex = '7'
     motor.pintor.mostra(true)
-    gsap.set(pintura, { opacity: 0 })
     pintaNoRelogio(pinta)
+
+    // 1. o resto do filme sai e a foto central dissolve, aproximando, sobre a imagem de perto desfocada; 2. ela fica
+    //    nítida e volta ao enquadramento da varanda; 3. a fachada recua até o repouso
     const t = registra(gsap.timeline())
-    t.to(pintura, { opacity: 1, duration: 0.36, ease: 'power2.out' }, 0)
-      .to(z, { borra: 0, duration: 0.4, ease: 'power2.out' }, 0.04)
+    t.to(resto, { autoAlpha: 0, duration: 0.3, ease: 'power1.in' }, 0)
+    if (el) t.to(el, { scale: 1.06, transformOrigin: '50% 50%', duration: 0.7, ease: 'power2.in' }, 0.1)
+    t.to(camGaleria, { autoAlpha: 0, duration: 0.5, ease: 'power1.inOut' }, 0.25)
+      .to(z, { k: 1, duration: 0.9, ease: 'power2.out' }, 0.3)
+      .to(z, { borra: 0, duration: 0.45, ease: 'power2.out' }, 0.4)
       .call(
         () => {
-          gsap.set(camProjeto, { autoAlpha: 0 })
-          if (!modo3d) soltaInclinacao()
+          camGaleria.style.zIndex = ''
           pintura.style.zIndex = ''
         },
         undefined,
-        0.42,
+        0.8,
       )
-      .to(z, { u: 0, duration: 0.95, ease: 'power3.inOut' }, 0.4)
-      .to(z, { aPerto: 0, duration: 0.35, ease: 'power1.inOut' }, 0.45)
-      .to(z, { escurece: 0, duration: 0.5, ease: 'power1.inOut' }, 0.6)
-      .to(uiRua(), { autoAlpha: 1, duration: 0.45, ease: 'power2.out' }, 0.95)
+      .to(z, { u: 0, duration: DV, ease: CURVA_ZOOM }, 0.8)
+      .to(z, { aPerto: 0, duration: tr ? tr.dur : 0.35, ease: 'power1.inOut' }, Math.min(Math.max(0.85, tVolta), fimVolta - (tr ? tr.dur : 0.35)))
+      .to(z, { desfoca: 0, duration: DESFOCA_FACHADA, ease: 'power1.inOut' }, tVolta)
+      .to(z, { escurece: 0, duration: 0.5, ease: 'power1.inOut' }, 1.0)
+      .to(uiRua(), { autoAlpha: 1, duration: 0.45, ease: 'power2.out' }, 1.35)
     await tl(t)
     if (!vale(g)) return abandona(g)
     pintaNoRelogio(null)
+    if (el) gsap.set(el, { scale: 1 })
+    // de volta à rua: os canvases fora da tela são soltos (a próxima entrada os refaz)
+    liberaCanvases()
   }
 
   async function voltarRua(comCard: boolean) {
     const g = geracao
-    const i = indice!
+    const k = projeto!
     const voltaHist = desempilha()
-    await fechaMaquete(i)
+    await fechaGaleria(k)
     if (!vale(g)) return abandona(g)
     await voltaHist
     if (!vale(g)) return abandona(g)
-    a3dSolto()
     motor.fechaExplorador()
-    indice = null
+    projeto = null
     if (comCard) {
-      motor.mostraCard(i)
+      motor.mostraCard(k)
       // o foco volta a "Entrar no projeto" (no fim da transição, em depois())
-      focoNaRua = `[data-card="${itens[i].id}"] button`
+      focoNaRua = `[data-card="${projetoDe(k).slug}"] button`
     }
   }
-  /** da galeria direto à rua (voltar do navegador): fade curto no lugar, com a frente já no repouso por baixo */
-  async function sair() {
-    const g = geracao
-    const i = indice!
-    a3dSolto()
-    motor.repouso(i)
-    const t = registra(
-      gsap
-        .timeline()
-        .to([camGaleria, camProjeto], { autoAlpha: 0, duration: 0.45, ease: 'power1.inOut' }, 0)
-        .to(uiRua(), { autoAlpha: 1, duration: 0.45, ease: 'power2.out' }, 0.1),
-    )
-    await tl(t)
-    if (!vale(g)) return abandona(g)
-    soltaInclinacao()
-    motor.fechaExplorador()
-    indice = null
-    comodo = null
-    motor.mostraCard(i)
-    focoNaRua = `[data-card="${itens[i].id}"] button`
-  }
 
-  function a3dSolto() {
-    ponte.api()?.arrasto(null)
-  }
-
+  /** "Próximo projeto": o próximo andar com projeto, no mesmo prédio ou no próximo prédio do passeio */
   async function proximo() {
     const g = geracao
-    const i = indice!
-    const prox = i + 1
+    const k = projeto!
+    const prox = proximaEntrada(entradas, k)
     await voltarRua(false)
-    if (!vale(g) || prox >= itens.length) return
-    await motor.caminhaAte(prox)
+    if (!vale(g) || prox === null) return
+    // em outro prédio, anda pela rua até ele; no mesmo, entra direto
+    if (predioDe(prox) !== predioDe(k)) await motor.caminhaAte(predioDe(prox))
     // fechado durante a caminhada (âncora da nav, voltar do navegador): não abre nem foca nada
     if (!vale(g)) return
-    if (itens[prox].entravel) {
-      // a próxima tem projeto: entra (a fila é esta mesma transição, não um clique guardado)
-      st = { estado: 'rua', ocupado: false }
-      queueMicrotask(() => void executa({ tipo: 'entrar' }, { indice: prox }))
-      return
-    }
-    // "Em breve": para em frente a ela, com o card (sem botão) e o foco no alvo da construção
-    motor.mostraCard(prox)
-    focoNaRua = '[data-rua-alvo]'
+    // a fila é esta mesma transição, não um clique guardado
+    st = { estado: 'rua', ocupado: false }
+    queueMicrotask(() => void executa({ tipo: 'entrar' }, { projeto: prox }))
   }
 
   // -- galeria --
-  /** "Ver fotos" abre pelo living (o cômodo da imagem de perto), como a galeria do Arbo */
-  const comodoInicial = (): RoomId => {
-    const cs = itens[indice!].projeto!.comodos
-    return (cs.find((c) => c.id === 'living') ?? cs[0]).id
-  }
-  const projetoAtual = () => itens[indice!].projeto!
-  const fotosDe = (c: RoomId): FotoRua[] => projetoAtual().comodos.find((x) => x.id === c)?.fotos ?? []
-  let fotoAtual = 0 // qual dos dois <figure> está visível
-  let trocando = false
-
-  function poeFoto(el: HTMLElement, f: FotoRua, alt: string) {
-    const img = el.querySelector<HTMLImageElement>('[data-foto-img]')!
-    const fundo = el.querySelector<HTMLElement>('[data-foto-fundo]')!
-    const { props } = getImageProps({
-      src: f.src,
-      width: f.width,
-      height: f.height,
-      alt,
-      sizes: '100vw',
-      quality: 75,
-    })
-    const retrato = f.height > f.width
-    el.toggleAttribute('data-retrato', retrato)
-    img.alt = alt
-    img.sizes = props.sizes ?? '100vw'
-    img.srcset = props.srcSet ?? ''
-    img.src = props.src
-    // o fundo desfocado só precisa de uma versão pequena da foto
-    if (retrato) {
-      const peq = getImageProps({
-        src: f.src,
-        width: 640,
-        height: Math.round((640 * f.height) / f.width),
-        alt: '',
-        quality: 75,
-      }).props
-      fundo.style.backgroundImage = `url("${peq.src}")`
-    } else fundo.style.backgroundImage = ''
-    // a transição não espera a rede além disso: a foto aparece quando chegar (otimizador frio, rede lenta)
-    return Promise.race([img.decode().catch(() => {}), espera(ESPERA_FOTO)])
-  }
-  const altDe = (c: RoomId, n: number) => {
-    const nome = projetoAtual().comodos.find((x) => x.id === c)?.nome ?? ''
-    const tot = fotosDe(c).length
-    return `${nome}, ${projetoAtual().nome}${tot > 1 ? `, foto ${n + 1} de ${tot}` : ''}`
-  }
-
-  async function abreFoto(c: RoomId, n: number) {
-    const el = fotos[fotoAtual]
-    await poeFoto(el, fotosDe(c)[n], altDe(c, n))
-    gsap.set(el, { autoAlpha: 1, scale: 1, zIndex: 2 })
-    gsap.set(fotos[1 - fotoAtual], { autoAlpha: 0, zIndex: 1 })
-    comodo = c
-    foto = n
-    notifica()
-    // as outras fotos do cômodo já começam a chegar
-    for (const f of fotosDe(c)) {
-      const { props } = getImageProps({
-        src: f.src,
-        width: f.width,
-        height: f.height,
-        alt: '',
-        sizes: '100vw',
-        quality: 75,
-      })
-      const im = new Image()
-      im.sizes = props.sizes ?? '100vw'
-      im.srcset = props.srcSet ?? ''
-      im.src = props.src
-    }
-  }
-
-  /** troca de foto (ou de cômodo) por dissolve, as duas <figure> se alternando */
-  let pendente: { c: RoomId; n: number } | null = null
-  async function trocaFoto(c: RoomId, n: number) {
-    if (st.estado !== 'galeria' || st.ocupado) return
-    // no meio de um dissolve, fica só o último pedido (sem fila): ele roda quando o atual termina
-    if (trocando) {
-      pendente = { c, n }
-      return
-    }
-    if (c === comodo && n === foto) return
-    trocando = true
-    try {
-      const prox = fotos[1 - fotoAtual]
-      const ant = fotos[fotoAtual]
-      await poeFoto(prox, fotosDe(c)[n], altDe(c, n))
-      if (!vivo || st.estado !== 'galeria') return
-      fotoAtual = 1 - fotoAtual
-      comodo = c
-      foto = n
-      notifica()
-      gsap.set(prox, { zIndex: 2 })
-      gsap.set(ant, { zIndex: 1 })
-      const t = gsap.timeline()
-      if (reduzido) t.fromTo(prox, { autoAlpha: 0 }, { autoAlpha: 1, duration: 0.3 })
-      else t.fromTo(prox, { autoAlpha: 0, scale: 1.04 }, { autoAlpha: 1, scale: 1, duration: 0.8, ease: 'power2.out' })
-      await tl(t)
-      gsap.set(ant, { autoAlpha: 0 })
-    } finally {
-      trocando = false
-    }
-    const p = pendente
-    pendente = null
-    if (p && vivo) void trocaFoto(p.c, p.n)
+  const projetoAtual = () => projetoDe(projeto!)
+  /** a galeria abre no cômodo que a imagem de perto mostra, na primeira foto */
+  const comodoInicial = (): RoomId => projetoAtual().comodoInicial
+  /**
+   * Toda transição (entrar, voltar, fechar) começa com o filme quieto: a inércia de um gesto não pode trocar a foto
+   * central no meio da saída nem mexer na faixa de uma entrada nova.
+   */
+  function zeraTroca() {
+    filme()?.para()
   }
   function passo(d: 1 | -1) {
-    if (!comodo) return
-    const cs = projetoAtual().comodos
-    let ci = cs.findIndex((x) => x.id === comodo)
-    let n = foto + d
-    if (n >= cs[ci].fotos.length) {
-      ci = (ci + 1) % cs.length
-      n = 0
-    } else if (n < 0) {
-      ci = (ci - 1 + cs.length) % cs.length
-      n = cs[ci].fotos.length - 1
-    }
-    void trocaFoto(cs[ci].id, n)
-  }
-
-  async function irGaleria(c: RoomId) {
-    const g = geracao
-    fotoAtual = 0
-    await abreFoto(c, 0)
-    if (!vale(g)) return
-    const el = fotos[fotoAtual]
-    gsap.set(camGaleria, { autoAlpha: 0 })
-    gsap.set([legenda, abas], { autoAlpha: 0 })
-    const t = registra(gsap.timeline())
-    const a = api()
-    if (reduzido) {
-      t.to(camGaleria, { autoAlpha: 1, duration: 0.45 }).set([legenda, abas], {
-        autoAlpha: 1,
-      })
-    } else if (a) {
-      // a câmera entra pelo vão sem teto até o enquadramento do cômodo; a foto dissolve quando os quadros coincidem
-      a.arrasto(null)
-      gsap.set(el, { scale: 1.04, transformOrigin: '50% 50%' })
-      t.add(saidaCard(), 0)
-        .add(arcoPose(a, a.get(), poseComodo(c, vp()), 1.7), 0)
-        .to(camGaleria, { autoAlpha: 1, duration: 0.5, ease: 'power1.inOut' }, 1.2)
-        .to(el, { scale: 1, duration: 1.1, ease: 'power3.out' }, 1.2)
-        .fromTo(
-          [legenda, abas],
-          { autoAlpha: 0, y: 14 },
-          {
-            autoAlpha: 1,
-            y: 0,
-            duration: 0.7,
-            stagger: 0.08,
-            ease: 'power3.out',
-          },
-          1.5,
-        )
-    } else {
-      const [hx, hy] = pontoFixo(c)
-      gsap.set(el, { scale: 1.08, transformOrigin: '50% 50%' })
-      t.add(saidaCard(), 0)
-        .to(
-          zoomCorte,
-          {
-            x: W() / 2 - hx * ZOOM_FIXO,
-            y: H() / 2 - hy * ZOOM_FIXO,
-            scale: ZOOM_FIXO,
-            duration: 1.0,
-            ease: 'power2.inOut',
-          },
-          0,
-        )
-        .to(camGaleria, { autoAlpha: 1, duration: 0.55, ease: 'power1.inOut' }, 0.5)
-        .to(el, { scale: 1, duration: 1.2, ease: 'power3.out' }, 0.5)
-        .fromTo(
-          [legenda, abas],
-          { autoAlpha: 0, y: 14 },
-          {
-            autoAlpha: 1,
-            y: 0,
-            duration: 0.7,
-            stagger: 0.08,
-            ease: 'power3.out',
-          },
-          0.95,
-        )
-    }
-    await tl(t)
-  }
-
-  async function voltarMaquete() {
-    const el = fotos[fotoAtual]
-    const t = registra(gsap.timeline())
-    const a = api()
-    gsap.set(card, { autoAlpha: 0 })
-    if (reduzido) {
-      gsap.set(zoomCorte, { x: 0, y: 0, scale: 1 })
-      t.to(camGaleria, { autoAlpha: 0, duration: 0.45 }).set([card, pontosFixos], { autoAlpha: 1 })
-      await tl(t)
-      return
-    }
-    if (a) {
-      // o cômodo pode ter mudado nas abas: a volta parte do enquadramento do cômodo que está na tela
-      const A = poseComodo(comodo!, vp())
-      const B = poseDoCorte()
-      a.set(A)
-      t.to([legenda, abas], { autoAlpha: 0, duration: 0.25 }, 0)
-        .to(camGaleria, { autoAlpha: 0, duration: 0.45, ease: 'power1.inOut' }, 0.05)
-        .add(arcoPose(a, A, B, 1.6), 0.1)
-        .add(entradaCard(), 1.1)
-      await tl(t)
-      a.arrasto(B)
-    } else {
-      ajustaCorte()
-      const [hx, hy] = pontoFixo(comodo!)
-      gsap.set(zoomCorte, {
-        x: W() / 2 - hx * ZOOM_FIXO,
-        y: H() / 2 - hy * ZOOM_FIXO,
-        scale: ZOOM_FIXO,
-      })
-      t.to([legenda, abas], { autoAlpha: 0, duration: 0.25 }, 0)
-        .to(el, { scale: 1.08, duration: 0.7, ease: 'power2.in' }, 0)
-        .to(camGaleria, { autoAlpha: 0, duration: 0.5, ease: 'power1.inOut' }, 0.25)
-        .to(zoomCorte, { x: 0, y: 0, scale: 1, duration: 1.05, ease: 'power3.out' }, 0.25)
-        .add(entradaCard(), 0.7)
-      await tl(t)
-    }
-    gsap.set(el, { scale: 1 })
+    if (st.estado !== 'galeria' || st.ocupado) return
+    filme()?.passo(d)
   }
 
   /** volta à rua sem animação (âncora da nav, voltar do navegador no meio de uma transição) */
@@ -1301,34 +970,20 @@ export function criaExplorador(refs: ExploradorRefs, op: Opcoes) {
     tlAtual = []
     pintaNoRelogio(null)
     pintura.style.zIndex = ''
+    camGaleria.style.zIndex = ''
     // a caminhada do "Próximo projeto" termina já (a âncora repassada não pode encontrar a página travada)
     motor.terminaPasso()
-    gsap.killTweensOf([
-      camProjeto,
-      camGaleria,
-      card,
-      pontos3d,
-      pontosFixos,
-      zoomCorte,
-      legenda,
-      abas,
-      pintura,
-      host3d,
-      ...fotos,
-      ...uiRua(),
-    ])
-    gsap.set([camProjeto, camGaleria], { autoAlpha: 0 })
+    const doFilme = restoDe(null)
+    gsap.killTweensOf([camGaleria, pintura, ...doFilme, ...uiRua()])
+    gsap.set(doFilme, { autoAlpha: 1, scale: 1, y: 0 })
+    gsap.set(camGaleria, { autoAlpha: 0 })
     gsap.set(uiRua(), { autoAlpha: 1 })
     gsap.set(pintura, { opacity: 1 })
-    soltaInclinacao()
-    a3dSolto()
-    modoMaquete(false)
-    const tinha = indice !== null || st.estado !== 'rua' || st.ocupado
+    const tinha = projeto !== null || st.estado !== 'rua' || st.ocupado
     st = EXPLORADOR_INICIAL
-    indice = null
-    comodo = null
-    trocando = false
-    pendente = null
+    projeto = null
+    zeraTroca()
+    liberaCanvases()
     if (tinha) motor.fechaExplorador()
     notifica()
   }
@@ -1346,25 +1001,8 @@ export function criaExplorador(refs: ExploradorRefs, op: Opcoes) {
     }
   }
 
-  // ---------- redimensionar ----------
-  let rz = 0
-  function aoRedimensionar() {
-    cancelAnimationFrame(rz)
-    rz = requestAnimationFrame(() => {
-      if (st.ocupado || st.estado === 'rua') return
-      ajustaCorte()
-      const a = api()
-      if (a && st.estado === 'projeto') {
-        const pc = poseDoCorte()
-        a.set(pc)
-        a.arrasto(pc)
-      } else if (a && st.estado === 'galeria' && comodo) a.set(poseComodo(comodo, vp()))
-    })
-  }
-
   addEventListener('keydown', aoTeclar, sinal)
   addEventListener('popstate', aoPop, sinal)
-  addEventListener('resize', aoRedimensionar, sinal)
   document.addEventListener('click', aoClicarLink, {
     capture: true,
     signal: ctl.signal,
@@ -1372,17 +1010,16 @@ export function criaExplorador(refs: ExploradorRefs, op: Opcoes) {
   notifica()
 
   return {
-    entrar: (i: number) => {
-      if (!itens[i]?.entravel || motor.estado.animando) return
-      void executa({ tipo: 'entrar' }, { indice: i })
+    /** entra no projeto k (índice em entradasDaRua) */
+    entrar: (k: number) => {
+      if (!entradas[k] || motor.estado.animando) return
+      void executa({ tipo: 'entrar' }, { projeto: k })
     },
-    fotos: (c?: RoomId) => void executa({ tipo: 'fotos' }, { comodo: c }),
     voltar: () => void executa({ tipo: 'voltar' }),
     proximo: () => void executa({ tipo: 'proximo' }),
-    trocaComodo: (c: RoomId) => void trocaFoto(c, 0),
     passo,
-    /** a imagem de perto do projeto em foco já pode vir (a construção parou na tela) */
-    prepara: (i: number) => void carregaPerto(i),
+    /** as imagens de perto dos projetos do prédio i já podem vir (o prédio parou na tela) */
+    prepara: (i: number) => entradas.forEach((e, k) => e.predio === i && void carregaPerto(k)),
     fechaJa,
     get estado() {
       return st
@@ -1392,10 +1029,7 @@ export function criaExplorador(refs: ExploradorRefs, op: Opcoes) {
       ctl.abort()
       for (const t of tlAtual) t.kill()
       pintaNoRelogio(null)
-      ponte.aoChegar(null)
-      ponte.aoFalhar(null)
-      cancelAnimationFrame(rz)
-      gsap.killTweensOf([camProjeto, camGaleria, card, pontos3d, pontosFixos, zoomCorte, legenda, abas, host3d, ...fotos])
+      gsap.killTweensOf([camGaleria, ...restoDe(null)])
     },
   }
 }

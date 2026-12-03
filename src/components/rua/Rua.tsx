@@ -2,96 +2,57 @@
 
 import { useEffect, useRef, useState, type CSSProperties } from 'react'
 import { useLenis } from '@/components/providers/SmoothScroll'
-import { detectTierInBrowser } from '@/lib/quality'
-import type { PoseApi } from '@/three/camera/PoseRig'
-import { poseCorte, type Pose } from '@/three/camera/cameraMath'
-import corteFixo from '@/content/rua/maquete-corte.json'
 import { criaMotor, type LenisMin, type Motor, type MotorVisivel } from './motor'
-import type { GeralRua, ItemRua } from './itens'
-import { criaExplorador, criaPonte, type CorteFixo, type Explorador, type ExploradorVisivel, type Ponte } from './transicoes'
-import { Projeto } from './Projeto'
+import type { GeralRua, ItemRua, ProjetoRua } from './itens'
+import { criaExplorador, type Explorador, type ExploradorVisivel } from './transicoes'
+import { entradasDaRua, proximaEntrada } from './passeio'
 import { Galeria } from './Galeria'
+import type { FilmeApi } from '@/components/project/FilmeProjeto'
 import s from './rua.module.css'
-
-const CORTE = corteFixo as CorteFixo
-
-// O chunk da maquete (three, R3F, pós) fica fora da carga inicial. Ele é pedido quando a pessoa fica parada numa
-// construção com projeto (PRECARGA_MS, no tempo livre e com a rua parada: a avaliação do módulo é uma tarefa longa e
-// não pode cair no meio de uma caminhada), ou já ao apontar/focar "Entrar no projeto".
-const PRECARGA_MS = 1200
-let maquetePedida = false
-/**
- * `parada()`: true = pode ir agora; false = espere (a rua anda); null = desista (a rua saiu: desmontada). O `sinal`
- * do efeito cancela o tempo livre e o reagendamento pendentes na desmontagem.
- */
-function precarregaMaquete(pode3d: () => boolean, parada: () => boolean | null, sinal: AbortSignal) {
-  if (maquetePedida || sinal.aborted) return
-  let idle = 0
-  let espera = 0
-  const cancela = () => {
-    if (idle && 'cancelIdleCallback' in window) cancelIdleCallback(idle)
-    window.clearTimeout(espera)
-  }
-  // um ouvinte por chamada, que sai quando ela termina: cada nova tentativa traz o seu
-  sinal.addEventListener('abort', cancela, { once: true })
-  const solta = () => sinal.removeEventListener('abort', cancela)
-  const vai = () => {
-    if (maquetePedida || sinal.aborted) return solta()
-    const p = parada()
-    if (p === null) return solta()
-    if (!p) {
-      espera = window.setTimeout(() => {
-        solta()
-        precarregaMaquete(pode3d, parada, sinal)
-      }, 400)
-      return
-    }
-    solta()
-    maquetePedida = true
-    if (pode3d()) void import('@/three/camera/MaqueteScene').catch(() => (maquetePedida = false))
-  }
-  if ('requestIdleCallback' in window) idle = requestIdleCallback(vai, { timeout: 2500 })
-  else espera = globalThis.setTimeout(vai, 200) as unknown as number
-}
-
-// a vista geral cobre a tela (2:1): em tela mais larga que 2:1 ela tem a largura da tela, senão o dobro da altura
-const TAMANHOS = '(min-aspect-ratio: 2/1) 100vw, 200vh'
 
 type Props = {
   itens: ItemRua[]
   geral: GeralRua
-  /** entrar no projeto (a R3 abre o explorador); sempre sai também o evento DOM `rua:entrar` na seção */
-  onEntrar?: (construcaoId: string) => void
+  /** entrar no projeto (pelo slug); sempre sai também o evento DOM `rua:entrar` na seção */
+  onEntrar?: (slug: string) => void
 }
 
+const andar = (p: ProjetoRua) => `${p.andar}º andar`
+
 /**
- * 01 · A rua. A primeira dobra: a rua na hora azul, presa na tela enquanto a rolagem anda de construção em
- * construção. O motor (motor.ts) cuida do palco; aqui ficam a marcação, o texto e a régua.
+ * 01 · A rua. A primeira dobra: a rua de prédios na hora azul, presa na tela enquanto a rolagem anda de prédio em
+ * prédio (só os que têm projeto). O motor (motor.ts) cuida do palco; aqui ficam a marcação, o texto e a régua.
  */
 export function Rua({ itens, geral, onEntrar }: Props) {
   const N = itens.length
+  // os projetos da rua (um por andar com projeto), na ordem do passeio
+  const entradas = entradasDaRua(itens)
+  const projetos = entradas.map((e) => itens[e.predio].projetos.find((p) => p.andar === e.andar)!)
+  // a vista geral cobre a tela: em tela mais larga que ela, a largura da tela; senão, a altura vezes a proporção
+  const proporcao = geral.width / geral.height
+  const tamanhos = `(min-aspect-ratio: ${geral.width}/${geral.height}) 100vw, ${Math.ceil(proporcao * 100)}vh`
   const raiz = useRef<HTMLElement>(null)
   const palco = useRef<HTMLDivElement>(null)
   const geralImg = useRef<HTMLImageElement>(null)
   const frentes = useRef<HTMLDivElement>(null)
   const pintura = useRef<HTMLCanvasElement>(null)
+  const convite = useRef<HTMLCanvasElement>(null)
   const luz = useRef<HTMLCanvasElement>(null)
   const contorno = useRef<SVGPathElement>(null)
   const fio = useRef<SVGGElement>(null)
   const fioLinha = useRef<SVGPathElement>(null)
   const fioPonto = useRef<SVGCircleElement>(null)
-  const alvo = useRef<HTMLButtonElement>(null)
+  const alvos = useRef<(HTMLButtonElement | null)[]>([])
   const cards = useRef<(HTMLDivElement | null)[]>([])
   const texto = useRef<HTMLDivElement>(null)
   const dica = useRef<HTMLParagraphElement>(null)
   const motor = useRef<Motor | null>(null)
   const explorador = useRef<Explorador | null>(null)
-  const ponte = useRef<Ponte | null>(null)
-  const camProjeto = useRef<HTMLDivElement>(null)
   const camGaleria = useRef<HTMLDivElement>(null)
-  const apiMaquete = useRef<PoseApi | null>(null)
-  const [exp, setExp] = useState<ExploradorVisivel>({ estado: 'rua', ocupado: false, indice: null, comodo: null, foto: 0, modo: 'imagem' })
-  const [com3d, setCom3d] = useState<{ inicial: Pose; quality: 'high' | 'low' } | null>(null)
+  const filme = useRef<FilmeApi | null>(null)
+  const [exp, setExp] = useState<ExploradorVisivel>({ estado: 'rua', ocupado: false, projeto: null })
+  // as fotos do filme só entram no DOM quando a rua para num prédio com projeto (a home não baixa as fotos à toa)
+  const [carregar, setCarregar] = useState(false)
 
   const lenis = useLenis()
   const lenisRef = useRef<LenisMin | undefined>(undefined)
@@ -105,32 +66,9 @@ export function Rua({ itens, geral, onEntrar }: Props) {
 
   useEffect(() => {
     const reduzido = matchMedia('(prefers-reduced-motion: reduce)').matches
-    // a maquete 3D: WebGL utilizável (tier ≠ none) e sem movimento reduzido; senão a imagem fixa do corte. A sonda
-    // (um contexto WebGL) roda só na primeira pergunta da ponte, quando a rua para no Pedra: fora da carga
-    const pt = criaPonte(
-      () => !reduzido && detectTierInBrowser() !== 'none',
-      () => {
-        const tier = detectTierInBrowser()
-        const quality = matchMedia('(pointer: coarse)').matches || tier === 'low' ? 'low' : 'high'
-        const vp = { w: palco.current!.clientWidth, h: palco.current!.clientHeight }
-        setCom3d({ inicial: poseCorte({ x: 0, y: 0, w: vp.w, h: vp.h }, vp), quality })
-      },
-    )
-    ponte.current = pt
-    const pode3d = () => !!ponte.current?.pode3d
-    const fim = new AbortController()
-    const parada = () => {
-      const r = raiz.current
-      if (!r || fim.signal.aborted) return null
-      return r.dataset.animando !== 'true' && r.dataset.exploradorOcupado !== 'true'
-    }
-    let demora = 0
-    // apontar ou focar "Entrar no projeto": o pedido sai na hora (no tempo livre seguinte)
-    const naIntencao = (e: Event) => {
-      if ((e.target as Element | null)?.closest?.('[data-entrar]')) precarregaMaquete(pode3d, () => (raiz.current ? true : null), fim.signal)
-    }
-    raiz.current!.addEventListener('pointerover', naIntencao)
-    raiz.current!.addEventListener('focusin', naIntencao)
+    // os projetos vêm dos mesmos `itens` que o motor recebe
+    const lista = entradasDaRua(itens)
+    const projetoDaRua = (k: number) => itens[lista[k].predio].projetos.find((p) => p.andar === lista[k].andar)!
     const m = criaMotor(
       {
         raiz: raiz.current!,
@@ -138,12 +76,13 @@ export function Rua({ itens, geral, onEntrar }: Props) {
         geral: geralImg.current!,
         frentes: frentes.current!,
         pintura: pintura.current!,
+        convite: convite.current!,
         luz: luz.current!,
         contorno: contorno.current!,
         fio: fio.current!,
         fioLinha: fioLinha.current!,
         fioPonto: fioPonto.current!,
-        alvo: alvo.current!,
+        alvos: alvos.current.filter((a): a is HTMLButtonElement => !!a),
         cards: cards.current.filter((c): c is HTMLDivElement => !!c),
         textos: [texto.current!, dica.current!],
       },
@@ -154,56 +93,56 @@ export function Rua({ itens, geral, onEntrar }: Props) {
         lenis: () => lenisRef.current,
         aoMudar: (v) => {
           setVis(v)
-          // a construção com projeto parou na tela: a imagem de perto já pode vir
-          window.clearTimeout(demora)
-          if (v.foco !== null && !v.animando && itens[v.foco].entravel) {
+          // o prédio parou na tela: as imagens de perto dos projetos dele já podem vir
+          if (v.foco !== null && !v.animando) {
             explorador.current?.prepara(v.foco)
-            demora = window.setTimeout(() => precarregaMaquete(pode3d, parada, fim.signal), PRECARGA_MS)
+            // as fotos do filme só começam a vir num prédio que tem andar com projeto
+            if (itens[v.foco]?.projetos.length) setCarregar(true)
           }
         },
-        aoEntrar: (i) => {
-          const id = itens[i].id
-          raiz.current?.dispatchEvent(new CustomEvent('rua:entrar', { detail: { construcaoId: id }, bubbles: true }))
-          entrarRef.current?.(id)
-          explorador.current?.entrar(i)
+        aoEntrar: (k) => {
+          setCarregar(true)
+          const slug = projetoDaRua(k).slug
+          raiz.current?.dispatchEvent(new CustomEvent('rua:entrar', { detail: { projeto: slug }, bubbles: true }))
+          entrarRef.current?.(slug)
+          explorador.current?.entrar(k)
         },
       },
     )
     motor.current = m
-    const ex = criaExplorador(
-      { raiz: raiz.current!, palco: palco.current!, projeto: camProjeto.current!, galeria: camGaleria.current! },
-      { motor: m, itens, corte: CORTE, ponte: pt, reduzido, aoMudar: setExp },
-    )
+    const ex = criaExplorador({ raiz: raiz.current!, galeria: camGaleria.current!, filme: () => filme.current }, { motor: m, itens, reduzido, aoMudar: setExp })
     explorador.current = ex
-    const el = raiz.current!
     return () => {
-      window.clearTimeout(demora)
-      fim.abort()
-      el.removeEventListener('pointerover', naIntencao)
-      el.removeEventListener('focusin', naIntencao)
       ex.destroi()
       m.destroi()
       explorador.current = null
       motor.current = null
-      ponte.current = null
     }
   }, [itens, geral])
 
-  // "Ver na rua" (lista de projetos da página): `rua:ir` com { construcaoId, entrar? } sobe até a construção e,
-  // se ela tiver projeto e `entrar` vier, abre o explorador nela
+  // "Ver na rua" (ambientes da página): `rua:ir` com { projeto (slug), entrar? } sobe até o prédio do projeto e, com
+  // `entrar`, abre o explorador nele
   useEffect(() => {
+    const lista = entradasDaRua(itens)
     const ir = (e: Event) => {
-      const d = (e as CustomEvent<{ construcaoId?: string; entrar?: boolean }>).detail
-      const i = itens.findIndex((it) => it.id === d?.construcaoId)
+      const d = (e as CustomEvent<{ projeto?: string; entrar?: boolean }>).detail
+      const k = lista.findIndex((x) => itens[x.predio].projetos.some((p) => p.andar === x.andar && p.slug === d?.projeto))
       const m = motor.current
-      if (i < 0 || !m) return
+      if (k < 0 || !m) return
+      const i = lista[k].predio
       // explorador aberto (ou no meio de uma transição): volta à rua já, sem animação, e então viaja
       const ex = explorador.current
       if (ex && (ex.estado.estado !== 'rua' || ex.estado.ocupado || m.aberto)) ex.fechaJa()
-      const entrar = !!d?.entrar && itens[i].entravel
       const foi = m.levaPara(i, () => {
-        if (entrar) motor.current?.entrar(i)
-        else alvo.current?.focus({ preventScroll: true })
+        if (d?.entrar) motor.current?.entrar(k)
+        else {
+          const el = alvos.current[k]
+          const est = explorador.current?.estado
+          // o explorador acabou de fechar (fechaJa): o alvo deixa de ser inerte já, sem esperar o render do React
+          // (que confirma o mesmo valor); senão o foco não pega e cai no body
+          if (!est || (est.estado === 'rua' && !est.ocupado)) el?.removeAttribute('inert')
+          el?.focus({ preventScroll: true })
+        }
       })
       // atendido: quem disparou não segue a âncora de reserva
       if (foi) e.preventDefault()
@@ -214,20 +153,20 @@ export function Rua({ itens, geral, onEntrar }: Props) {
 
   const foco = vis.foco
   const aberto = exp.estado !== 'rua' || exp.ocupado
-  const itemAberto = exp.indice === null ? (itens.find((it) => it.entravel) ?? null) : itens[exp.indice]
-  const numAberto = itemAberto ? itemAberto.numero : ''
-  const idxAberto = itemAberto ? itens.indexOf(itemAberto) : -1
+  const kAberto = exp.projeto ?? (projetos.length ? 0 : null)
+  const pjAberto = kAberto === null ? null : projetos[kAberto]
+  const temProximo = kAberto !== null && proximaEntrada(entradas, kAberto) !== null
   const emFoco = foco === null ? null : itens[foco]
   const anterior = () => motor.current?.despacha({ tipo: 'anterior' })
   const proximo = () => motor.current?.despacha({ tipo: 'proximo' })
   const semAnterior = foco === null
-  const semProximo = foco === N - 1
+  const noUltimo = foco === N - 1
   const anuncio =
     vis.animando || foco === null
       ? vis.animando
         ? ''
         : 'Vista geral da rua'
-      : `Construção ${foco + 1} de ${N}: ${itens[foco].rotulo}${itens[foco].entravel ? '' : ', em breve'}`
+      : `${emFoco!.rotulo}: ${emFoco!.projetos.map((p) => `${p.nome}, ${andar(p)}`).join('; ')}`
 
   return (
     <section
@@ -241,12 +180,11 @@ export function Rua({ itens, geral, onEntrar }: Props) {
       data-animando={vis.animando ? 'true' : 'false'}
       data-explorador={exp.estado}
       data-explorador-ocupado={exp.ocupado ? 'true' : 'false'}
-      data-maquete={exp.modo}
     >
       <div ref={palco} className={s.palco}>
         <picture>
-          <source type="image/avif" srcSet={`${geral.src1280} 1280w, ${geral.src} 2560w`} sizes={TAMANHOS} />
-          <source type="image/webp" srcSet={`${geral.src1280Webp} 1280w, ${geral.srcWebp} 2560w`} sizes={TAMANHOS} />
+          <source type="image/avif" srcSet={`${geral.src1280} 1280w, ${geral.src} 2560w`} sizes={tamanhos} />
+          <source type="image/webp" srcSet={`${geral.src1280Webp} 1280w, ${geral.srcWebp} 2560w`} sizes={tamanhos} />
           {/* <picture> AVIF/WebP à mão: o canvas da caminhada pinta esta mesma imagem */}
           <img
             ref={geralImg}
@@ -255,14 +193,15 @@ export function Rua({ itens, geral, onEntrar }: Props) {
             src={geral.src1280Webp}
             width={geral.width}
             height={geral.height}
-            alt="Uma rua na hora azul com cinco construções lado a lado: um prédio residencial, uma casa térrea, um sobrado, um estúdio comercial e uma casa com pergolado"
+            alt="Uma rua na hora azul com cinco prédios residenciais lado a lado, de 15, 10, 22, 15 e 9 andares, com as janelas apagadas"
             fetchPriority="high"
             draggable={false}
           />
         </picture>
         <div ref={frentes} className={s.frentes} />
         <canvas ref={pintura} className={s.pintura} aria-hidden="true" />
-        <canvas ref={luz} className={s.luz} aria-hidden="true" />
+        <canvas ref={convite} className={s.luz} aria-hidden="true" data-convite />
+        <canvas ref={luz} className={s.luz} aria-hidden="true" data-luz />
         <div className={s.veu} aria-hidden="true" />
         <svg className={s.desenho} aria-hidden="true">
           <path ref={contorno} className={s.contorno} d="" />
@@ -272,46 +211,43 @@ export function Rua({ itens, geral, onEntrar }: Props) {
           </g>
         </svg>
 
-        <button
-          ref={alvo}
-          type="button"
-          className={s.alvo}
-          data-rua-alvo
-          inert={aberto}
-          hidden
-          aria-label={
-            emFoco
-              ? emFoco.entravel
-                ? `${emFoco.rotulo}: entrar no projeto`
-                : `${emFoco.rotulo}: em breve`
-              : 'Construção em foco'
-          }
-          aria-disabled={emFoco ? !emFoco.entravel : true}
-        />
-
-        {itens.map((it, i) => (
-          <div
-            key={it.id}
+        {/* o alvo do teclado de cada andar com projeto: um botão sobre o andar (o motor o posiciona e o mostra) */}
+        {projetos.map((p, k) => (
+          <button
+            key={p.slug}
             ref={(el) => {
-              cards.current[i] = el
+              alvos.current[k] = el
+            }}
+            type="button"
+            className={s.alvo}
+            data-rua-alvo={p.slug}
+            inert={aberto}
+            hidden
+            aria-label={`${p.nome}, ${andar(p)}: entrar no projeto`}
+          />
+        ))}
+
+        {projetos.map((p, k) => (
+          <div
+            key={p.slug}
+            ref={(el) => {
+              cards.current[k] = el
             }}
             className={s.card}
             inert={aberto}
             data-rua-ui
-            data-card={it.id}
-            data-em-breve={it.entravel ? undefined : ''}
+            data-card={p.slug}
+            data-andar={p.andar}
           >
             <p className={s.cardTopo}>
-              <span className={s.cardNum}>{it.numero}</span>
-              <span>{it.card.tipo}</span>
+              <span className={s.cardNum}>{andar(p)}</span>
+              <span>{p.tipo}</span>
             </p>
-            <p className={s.cardNome}>{it.card.nome}</p>
-            {it.card.detalhes.length > 0 && <p className={s.cardDetalhes}>{it.card.detalhes.join(' · ')}</p>}
-            {it.entravel && (
-              <button type="button" className={s.entrar} data-entrar onClick={() => motor.current?.entrar(i)}>
-                Entrar no projeto <span aria-hidden="true">→</span>
-              </button>
-            )}
+            <p className={s.cardNome}>{p.nome}</p>
+            {p.detalhes.length > 0 && <p className={s.cardDetalhes}>{p.detalhes.join(' · ')}</p>}
+            <button type="button" className={`${s.entrar} botao-fio`} data-entrar onClick={() => motor.current?.entrar(k)}>
+              Entrar no projeto
+            </button>
           </div>
         ))}
 
@@ -319,7 +255,7 @@ export function Rua({ itens, geral, onEntrar }: Props) {
           <p className={s.sobre}>Amene · Arquitetura e interiores</p>
           <h1 id="rua-titulo" className={s.titulo}>
             <span className="sr-only">Amene, arquitetura e interiores: </span>
-            Uma rua, <em>um projeto</em> em cada casa.
+            Uma rua, <em>um projeto</em> em cada andar.
           </h1>
         </div>
         <p ref={dica} className={s.dica}>
@@ -333,67 +269,59 @@ export function Rua({ itens, geral, onEntrar }: Props) {
             className={s.seta}
             onClick={anterior}
             aria-disabled={semAnterior}
-            aria-label={foco === 0 ? 'Voltar à vista geral' : 'Construção anterior'}
+            aria-label={foco === 0 ? 'Anterior: voltar à vista geral' : 'Prédio anterior'}
           >
-            <span aria-hidden="true">‹</span>
+            Anterior
           </button>
-          <ol className={s.marcas}>
-            {itens.map((it, i) => (
-              <li key={it.id}>
-                <button
-                  type="button"
-                  className={s.marca}
-                  data-realce={vis.realce === i ? '' : undefined}
-                  aria-current={foco === i ? 'step' : undefined}
-                  aria-label={`${it.numero}, ${it.rotulo}${it.entravel ? '' : ', em breve'}`}
-                  onClick={() => motor.current?.despacha({ tipo: 'ir', indice: i })}
-                >
-                  <span className={s.marcaNum}>{it.numero}</span>
-                  <span className={s.marcaRotulo}>{it.rotulo}</span>
-                </button>
-              </li>
-            ))}
-          </ol>
-          <button type="button" className={s.seta} onClick={proximo} aria-disabled={semProximo} aria-label="Próxima construção">
-            <span aria-hidden="true">›</span>
+          {/* com um prédio só no passeio, as marcas não dizem nada: ficam só "Anterior" e "Próximo" */}
+          {N > 1 && (
+            <ol className={s.marcas}>
+              {itens.map((it, i) => (
+                <li key={it.id}>
+                  <button
+                    type="button"
+                    className={s.marca}
+                    data-realce={vis.realce === i ? '' : undefined}
+                    aria-current={foco === i ? 'step' : undefined}
+                    aria-label={`${it.rotulo}: ${it.projetos.map((p) => p.nome).join(', ')}`}
+                    onClick={() => motor.current?.despacha({ tipo: 'ir', indice: i })}
+                  >
+                    <span className={s.marcaNum}>{String(it.ordem).padStart(2, '0')}</span>
+                    <span className={s.marcaRotulo}>{it.rotulo}</span>
+                  </button>
+                </li>
+              ))}
+            </ol>
+          )}
+          <button
+            type="button"
+            className={s.seta}
+            onClick={proximo}
+            aria-label={noUltimo ? 'Próximo: seguir para a página' : 'Próximo prédio'}
+          >
+            Próximo
           </button>
         </nav>
 
-        <Projeto
-          item={itemAberto}
-          numero={numAberto}
-          temProximo={idxAberto >= 0 && idxAberto < N - 1}
-          ativo={exp.estado === 'projeto' && !exp.ocupado}
-          corte={CORTE}
-          com3d={!!com3d}
-          quality={com3d?.quality ?? 'high'}
-          inicial={com3d?.inicial ?? null}
-          apiRef={apiMaquete}
-          camadaRef={camProjeto}
-          onPronta={() => apiMaquete.current && ponte.current?.pronta(apiMaquete.current)}
-          onFalha={() => ponte.current?.falha()}
-          onFotos={(c) => explorador.current?.fotos(c)}
+        <Galeria
+          projeto={pjAberto}
+          numero={pjAberto ? andar(pjAberto) : ''}
+          temProximo={temProximo}
+          ativo={exp.estado === 'galeria' && !exp.ocupado}
+          carregar={carregar || aberto}
+          camadaRef={camGaleria}
+          filmeRef={filme}
           onProximo={() => explorador.current?.proximo()}
           onRua={() => explorador.current?.voltar()}
-        />
-        <Galeria
-          item={itemAberto}
-          ativo={exp.estado === 'galeria' && !exp.ocupado}
-          comodo={exp.comodo}
-          foto={exp.foto}
-          camadaRef={camGaleria}
-          onComodo={(c) => explorador.current?.trocaComodo(c)}
-          onPasso={(d) => explorador.current?.passo(d)}
-          onVoltar={() => explorador.current?.voltar()}
         />
       </div>
 
       <div className="sr-only">
-        <h2>Construções da rua</h2>
+        <h2>Projetos da rua</h2>
         <ul>
-          {itens.map((it) => (
-            <li key={it.id}>
-              {it.numero}. {it.rotulo}: {it.entravel ? [it.card.tipo, ...it.card.detalhes].join(', ') : 'em breve'}
+          {projetos.map((p, k) => (
+            <li key={p.slug}>
+              {p.nome}, {andar(p)} do {itens[entradas[k].predio].rotulo}: {[p.tipo, ...p.detalhes].join(', ')}
             </li>
           ))}
         </ul>

@@ -3,7 +3,7 @@ import { getPhoto } from '@/content/projetos'
 import { PrincipiosSlider, type SlidePrincipio } from './PrincipiosSlider'
 
 /**
- * Cena 2 · Os três princípios do estúdio, num slider com fotos do Apartamento Pedra. Os dados são resolvidos aqui,
+ * Cena 2 · Os três princípios do estúdio, num slider com fotos do Apartamento Brava. Os dados são resolvidos aqui,
  * no servidor (o catálogo de fotos não vai no bundle); o slider é o componente de cliente.
  */
 export function Principios() {

@@ -1,0 +1,47 @@
+/* As fotos de um cômodo (FotosDoComodo.tsx). A altura da fila: min(66svh, --altura-max), que vem do
+   fila.ts (ALTURA_MAX_PX) para o `sizes` e o CSS falarem a mesma medida. */
+
+/* celular: empilhadas na largura toda, na altura natural (o aspect-ratio de cada <figure> reserva o espaço) */
+.fila {
+  display: grid;
+  gap: 8px;
+}
+
+.foto {
+  margin: 0;
+  width: 100%;
+  background: var(--line);
+}
+
+.img {
+  display: block;
+  width: 100%;
+  height: 100%;
+}
+
+/* computador e tablet: a fila do filme, rolada por dentro (a página nunca rola de lado) */
+@media (min-width: 761px) {
+  .fila {
+    display: flex;
+    gap: 12px;
+    overflow-x: auto;
+    overflow-y: hidden;
+    /* auto: no fim da fila, o gesto lateral do trackpad segue para o navegador (voltar), como no resto da página */
+    overscroll-behavior-x: auto;
+    scroll-snap-type: x proximity;
+    scroll-padding-inline: var(--gutter);
+    padding: 0 var(--gutter) 14px;
+    scrollbar-width: thin;
+    scrollbar-color: var(--tinta-12, rgba(0, 0, 0, 0.12)) transparent;
+  }
+
+  /* a largura sai da altura e da proporção (aspect-ratio inline): todas na mesma altura */
+  .foto {
+    flex: none;
+    width: auto;
+    height: min(66svh, var(--altura-max));
+    scroll-snap-align: start;
+  }
+
+  /* o foco da fila (só aqui ela recebe foco, ver FilaRolavel) é o anel global de 2 px do site */
+}

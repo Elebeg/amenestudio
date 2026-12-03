@@ -23,7 +23,7 @@ Em `src/config/site.ts`, valide com o escritório, ajuste o texto e troque `plac
 | `estudio` | O texto e a cidade (hoje "Santa Catarina", que também aparece no rodapé). |
 | `perguntas` | O FAQ inteiro: prazos, área de atendimento e honorários afirmam fatos do negócio. |
 
-Em `src/content/projetos/apartamento-pedra/projeto.ts`, confira o local, a metragem, o ano, o conceito e a ficha, e troque `placeholder` para `false`.
+Em `src/content/projetos/apartamento-brava/projeto.ts`, confira o local, a metragem, o ano, o conceito e a ficha, e troque `placeholder` para `false`.
 
 Para as imagens da rua, troque as provisórias pelas definitivas e tire o `provisoria` em `src/content/rua/dados.json`.
 

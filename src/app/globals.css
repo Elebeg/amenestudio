@@ -1,8 +1,9 @@
 /*
  * Linguagem do Arbo com a paleta Amene (spec 2026-11-28 §6):
  *  - a rua (primeira dobra) é noite azul; a página abaixo dela é clara e calma, com cores fixas;
- *  - Instrument Serif (400 e itálico) + Inter (400/500/600), carregadas em layout.tsx (next/font).
- *  Títulos em Inter; o destaque (<em>) em Instrument Serif itálica, na cor de freijó.
+ *  - Newsreader (400, romana e itálica, estática) nos títulos e no logotipo; Schibsted Grotesk
+ *    (400/500) no texto e na interface; as duas em layout.tsx (next/font, com o fallback ajustado contra o CLS).
+ *  O destaque (<em>) é a itálica da Newsreader. Rótulos pequenos: Schibsted em caixa alta, sem caixa nem fundo.
  */
 :root {
   /* paleta Amene */
@@ -37,8 +38,8 @@
   --accent: var(--freijo-escuro);
   --line: var(--tinta-12);
 
-  --ff-titulo: var(--font-serif), 'Instrument Serif', Georgia, serif;
-  --ff-texto: var(--font-sans), 'Inter', system-ui, sans-serif;
+  --ff-titulo: var(--font-serif), Georgia, 'Times New Roman', serif;
+  --ff-texto: var(--font-sans), system-ui, -apple-system, 'Segoe UI', sans-serif;
   /* nomes antigos (página do projeto, formulário) */
   --font-display-stack: var(--ff-titulo);
   --font-text-stack: var(--ff-texto);
@@ -49,8 +50,8 @@
   --ease: cubic-bezier(0.22, 1, 0.36, 1);
   --ease-io: cubic-bezier(0.65, 0, 0.35, 1);
 
-  /* altura do cabeçalho fixo (as pílulas do Header): âncoras param abaixo dele */
-  --header-h: 5.25rem;
+  /* altura da barra do topo (Header): âncoras param logo abaixo dela. Em rem: o motor da rua a lê como rem × 16 */
+  --header-h: 4.25rem;
   /* a subida de uma cena em arco por cima da tela presa da anterior: uma tela mais o arco (semicírculo de 50vw).
      A cena presa usa na altura; a seção em arco, na margem negativa (ambientes.module.css, estudio.module.css) */
   --arco-subida: calc(100svh + 50vw);
@@ -113,19 +114,17 @@ body {
 h1,
 h2,
 h3 {
-  font-family: var(--ff-texto);
+  font-family: var(--ff-titulo);
   font-weight: 400;
   line-height: 1.08;
-  letter-spacing: -0.025em;
+  letter-spacing: -0.01em;
 }
 
-/* a marca da tipografia: o destaque em Instrument Serif itálica (a altura de x dela é menor que a da Inter) */
+/* o destaque: a itálica da Newsreader (no texto corrido também, como numa revista) */
 em {
   font-family: var(--ff-titulo);
   font-style: italic;
   font-weight: 400;
-  letter-spacing: -0.01em;
-  font-size: 1.06em;
 }
 
 ::selection {
@@ -141,6 +140,68 @@ em {
 /* a seção que recebe o foco depois de um link do menu (Header): é ponto de partida do teclado, não um controle */
 section[id][tabindex='-1']:focus {
   outline: none;
+}
+
+/* ---------- links e botões em texto (spec 2026-12-01, "Os vícios a remover") ----------
+   Sem seta, sem pílula, sem gradiente: o texto e um fio de 1 px embaixo. O fio é um ::after que só muda por
+   opacity. Alvo de toque de 44 px de altura sem mudar o desenho.
+   - .link-fio: o fio fica sempre, baixo (0,3), e acende no hover e no foco. Decisão do construtor sobre o spec
+     ("sublinhado que aparece no hover"): sem o fio em repouso, os links dos ambientes pareciam texto comum
+     (revisão C2, I3);
+   - .botao-fio: o mesmo fio, um pouco mais presente (0,45), para os chamados. */
+/* :where() zera a especificidade: a classe do módulo (fonte, cor, margem) sempre ganha desta base */
+:where(.link-fio, .botao-fio) {
+  position: relative;
+  display: inline-flex;
+  align-items: center;
+  min-height: 44px;
+  padding: 0;
+  border: 0;
+  background: none;
+  color: inherit;
+  font: inherit;
+  text-decoration: none;
+  cursor: pointer;
+}
+
+.link-fio::after,
+.botao-fio::after {
+  content: '';
+  position: absolute;
+  left: 0;
+  right: 0;
+  /* logo abaixo da linha do texto (centrada na caixa de 44 px) */
+  bottom: calc(50% - 0.95em);
+  height: 1px;
+  background: currentColor;
+  transition: opacity var(--dur-curta) var(--curva-out);
+}
+
+.link-fio::after {
+  opacity: 0.3;
+}
+
+.botao-fio::after {
+  opacity: 0.45;
+}
+
+@media (hover: hover) {
+  .link-fio:hover::after,
+  .botao-fio:hover::after {
+    opacity: 1;
+  }
+}
+
+.link-fio:focus-visible::after,
+.botao-fio:focus-visible::after {
+  opacity: 1;
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .link-fio::after,
+  .botao-fio::after {
+    transition: none;
+  }
 }
 
 .sr-only {
@@ -161,7 +222,7 @@ figure {
 
 @media (max-width: 760px) {
   :root {
-    --header-h: 4.25rem;
+    --header-h: 3.75rem;
   }
 }
 

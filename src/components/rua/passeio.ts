@@ -1,4 +1,5 @@
-// Máquina pura do passeio pela rua. A posição 0 é a vista geral; a construção i fica na posição i + 1.
+// Máquina pura do passeio pela rua. A posição 0 é a vista geral; o prédio i do passeio (só os que têm projeto) fica
+// na posição i + 1.
 // Enquanto uma transição roda (`animando`), toda navegação é descartada: nada entra numa fila, e quem
 // termina a transição manda `fim-animacao` (Review Focus 1).
 
@@ -33,7 +34,15 @@ export function passeioReducer(s: PasseioEstado, e: PasseioEvento, total: number
   }
 }
 
-/** vista geral = 0, construção i = i + 1 */
+/**
+ * "Próximo" parado no último prédio (ou sem prédio nenhum) não anda pela rua: solta a rua, e a página segue para
+ * o que vem depois dela. O estado do passeio não muda.
+ */
+export function soltaNoFim(s: PasseioEstado, e: PasseioEvento, total: number): boolean {
+  return e.tipo === 'proximo' && !s.animando && (total === 0 || s.foco === total - 1)
+}
+
+/** vista geral = 0, prédio i = i + 1 */
 export const posicao = (foco: number | null): number => (foco === null ? 0 : foco + 1)
 
 export const eventoDaPosicao = (p: number): PasseioEvento => (p <= 0 ? { tipo: 'geral' } : { tipo: 'ir', indice: p - 1 })
@@ -75,27 +84,48 @@ export function rodaNoPortao(p: PortaoRolagem, agora: number, delta: number, tra
 
 export type AcaoNoAlvo =
   | { tipo: 'ir'; indice: number }
-  | { tipo: 'entrar'; indice: number }
-  | { tipo: 'card'; indice: number }
+  | { tipo: 'entrar'; projeto: number }
+  | { tipo: 'card'; projeto: number }
   | { tipo: 'esconde' }
   | { tipo: 'nada' }
 
 /**
- * O que um clique (mouse) ou toque faz. `alvo` é a construção sob o ponteiro (null = nenhuma), `card` a que está
- * com o card aberto. Na vista geral, a construção tocada vira o destino do passeio. Com uma construção em foco, só
- * ela responde: o mouse entra direto (o card já está aberto pelo hover); no toque, o 1º toque abre o card e o 2º
- * entra. "Em breve" nunca entra (Review Focus 2).
+ * O que um clique (mouse) ou toque faz. `predio` é o prédio sob o ponteiro e `projeto` o andar com projeto sob ele
+ * (índice na lista de projetos da rua; null = um andar sem projeto ou fora do prédio), `card` o projeto com o card
+ * aberto. Na vista geral, o prédio tocado vira o destino do passeio. Com um prédio em foco, só os andares com
+ * projeto respondem: o mouse entra direto (o card já está aberto pelo hover ou sozinho); no toque, um toque no andar
+ * do card que já está na tela entra, e num andar sem o card, o 1º toque mostra o card dele e o 2º entra. Andar sem projeto não faz nada.
  */
 export function acaoNoAlvo(a: {
   ponteiro: 'mouse' | 'toque'
-  alvo: number | null
   foco: number | null
+  predio: number | null
+  projeto: number | null
   card: number | null
-  entravel: (indice: number) => boolean
 }): AcaoNoAlvo {
-  if (a.alvo === null) return a.ponteiro === 'toque' ? { tipo: 'esconde' } : { tipo: 'nada' }
-  if (a.foco === null) return { tipo: 'ir', indice: a.alvo }
-  if (a.alvo !== a.foco) return { tipo: 'nada' }
-  if (a.ponteiro === 'toque' && a.card !== a.alvo) return { tipo: 'card', indice: a.alvo }
-  return a.entravel(a.alvo) ? { tipo: 'entrar', indice: a.alvo } : { tipo: 'nada' }
+  if (a.foco === null) {
+    if (a.predio !== null) return { tipo: 'ir', indice: a.predio }
+    return a.ponteiro === 'toque' ? { tipo: 'esconde' } : { tipo: 'nada' }
+  }
+  if (a.projeto === null || a.predio !== a.foco) return a.ponteiro === 'toque' ? { tipo: 'esconde' } : { tipo: 'nada' }
+  if (a.ponteiro === 'toque' && a.card !== a.projeto) return { tipo: 'card', projeto: a.projeto }
+  return { tipo: 'entrar', projeto: a.projeto }
+}
+
+/** um projeto da rua: o prédio do passeio (índice) e o andar */
+export type EntradaRua = { predio: number; andar: number }
+
+/** todos os projetos da rua, na ordem do passeio e, dentro do prédio, de baixo para cima */
+export function entradasDaRua(predios: { projetos: { andar: number }[] }[]): EntradaRua[] {
+  return predios.flatMap((p, predio) =>
+    [...p.projetos].sort((a, b) => a.andar - b.andar).map((pj) => ({ predio, andar: pj.andar })),
+  )
+}
+
+/**
+ * "Próximo projeto": o próximo andar com projeto, no mesmo prédio ou no próximo prédio do passeio. Sem outro,
+ * null (o botão some).
+ */
+export function proximaEntrada(entradas: EntradaRua[], atual: number): number | null {
+  return atual >= 0 && atual + 1 < entradas.length ? atual + 1 : null
 }

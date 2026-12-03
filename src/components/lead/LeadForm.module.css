@@ -1,4 +1,5 @@
-/* Formulário do contato no padrão do Arbo: rótulo acima, campo em pílula clara, botão em pílula. */
+/* Formulário do contato: rótulo acima, campo retangular de fio fino, o envio num retângulo de borda fina (sem pílula)
+   e o Instagram em texto com o fio embaixo. Só cor e borda mudam no hover, sem animar. */
 
 .form {
   display: grid;
@@ -23,17 +24,14 @@
   width: 100%;
   height: 52px;
   padding: 0 20px;
-  border: 1px solid transparent;
-  border-radius: 999px;
+  border: 1px solid var(--tinta-12);
+  border-radius: 0;
   background: var(--papel);
   color: var(--tinta);
   font: inherit;
   font-size: 15px;
   outline: none;
   appearance: none;
-  transition:
-    border-color 0.25s,
-    background-color 0.25s;
 }
 .campo select {
   padding-right: 44px;
@@ -56,7 +54,7 @@
 }
 .campo input:hover,
 .campo select:hover {
-  border-color: var(--tinta-12);
+  border-color: var(--tinta-55);
 }
 .campo input:focus,
 .campo select:focus {
@@ -68,7 +66,7 @@
 }
 
 .erro {
-  margin: 8px 0 0 20px;
+  margin: 8px 0 0;
   font-size: 13px;
   line-height: 1.4;
   color: var(--terracota);
@@ -82,59 +80,46 @@
   margin-top: 8px;
 }
 
-.enviar,
-.instagram {
+.enviar {
   display: inline-flex;
   align-items: center;
   justify-content: center;
-  gap: 0.6em;
+  flex: 1 1 100%;
   height: 52px;
   padding: 0 26px;
-  border-radius: 999px;
+  border: 1px solid var(--tinta);
+  border-radius: 0;
+  background: transparent;
+  color: var(--tinta);
   font-family: var(--ff-texto);
-  font-size: 14px;
+  font-size: 15px;
   font-weight: 500;
+  letter-spacing: 0.01em;
   white-space: nowrap;
-  text-decoration: none;
-  transition:
-    background-color 0.3s var(--ease),
-    color 0.3s var(--ease),
-    border-color 0.3s var(--ease),
-    transform 0.3s var(--ease);
-}
-
-.enviar {
-  flex: 1 1 100%;
-  border: 0;
-  background: var(--tinta);
-  color: var(--off);
   cursor: pointer;
 }
 .enviar:hover:not(:disabled) {
-  background: var(--freijo-escuro);
+  background: var(--tinta);
+  color: var(--off);
 }
 .enviar:disabled {
-  background: transparent;
   color: var(--tinta-55);
   border: 1px dashed var(--tinta-12);
   cursor: not-allowed;
 }
 
+/* o Instagram em texto, com o fio embaixo (.botao-fio, globals.css) */
 .instagram {
-  border: 1px solid var(--tinta-12);
+  gap: 0.5em;
   color: var(--tinta);
-}
-.instagram:hover {
-  border-color: var(--tinta);
-}
-.enviar:hover:not(:disabled),
-.instagram:hover {
-  transform: scale(1.02);
+  font-size: 15px;
+  font-weight: 500;
 }
 .handle {
   font-family: var(--ff-titulo);
-  font-size: 18px;
+  font-size: 17px;
   font-style: italic;
+  font-weight: 400;
   color: var(--freijo-escuro);
 }
 
@@ -153,7 +138,7 @@
 }
 .escuro .campo input,
 .escuro .campo select {
-  border-color: var(--fio);
+  border-color: var(--fio-forte);
   background-color: rgb(239 235 229 / 0.06);
   color: var(--off);
 }
@@ -166,7 +151,7 @@
 }
 .escuro .campo input:hover,
 .escuro .campo select:hover {
-  border-color: var(--fio-forte);
+  border-color: rgb(239 235 229 / 0.7);
 }
 .escuro .campo input:focus,
 .escuro .campo select:focus {
@@ -180,23 +165,19 @@
   color: #f0a585;
 }
 .escuro .enviar {
+  border-color: var(--off);
+  color: var(--off);
+}
+.escuro .enviar:hover:not(:disabled) {
   background: var(--off);
   color: var(--tinta);
 }
-.escuro .enviar:hover:not(:disabled) {
-  background: var(--luz);
-}
 .escuro .enviar:disabled {
-  background: transparent;
   color: rgb(239 235 229 / 0.62);
   border-color: var(--fio-forte);
 }
 .escuro .instagram {
-  border-color: var(--fio-forte);
   color: var(--off);
-}
-.escuro .instagram:hover {
-  border-color: var(--off);
 }
 .escuro .handle {
   color: var(--luz);
@@ -211,16 +192,5 @@
   }
   .acoes {
     grid-column: 1 / -1;
-  }
-}
-
-@media (prefers-reduced-motion: reduce) {
-  .enviar,
-  .instagram {
-    transition: none;
-  }
-  .enviar:hover:not(:disabled),
-  .instagram:hover {
-    transform: none;
   }
 }

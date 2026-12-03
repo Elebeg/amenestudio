@@ -139,7 +139,7 @@ export function ContatoFecho({ foto }: { foto: Foto }) {
             <p className={s.sub} data-entrada="italico">
               sobre a sua casa
             </p>
-            <a href="#contato" className={s.botao} data-entrada="bloco">
+            <a href="#contato" className={`${s.botao} botao-fio`} data-entrada="bloco">
               Escrever para o estúdio
             </a>
           </div>

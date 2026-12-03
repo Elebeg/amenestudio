@@ -1,128 +1,146 @@
-// Prepara as imagens da rua para public/rua/.
-//   npm run rua:prepara
-// ATENÇÃO: os originais ficam em entrada/ (ignorada pelo git, entregues pelo cliente). Faça backup deles ou
-// peça de novo ao cliente: sem eles esta pipeline não regenera public/rua/.
-// Entradas (pasta entrada/, ignorada pelo git):
-//   entrada/rua-geral.png            vista geral real (obrigatória). É menor que 2560 de largura: sobe com lanczos3.
-//   entrada/perto-pedra.png          close-up da varanda do Pedra (opcional) -> perto-predio-{2560,1280}
-//   entrada/frente-<id>.(png|jpg)    frente nítida de cada construção (obrigatória; ids em dados.json).
-// Saídas em public/rua/: vista-geral-{2560,1280}.{avif,webp}, vista-geral-acesa-{2560,1280}.webp,
-//   frente-<id>-{2560,1280}.{avif,webp}, frente-<id>-acesa-{2560,1280}.webp e ids.bin (o mapa de ids que o navegador lê).
-// Saídas de conferência em scripts/rua/out/ (não publicadas, fora do git): mascara-<id>.png (sem antisserrilhado) e
-//   ids.png (R = índice + 1). As dimensões e o contorno vêm de src/content/rua/dados.json.
+// Prepara as imagens da rua de prédios para public/rua/.
+//   ENTRADA=<pasta com os originais> npm run rua:prepara
+// ATENÇÃO: os originais ficam fora do git (pasta entrada/ ou a apontada por ENTRADA, entregues pelo cliente). Faça
+// backup deles ou peça de novo ao cliente: sem eles esta pipeline não regenera public/rua/.
+// Entradas:
+//   rua-geral.png             a vista geral com os 5 prédios (obrigatória). É menor que 2560 de largura: sobe com lanczos3.
+//   frente-predio<N>.png      a frente de cada prédio com `frente` em dados.json (só os que têm projeto são publicados).
+//   perto-<nome>.png          a imagem de perto de cada projeto com `perto` (o fim do zoom de entrada).
+// Saídas em public/rua/:
+//   vista-geral-{2560,1280}.{avif,webp}          a base do site: a versão APAGADA, gerada aqui (apaga())
+//   vista-geral-acesa-{2560,1280}.webp           a original (as janelas vieram todas acesas)
+//   frente-predio-<N>-... e frente-predio-<N>-acesa-...   o mesmo para a frente
+//   perto-<nome>-{2560,1280}.{avif,webp}
+// As dimensões vêm de src/content/rua/dados.json. A conferência dos andares é o npm run rua:conferencia.
 import sharp from 'sharp'
 import { readFile, writeFile, mkdir, access } from 'node:fs/promises'
 import path from 'node:path'
 import { fileURLToPath } from 'node:url'
-import { rasteriza, mapaDeIds, mapaDeIdsBin } from './mascaras.mjs'
 
 const raiz = path.resolve(path.dirname(fileURLToPath(import.meta.url)), '..', '..')
-const ENTRADA = path.join(raiz, 'entrada')
+const ENTRADA = process.env.ENTRADA ? path.resolve(process.env.ENTRADA) : path.join(raiz, 'entrada')
 const SAIDA = path.join(raiz, 'public', 'rua')
-const CONFERENCIA = path.join(raiz, 'scripts', 'rua', 'out')
 const dados = JSON.parse(await readFile(path.join(raiz, 'src/content/rua/dados.json'), 'utf8'))
 
 const existe = (p) => access(p).then(() => true, () => false)
-const arquivoDe = async (base) => {
-  for (const ext of ['png', 'jpg', 'jpeg', 'webp']) {
-    const p = path.join(ENTRADA, `${base}.${ext}`)
-    if (await existe(p)) return p
+async function arquivoDe(...bases) {
+  for (const base of bases) {
+    for (const ext of ['png', 'jpg', 'jpeg', 'webp']) {
+      const p = path.join(ENTRADA, `${base}.${ext}`)
+      if (await existe(p)) return p
+    }
   }
   return null
 }
 
-// ---------- versão acesa, em código ----------
-// Janelas e luzes (luminância alta) ganham tint quente #f3c98b com exposição; o resto escurece um pouco, para o
-// contraste entre apagado e aceso aparecer. O site mostra a acesa por cima, dentro da máscara de cada construção.
-const TINT = [0xf3, 0xc9, 0x8b]
+// ---------- versão apagada, em código ----------
+// As imagens vieram com todas as janelas acesas. A base do site é a versão apagada: a luz quente das janelas e das
+// lajes (quente e clara) é contida para um vidro escuro e frio, e a imagem inteira fica um pouco mais escura e fria.
+// A contenção da luz só vale dentro dos prédios (`areas`, retângulos em px, com a borda macia): o brilho quente do
+// horizonte não vira vidro. Do topo do térreo para baixo (`ate`, fração da altura) ela diminui: o saguão e a rua
+// continuam acesos. A original entra por cima, recortada pelo andar com projeto (o andar "acende").
 const passo = (a, b, x) => {
   const t = Math.min(1, Math.max(0, (x - a) / (b - a)))
   return t * t * (3 - 2 * t)
 }
-async function acende(buffer) {
+const BORDA = 6 // px: a borda macia das áreas
+const naArea = (areas, x, y) =>
+  Math.max(
+    0,
+    ...areas.map((a) =>
+      Math.min(passo(a.x - BORDA, a.x + BORDA, x), 1 - passo(a.x + a.w - BORDA, a.x + a.w + BORDA, x), passo(a.y - BORDA, a.y + BORDA, y)),
+    ),
+  )
+async function apaga(buffer, ate, areas) {
   const { data, info } = await sharp(buffer).removeAlpha().raw().toBuffer({ resolveWithObject: true })
   const out = Buffer.alloc(data.length)
-  for (let i = 0; i < data.length; i += 3) {
-    const r = data[i], g = data[i + 1], b = data[i + 2]
-    const l = (0.2126 * r + 0.7152 * g + 0.0722 * b) / 255
-    // luz quente de fato (mais vermelho que azul) e clara
-    const quente = passo(-0.02, 0.12, (r - b) / 255)
-    const azul = passo(0, 0.08, (b - r) / 255) // céu e reflexos azuis ficam de fora
-    const w = passo(0.42, 0.72, l) * (0.55 + 0.45 * quente) * (1 - 0.95 * azul)
-    const boost = 1 + 0.35 * w
-    for (let c = 0; c < 3; c++) {
-      const v = [r, g, b][c]
-      const tintada = Math.min(255, (v * 0.45 + TINT[c] * 0.55 * (0.6 + l)) * boost)
-      out[i + c] = Math.round(v * (1 - w) + tintada * w)
+  const { width: w, height: h } = info
+  for (let y = 0; y < h; y++) {
+    // 1 nos andares; cai para 0,15 numa faixa logo abaixo do topo do térreo
+    const forca = 1 - 0.85 * passo(ate - 0.005, ate + 0.035, y / h)
+    for (let x = 0; x < w; x++) {
+      const dentro = naArea(areas, x, y)
+      const i = (y * w + x) * 3
+      const r = data[i]
+      const g = data[i + 1]
+      const b = data[i + 2]
+      const l = (0.2126 * r + 0.7152 * g + 0.0722 * b) / 255
+      // luz quente (mais vermelho que azul) e clara: janela acesa, laje iluminada
+      const quente = passo(0.02, 0.16, (r - b) / 255)
+      const luz = passo(0.22, 0.62, l) * quente * forca * dentro
+      // o vidro apagado: escuro, um pouco azulado, guardando um resto da forma (l) para a fachada não virar chapada
+      const vidro = [20 + 46 * l, 28 + 52 * l, 42 + 62 * l]
+      // e a imagem toda: mais escura e mais fria (menos embaixo); igual dentro e fora das áreas, sem emenda no céu
+      const f = forca
+      const k = 1 - 0.16 * f
+      const frio = [r * k * (1 - 0.08 * f), g * k * (1 - 0.03 * f), Math.min(255, b * k * (1 + 0.04 * f))]
+      for (let c = 0; c < 3; c++) out[i + c] = Math.round(frio[c] * (1 - 0.9 * luz) + vidro[c] * 0.9 * luz)
     }
   }
-  return sharp(out, { raw: { width: info.width, height: info.height, channels: 3 } })
+  return sharp(out, { raw: { width: w, height: h, channels: 3 } }).png().toBuffer()
 }
 
-async function grava(nome, img, formato, pasta = SAIDA) {
-  const arq = path.join(pasta, nome)
-  const buf = await (formato === 'avif' ? img.avif({ quality: 52, effort: 6 }) : formato === 'png' ? img.png() : img.webp({ quality: 82 })).toBuffer()
-  await writeFile(arq, buf)
+async function grava(nome, img, formato) {
+  const buf = await (formato === 'avif' ? img.avif({ quality: 52, effort: 6 }) : img.webp({ quality: 82 })).toBuffer()
+  await writeFile(path.join(SAIDA, nome), buf)
   console.log(`  ${nome}  ${(buf.length / 1024).toFixed(0)} KB`)
 }
 
-async function variantes(prefixo, bufferBase, larguraAlvo, comAcesa) {
+/** base (AVIF e WebP) em 2560 e 1280 */
+async function variantes(prefixo, buffer) {
   for (const largura of [2560, 1280]) {
-    const img = sharp(bufferBase).resize({ width: largura, kernel: 'lanczos3', withoutEnlargement: false })
+    const img = sharp(buffer).resize({ width: largura, kernel: 'lanczos3' })
     for (const fmt of ['avif', 'webp']) await grava(`${prefixo}-${largura}.${fmt}`, img.clone(), fmt)
-  }
-  if (comAcesa) {
-    const base2560 = await sharp(bufferBase).resize({ width: larguraAlvo, kernel: 'lanczos3' }).png().toBuffer()
-    const acesa = await (await acende(base2560)).png().toBuffer()
-    await grava(`${prefixo}-acesa-2560.webp`, sharp(acesa), 'webp')
-    await grava(`${prefixo}-acesa-1280.webp`, sharp(acesa).resize({ width: 1280, kernel: 'lanczos3' }), 'webp')
   }
 }
 
-await mkdir(SAIDA, { recursive: true })
-await mkdir(CONFERENCIA, { recursive: true })
+/** a apagada como base e a original como acesa (WebP) */
+async function apagadaEAcesa(prefixo, original, ate, areas) {
+  await variantes(prefixo, await apaga(original, ate, areas))
+  await grava(`${prefixo}-acesa-2560.webp`, sharp(original), 'webp')
+  await grava(`${prefixo}-acesa-1280.webp`, sharp(original).resize({ width: 1280, kernel: 'lanczos3' }), 'webp')
+}
 
-// vista geral real
+/** o nome-base de uma imagem publicada: '/rua/perto-brava-2560.avif' -> 'perto-brava' */
+const baseDe = (src) => path.basename(src).replace(/-2560\.avif$/, '')
+
+await mkdir(SAIDA, { recursive: true })
+
+// vista geral: o topo do térreo fica mais ou menos na mesma altura nos cinco prédios
 const geral = await arquivoDe('rua-geral')
-if (!geral) throw new Error('Falta entrada/rua-geral.png (vista geral entregue pelo cliente).')
-const geralBuf = await sharp(geral).removeAlpha().toBuffer()
-const meta = await sharp(geralBuf).metadata()
+if (!geral) throw new Error(`Falta rua-geral.png em ${ENTRADA}.`)
+const meta = await sharp(geral).metadata()
 console.log(`vista geral: ${meta.width}x${meta.height} -> 2560 (lanczos3)`)
-const geral2560 = await sharp(geralBuf).resize({ width: 2560, kernel: 'lanczos3' }).png().toBuffer()
+const geral2560 = await sharp(geral).removeAlpha().resize({ width: 2560, kernel: 'lanczos3' }).png().toBuffer()
 const m2560 = await sharp(geral2560).metadata()
 if (m2560.width !== dados.vistaGeral.width || m2560.height !== dados.vistaGeral.height) {
   throw new Error(`Vista geral ficou ${m2560.width}x${m2560.height}; dados.json espera ${dados.vistaGeral.width}x${dados.vistaGeral.height}.`)
 }
-await variantes('vista-geral', geral2560, 2560, true)
+await apagadaEAcesa('vista-geral', geral2560, dados.vistaGeral.terreo, dados.predios.map((p) => p.vistaGeral))
 
-// frentes (todas entregues pelo cliente)
-for (const c of dados.construcoes) {
-  if (!c.frente) continue
-  const arq = await arquivoDe(`frente-${c.id}`)
-  if (!arq) throw new Error(`Falta entrada/frente-${c.id}.png`)
-  console.log(`frente ${c.id}`)
-  const buf = await sharp(arq).removeAlpha().resize(2560, 1440, { fit: 'cover', kernel: 'lanczos3' }).png().toBuffer()
-  await variantes(`frente-${c.id}`, buf, 2560, true)
-}
+// frentes: só as dos prédios que têm `frente` (os do passeio)
+for (const p of dados.predios) {
+  if (!p.frente) continue
+  const base = baseDe(p.frente.src)
+  const arq = await arquivoDe(base, `frente-predio${p.ordem}`)
+  if (!arq) throw new Error(`Falta ${base}.png (ou frente-predio${p.ordem}.png) em ${ENTRADA}`)
+  console.log(`frente ${p.id}`)
+  const buf = await sharp(arq).removeAlpha().resize(p.frente.width, p.frente.height, { fit: 'cover', kernel: 'lanczos3' }).png().toBuffer()
+  // na frente, o próprio prédio e, nas bordas, o que aparece dos vizinhos (sem o céu entre eles)
+  const W = p.frente.width
+  const vizinhos = [{ x: 0, y: 0.62 * p.frente.height, w: 0.05 * W, h: p.frente.height }, { x: 0.955 * W, y: 0.62 * p.frente.height, w: 0.045 * W, h: p.frente.height }]
+  await apagadaEAcesa(base, buf, p.frente.terreo, [p.frente.ret, ...vizinhos])
 
-// perto do Pedra (zoom de entrada na janela do 4o andar), opcional
-const perto = await arquivoDe('perto-pedra')
-if (perto) {
-  console.log('perto-predio')
-  const buf = await sharp(perto).removeAlpha().resize(2560, 1440, { fit: 'cover', kernel: 'lanczos3' }).png().toBuffer()
-  await variantes('perto-predio', buf, 2560, false)
+  // as imagens de perto dos projetos deste prédio (o fim do zoom de entrada)
+  for (const pj of p.projetos) {
+    if (!pj.perto) continue
+    const nome = baseDe(pj.perto.src)
+    const arqPerto = await arquivoDe(nome)
+    if (!arqPerto) throw new Error(`Falta ${nome}.png em ${ENTRADA}`)
+    console.log(`perto ${pj.slug}`)
+    const bp = await sharp(arqPerto).removeAlpha().resize(2560, 1440, { fit: 'cover', kernel: 'lanczos3' }).png().toBuffer()
+    await variantes(nome, bp)
+  }
 }
-
-// máscaras
-const { width: W, height: H } = dados.vistaGeral
-console.log('máscaras')
-for (const c of dados.construcoes) {
-  const m = rasteriza(c.mascara.poligono, W, H)
-  await grava(`mascara-${c.id}.png`, sharp(Buffer.from(m), { raw: { width: W, height: H, channels: 1 } }), 'png', CONFERENCIA)
-}
-const ids = mapaDeIds(dados.construcoes.map((c) => c.mascara.poligono), W, H)
-await grava('ids.png', sharp(Buffer.from(ids), { raw: { width: W, height: H, channels: 3 } }), 'png', CONFERENCIA)
-// o que o navegador lê: um canal, metade da resolução, sem decodificar imagem (npm run rua:ids refaz só este)
-await writeFile(path.join(SAIDA, 'ids.bin'), mapaDeIdsBin(dados.construcoes.map((c) => c.mascara.poligono), W, H, 2))
 
 console.log('\nPronto.')

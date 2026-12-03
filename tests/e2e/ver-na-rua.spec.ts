@@ -1,8 +1,8 @@
 import { type Page } from '@playwright/test'
 import { test, expect } from './fixtures'
 
-// "Ver na rua" (nos ambientes, cena 4): a página sobe até a construção (o palco troca enquanto a rua está fora da
-// tela, sem corte) e o explorador abre no Pedra. Sem WebGL utilizável aqui: a maquete é a imagem fixa do corte.
+// "Ver na rua" (nos ambientes, cena 4): a página sobe até o prédio do Brava (o palco troca enquanto a rua está fora
+// da tela, sem corte) e o explorador abre no 12º andar, direto nas fotos.
 
 const rua = (page: Page) => page.locator('section[data-rua]')
 /** o link fica na tela presa dos ambientes: rola até o começo da cena (antes de o estúdio subir por cima) */
@@ -14,17 +14,17 @@ const verNaRua = async (page: Page) => {
 }
 
 test.describe('ver na rua', () => {
-  test('dos ambientes, sobe e abre o explorador no Apartamento Pedra', async ({ page }) => {
+  test('dos ambientes, sobe e abre o explorador no Apartamento Brava', async ({ page }) => {
     await page.goto('/')
     await expect(rua(page)).toHaveAttribute('data-hover', 'pronto', { timeout: 20_000 })
     const ver = await verNaRua(page)
     await expect.poll(() => page.evaluate(() => scrollY)).toBeGreaterThan(1000)
-    // o palco já está na construção antes de a rua voltar à tela
+    // o palco já está no prédio antes de a rua voltar à tela
     await ver.click()
     await expect(rua(page)).toHaveAttribute('data-foco', '0', { timeout: 2_000 })
-    await expect(rua(page)).toHaveAttribute('data-explorador', 'projeto', { timeout: 15_000 })
+    await expect(rua(page)).toHaveAttribute('data-explorador', 'galeria', { timeout: 15_000 })
     await expect(rua(page)).toHaveAttribute('data-explorador-ocupado', 'false', { timeout: 15_000 })
-    // a página parou dentro da rua, na posição do passo do Pedra
+    // a página parou dentro da rua, na posição do passo do Brava
     const r = await rua(page).evaluate((el) => el.getBoundingClientRect().top)
     expect(r).toBeLessThanOrEqual(1)
     await expect(page.locator('[data-card-projeto]')).toBeVisible()
@@ -55,33 +55,76 @@ test.describe('ver na rua', () => {
     await page.setViewportSize({ width: 1100, height: 700 })
     await page.waitForTimeout(150)
     await page.setViewportSize({ width: 1280, height: 720 })
-    // chega (pelo fim da viagem ou pelo tempo-limite) e abre o Pedra
-    await expect(rua(page)).toHaveAttribute('data-explorador', 'projeto', { timeout: 15_000 })
+    // chega (pelo fim da viagem ou pelo tempo-limite) e abre o Brava
+    await expect(rua(page)).toHaveAttribute('data-explorador', 'galeria', { timeout: 15_000 })
     await expect(rua(page)).toHaveAttribute('data-explorador-ocupado', 'false', { timeout: 15_000 })
     await page.keyboard.press('Escape')
     await expect(rua(page)).toHaveAttribute('data-explorador', 'rua', { timeout: 15_000 })
     await expect(rua(page)).toHaveAttribute('data-explorador-ocupado', 'false', { timeout: 15_000 })
     await expect(rua(page)).toHaveAttribute('data-animando', 'false', { timeout: 10_000 })
-    // a rua não ficou presa na viagem: a seta anda para a construção seguinte
-    await page.keyboard.press('ArrowRight')
-    await expect(rua(page)).toHaveAttribute('data-foco', '1', { timeout: 10_000 })
+    // a rua não ficou presa na viagem: a seta anda (de volta à vista geral)
+    await page.keyboard.press('ArrowLeft')
+    await expect(rua(page)).toHaveAttribute('data-foco', 'geral', { timeout: 10_000 })
     await expect(page.locator('html')).not.toHaveClass(/travado/)
   })
 
-  test('com o explorador aberto, "Ver na rua" fecha e viaja (nunca um clique sem efeito)', async ({ page }) => {
+  test('com o explorador aberto, "Ver na rua" fecha e para em frente ao prédio (nunca um clique sem efeito)', async ({ page }) => {
     await page.goto('/')
     await expect(rua(page)).toHaveAttribute('data-hover', 'pronto', { timeout: 20_000 })
     // o explorador abre pelo próprio "Ver na rua"; o pedido seguinte chega com ele aberto
-    await page.evaluate(() => window.dispatchEvent(new CustomEvent('rua:ir', { detail: { construcaoId: 'predio', entrar: true }, cancelable: true })))
-    await expect(rua(page)).toHaveAttribute('data-explorador', 'projeto', { timeout: 15_000 })
+    await page.evaluate(() => window.dispatchEvent(new CustomEvent('rua:ir', { detail: { projeto: 'apartamento-brava', entrar: true }, cancelable: true })))
+    await expect(rua(page)).toHaveAttribute('data-explorador', 'galeria', { timeout: 15_000 })
     await expect(rua(page)).toHaveAttribute('data-explorador-ocupado', 'false', { timeout: 15_000 })
     const atendido = await page.evaluate(
-      () => !window.dispatchEvent(new CustomEvent('rua:ir', { detail: { construcaoId: 'sobrado' }, cancelable: true })),
+      () => !window.dispatchEvent(new CustomEvent('rua:ir', { detail: { projeto: 'apartamento-brava' }, cancelable: true })),
     )
     expect(atendido).toBe(true)
     await expect(rua(page)).toHaveAttribute('data-explorador', 'rua', { timeout: 15_000 })
-    await expect(rua(page)).toHaveAttribute('data-foco', '2', { timeout: 15_000 })
+    await expect(rua(page)).toHaveAttribute('data-foco', '0', { timeout: 15_000 })
+    await expect(rua(page)).toHaveAttribute('data-explorador-ocupado', 'false', { timeout: 15_000 })
     await expect(page.locator('html')).not.toHaveClass(/travado/)
+    // sem `entrar`, o foco vai para o alvo do andar (o card do Brava abre)
+    await expect(rua(page).locator('[data-rua-alvo="apartamento-brava"]')).toBeFocused()
+    await expect(rua(page).locator('[data-card="apartamento-brava"]')).toBeVisible()
+  })
+
+  test('no meio da rolagem do menu, "Ver na rua" interrompe a rolagem e abre o Brava', async ({ page }) => {
+    await page.goto('/')
+    await expect(rua(page)).toHaveAttribute('data-hover', 'pronto', { timeout: 20_000 })
+    await expect(rua(page)).toHaveAttribute('data-foco', 'geral')
+    // o pedido do "Ver na rua" sai no primeiro quadro da rolagem automática, com a rua ainda na tela
+    await page.evaluate(() => {
+      const w = window as unknown as { __pedido: { naTela: boolean; atendido: boolean } | null }
+      w.__pedido = null
+      const sec = document.querySelector('section[data-rua]')!
+      const aoRolar = () => {
+        if (!document.documentElement.hasAttribute('data-rolagem-auto') || scrollY < 1) return
+        removeEventListener('scroll', aoRolar)
+        const r = sec.getBoundingClientRect()
+        const pedido = new CustomEvent('rua:ir', { detail: { projeto: 'apartamento-brava', entrar: true }, cancelable: true })
+        const atendido = !dispatchEvent(pedido)
+        w.__pedido = { naTela: r.bottom > 0 && r.top < innerHeight, atendido }
+      }
+      addEventListener('scroll', aoRolar)
+    })
+    // "Contato" do topo: a rolagem automática passa pela rua
+    await page.locator('[data-site-header] nav > ul').getByRole('link', { name: 'Contato' }).click()
+    const lePedido = () => page.evaluate(() => (window as unknown as { __pedido: { naTela: boolean; atendido: boolean } | null }).__pedido)
+    await expect.poll(lePedido).not.toBeNull()
+    expect(await lePedido()).toEqual({ naTela: true, atendido: true })
+    // a rolagem do menu acabou ali e a viagem levou ao Brava, com o explorador aberto
+    await expect(page.locator('html')).not.toHaveAttribute('data-rolagem-auto')
+    await expect(rua(page)).toHaveAttribute('data-foco', '0', { timeout: 10_000 })
+    await expect(rua(page)).toHaveAttribute('data-explorador', 'galeria', { timeout: 15_000 })
+    await expect(rua(page)).toHaveAttribute('data-explorador-ocupado', 'false', { timeout: 15_000 })
+    // a página parou dentro da rua, não no rodapé
+    const r = await rua(page).evaluate((el) => {
+      const b = el.getBoundingClientRect()
+      return { top: b.top, bottom: b.bottom }
+    })
+    expect(r.top).toBeLessThanOrEqual(1)
+    expect(r.bottom).toBeGreaterThan(0)
+    await expect(page.locator('[data-card-projeto]')).toBeVisible()
   })
 
   test('com movimento reduzido vai direto (sem viagem longa) e também abre', async ({ browser }) => {
@@ -92,7 +135,7 @@ test.describe('ver na rua', () => {
     await page.locator('[data-intro-root]').waitFor({ state: 'detached', timeout: 20_000 })
     const ver = await verNaRua(page)
     await ver.click()
-    await expect(rua(page)).toHaveAttribute('data-explorador', 'projeto', { timeout: 15_000 })
+    await expect(rua(page)).toHaveAttribute('data-explorador', 'galeria', { timeout: 15_000 })
     await ctx.close()
   })
 

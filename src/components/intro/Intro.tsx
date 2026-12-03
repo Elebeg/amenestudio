@@ -1,30 +1,33 @@
 'use client'
 
 import { usePathname } from 'next/navigation'
-import { useCallback, useEffect, useReducer, useRef, useState, useSyncExternalStore } from 'react'
+import { useEffect, useReducer, useRef, useState, useSyncExternalStore } from 'react'
 import { gsap } from 'gsap'
-import { startIntroClock, type IntroClock } from '@/lib/introClock'
+import { startIntroClock } from '@/lib/introClock'
 import { useLenis } from '@/components/providers/SmoothScroll'
-import { introMode, introReducer, markIntroSeen, readIntroSeen, type IntroMode } from '@/lib/introMachine'
+import { introMode, introReducer, markIntroSeen, readIntroSeen, vooWindow, type IntroMode } from '@/lib/introMachine'
+import { mixRgba, parseRgba, rgbaCss, vooEase, vooTransform, type Caixa, type Rgba } from '@/lib/introVoo'
 import { FallingLetters } from './FallingLetters'
-import { INTRO_LAYER_ID, setIntroGone, setIntroPhase } from './introStore'
+import { INTRO_LAYER_ID, marcaIntro, setIntroGone, setIntroPhase } from './introStore'
 import s from './intro.module.css'
 
 /** Quanto tempo o carregador espera a vista geral da rua e as fontes (s); depois a abertura segue mesmo assim. */
 const MAX_HOLD = 6
 /** Nenhuma abertura passa disto, aconteça o que acontecer (ms). */
 const FAILSAFE_MS = 20_000
-/** Saídas: tempo até desmontar a camada (ms), igual às transições do CSS. */
-const EXIT_MS = { skip: 420, natural: 1100, fade: 650 } as const
+/**
+ * Saídas: tempo até desmontar a camada (ms). `voo`: no quadro do pouso a camada já ficou invisível; `fade` (movimento
+ * reduzido ou o tempo-limite): igual à transição do CSS.
+ */
+const EXIT_MS = { voo: 0, fade: 650 } as const
 
 type Exit = keyof typeof EXIT_MS
 
-const FOCUSABLE = 'a[href], button:not([disabled]), input:not([disabled]), select, textarea, [tabindex]:not([tabindex="-1"])'
+/** Parte do voo em que a régua e a legenda somem (do progresso linear). */
+const LEGENDA_SAI = 0.35
 
-/** Primeiro elemento focável da página fora da abertura (o que viria depois do botão). */
-function firstFocusableAfterIntro(): HTMLElement | null {
-  const all = Array.from(document.querySelectorAll<HTMLElement>(FOCUSABLE))
-  return all.find((el) => !el.closest('[data-intro-root]') && el.offsetParent !== null) ?? null
+function caixa(r: DOMRect): Caixa {
+  return { left: r.left, top: r.top, width: r.width, height: r.height }
 }
 
 /**
@@ -61,7 +64,7 @@ function waitStreet(signal: AbortSignal): Promise<void> {
  * 00 · Abertura. Camada por cima do site, que existe inteiro no HTML desde o primeiro byte.
  * Só na home e só na primeira carga do documento (navegar de volta para a home não repete).
  * Por baixo dela está a própria rua (a primeira dobra): o carregador a cobre por inteiro, depois um véu escuro a
- * deixa aparecer atrás das letras e o clarão a revela.
+ * deixa aparecer atrás das letras. No fim o logo voa até o logotipo da barra do topo enquanto o véu some.
  */
 export function Intro() {
   const pathname = usePathname()
@@ -70,6 +73,7 @@ export function Intro() {
     if (!active) {
       setIntroPhase('done')
       setIntroGone()
+      marcaIntro('pronta')
     }
   }, [active])
   if (!active) return null
@@ -103,14 +107,26 @@ function IntroRun() {
   const mode = cfg?.mode ?? null
   const [phase, dispatch] = useReducer(introReducer, 'black')
   const [streetReady, setStreetReady] = useState(false)
-  const [skipped, setSkipped] = useState(false)
+  const [pousou, setPousou] = useState(false)
   const [gone, setGone] = useState(false)
   const clock = useRef(0)
   const ready = useRef(false)
-  const button = useRef<HTMLButtonElement>(null)
+  const layer = useRef<HTMLDivElement>(null)
+  const veil = useRef<HTMLDivElement>(null)
+  /** o voo: `quadro` é chamado pelo relógio a cada tique; `pousa` encerra um voo começado (null sem voo) */
+  const voo = useRef<{ quadro: (t: number) => void; pousa: () => void } | null>(null)
   const lenis = useLenis()
   const done = phase === 'done'
-  const exit: Exit | null = !done || !mode ? null : skipped ? 'skip' : mode === 'reduced' ? 'fade' : 'natural'
+  const exit: Exit | null = !done || !mode ? null : pousou ? 'voo' : 'fade'
+
+  // o logotipo do topo fica escondido (CSS do Header) até o pouso, ou até a abertura sair de qualquer jeito
+  useEffect(() => {
+    marcaIntro('abrindo')
+    return () => marcaIntro('pronta')
+  }, [])
+  useEffect(() => {
+    if (done) marcaIntro('pronta')
+  }, [done])
 
   // a visita conta como vista assim que a abertura começa (recarregar → versão curta)
   useEffect(() => {
@@ -129,9 +145,97 @@ function IntroRun() {
     return () => ctl.abort()
   }, [mode])
 
+  // o voo (FLIP): o logo do centro vai até a caixa do logotipo do topo, medida quando o voo começa (e de novo se a
+  // janela mudar de tamanho ou as fontes trocarem); ao mesmo tempo o véu sobre a rua some. Posicionado pelo relógio,
+  // como as letras: `?abertura=6.2` congela o meio do voo. No pouso, no mesmo quadro: o logo do centro some e o do
+  // topo aparece (html[data-intro=pronta]). A cor (e a sombra) do logo também vai até a do topo: com a página rolada
+  // a barra é de papel e o logo do topo é tinta, não creme.
+  useEffect(() => {
+    const janela = mode ? vooWindow(mode) : null
+    const root = layer.current
+    const v = veil.current
+    const word = root?.querySelector<HTMLElement>('[data-logo-voo]')
+    if (!janela || !root || !v || !word) return
+    const legenda = root.querySelector<HTMLElement>('[data-legenda]')
+    let de: Caixa | null = null
+    let para: Caixa | null = null
+    let corDe: Rgba | null = null
+    let corPara: Rgba | null = null
+    let sombraPara = 1
+    let veuBase = 0
+    let comecou = false
+    let fim = false
+    const mede = () => {
+      const alvo = document.querySelector<HTMLElement>('[data-logo-topo]')
+      const antes = word.style.transform
+      word.style.transform = 'none'
+      de = caixa(word.getBoundingClientRect())
+      word.style.transform = antes
+      para = alvo ? caixa(alvo.getBoundingClientRect()) : null
+      if (!corDe) {
+        const cor = word.style.color
+        word.style.color = ''
+        corDe = parseRgba(getComputedStyle(word).color)
+        word.style.color = cor
+      }
+      const st = alvo ? getComputedStyle(alvo) : null
+      corPara = st ? parseRgba(st.color) : null
+      sombraPara = st && st.textShadow !== 'none' ? 1 : 0
+    }
+    const remede = () => {
+      de = null
+    }
+    const quadro = (t: number) => {
+      if (fim || t < janela.from) return
+      if (!comecou) {
+        comecou = true
+        veuBase = parseFloat(getComputedStyle(v).opacity) || 0
+        // o véu passa a ser do voo: sem a transição do CSS disputando com os quadros
+        v.style.transition = 'none'
+        word.style.willChange = 'transform'
+        marcaIntro('voando')
+        window.addEventListener('resize', remede)
+        void document.fonts?.ready.then(remede)
+      }
+      if (!de) mede()
+      const p = Math.min((t - janela.from) / (janela.to - janela.from), 1)
+      const e = vooEase(p)
+      if (de && para) {
+        const { x, y, scale } = vooTransform(de, para, p)
+        word.style.transform = `translate3d(${x}px, ${y}px, 0) scale(${scale})`
+      }
+      if (corDe && corPara) word.style.color = rgbaCss(mixRgba(corDe, corPara, e))
+      word.style.setProperty('--sombra', String(1 + (sombraPara - 1) * e))
+      v.style.opacity = String(veuBase * (1 - e))
+      if (legenda) legenda.style.opacity = String(Math.max(0, 1 - p / LEGENDA_SAI))
+      if (p >= 1) {
+        fim = true
+        word.style.opacity = '0'
+        marcaIntro('pronta')
+        setPousou(true)
+      }
+    }
+    voo.current = {
+      quadro,
+      // o voo já começou e precisa acabar agora (tempo-limite): pousa direto, sem dois logos na tela
+      pousa: () => {
+        if (comecou && !fim) quadro(janela.to)
+      },
+    }
+    return () => {
+      voo.current = null
+      window.removeEventListener('resize', remede)
+      // os estilos do voo saem com ele (no Fast Refresh o efeito roda de novo sobre o mesmo DOM)
+      if (!comecou) return
+      v.style.transition = ''
+      v.style.opacity = ''
+      for (const prop of ['transform', 'opacity', 'will-change', 'color', '--sombra']) word.style.removeProperty(prop)
+      legenda?.style.removeProperty('opacity')
+    }
+  }, [mode])
+
   // relógio: avança com o tempo dos quadros, segura no carregador até a rua ficar pronta e para
   // sozinho em `done` (sai do gsap.ticker e cancela o tempo-limite)
-  const clockApi = useRef<IntroClock | null>(null)
   useEffect(() => {
     if (!mode || !cfg) return
     const c = startIntroClock({
@@ -141,13 +245,18 @@ function IntroRun() {
       isReady: () => ready.current,
       onTick: (t) => {
         clock.current = t
+        // o voo antes da fase: o pouso (logo trocado) e o `done` saem no mesmo tique
+        voo.current?.quadro(t)
         dispatch({ type: 'tick', t, mode })
       },
-      onFailsafe: () => dispatch({ type: 'skip' }),
+      // tempo-limite: se o voo já começou, pousa primeiro; senão, o fade simples
+      onFailsafe: () => {
+        voo.current?.pousa()
+        dispatch({ type: 'skip' })
+      },
       maxHold: MAX_HOLD,
       failsafeMs: FAILSAFE_MS,
     })
-    clockApi.current = c
     return () => c.stop()
   }, [mode, cfg])
 
@@ -163,54 +272,12 @@ function IntroRun() {
     else lenis.stop()
   }, [lenis, done])
 
-  // saída: pulo (fade rápido), clarão (a luz se dissolve sobre a rua) ou fade simples (reduced)
+  // saída: depois do pouso a camada sai do DOM; sem voo, depois do fade
   useEffect(() => {
     if (!exit) return
     const id = window.setTimeout(() => setGone(true), EXIT_MS[exit])
     return () => window.clearTimeout(id)
   }, [exit])
-
-  const lenisRef = useRef(lenis)
-  useEffect(() => {
-    lenisRef.current = lenis
-  }, [lenis])
-  const layer = useRef<HTMLDivElement>(null)
-
-  const skip = useCallback((moveFocus: boolean) => {
-    // destrava a rolagem já neste evento: a mesma roda/toque que pula também rola a página
-    lenisRef.current?.start()
-    layer.current?.setAttribute('data-active', 'false')
-    clockApi.current?.stop()
-    setSkipped(true)
-    dispatch({ type: 'skip' })
-    const a = document.activeElement
-    if (moveFocus || a === button.current) firstFocusableAfterIntro()?.focus()
-  }, [])
-
-  // Esc, Tab, roda do mouse, arrastar no toque ou teclas de rolagem pulam a abertura
-  useEffect(() => {
-    if (done) return
-    const onKey = (e: KeyboardEvent) => {
-      if (e.key === 'Escape') skip(false)
-      else if (e.key === 'Tab') {
-        e.preventDefault()
-        skip(true)
-      } else if (['PageDown', 'PageUp', 'ArrowDown', 'ArrowUp', 'End', 'Home'].includes(e.key)) skip(false)
-      else if (e.key === ' ' && e.target === document.body) skip(false)
-    }
-    const onWheel = () => skip(false)
-    const onTouch = () => skip(false)
-    window.addEventListener('keydown', onKey)
-    // captura: roda antes do Lenis, que cancelaria o evento enquanto está parado
-    const opts = { passive: true, capture: true } as const
-    window.addEventListener('wheel', onWheel, opts)
-    window.addEventListener('touchmove', onTouch, opts)
-    return () => {
-      window.removeEventListener('keydown', onKey)
-      window.removeEventListener('wheel', onWheel, opts)
-      window.removeEventListener('touchmove', onTouch, opts)
-    }
-  }, [done, skip])
 
   // camada fora do DOM: quem espera a abertura sair de vez (useIntroGone) pode seguir
   useEffect(() => {
@@ -220,17 +287,6 @@ function IntroRun() {
   if (gone) return null
   return (
     <div data-intro-root className={s.root}>
-      <button
-        ref={button}
-        type="button"
-        className={s.skip}
-        data-intro-skip
-        data-live={mode ? 'true' : undefined}
-        data-phase={phase}
-        onClick={() => skip(true)}
-      >
-        Pular abertura
-      </button>
       <div
         id={INTRO_LAYER_ID}
         ref={layer}
@@ -244,10 +300,10 @@ function IntroRun() {
         data-street-ready={streetReady}
       >
         <noscript>
-          <style>{`#${INTRO_LAYER_ID},[data-intro-skip]{display:none!important}html{overflow:visible!important}`}</style>
+          <style>{`#${INTRO_LAYER_ID}{display:none!important}html{overflow:visible!important}`}</style>
         </noscript>
         {/* a rua escurecida por trás das letras: um véu sobre a própria primeira dobra */}
-        <div className={s.veil} />
+        <div ref={veil} className={s.veil} />
         <div className={s.loader} data-intro-loader>
           <span className={s.loaderMark}>Amene</span>
           <span className={s.loaderLine}>
@@ -255,7 +311,6 @@ function IntroRun() {
           </span>
         </div>
         {mode && <FallingLetters mode={mode} clock={clock} />}
-        <div className={s.flash} />
       </div>
     </div>
   )

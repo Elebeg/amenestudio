@@ -30,8 +30,7 @@ html:has(.layer[data-live][data-active='true']) {
 }
 
 .veil,
-.loader,
-.flash {
+.loader {
   position: absolute;
   inset: 0;
   pointer-events: none;
@@ -115,17 +114,24 @@ html:has(.layer[data-live][data-active='true']) {
   font-weight: 400;
   font-size: clamp(3.25rem, 10vw, 9rem);
   line-height: 1;
-  /* margem para o espaçamento do cabeçalho (0,3em) dividida dos dois lados */
-  padding-left: 0.15em;
+  /* o mesmo desenho, em em, do logotipo do cabeçalho (letter-spacing 0,3em depois de cada letra, a última inclusive):
+     o voo é uma escala uniforme e as caixas coincidem. A margem à esquerda centra as letras, não a caixa. */
+  margin-left: 0.3em;
+  transform-origin: 0 0;
 }
 .letter {
   display: inline-block;
   margin-right: 0.3em;
-  text-shadow: 0 0.03em 0.08em rgba(7, 11, 17, 0.35), 0 0.04em 0.5em rgba(7, 11, 17, 0.5);
+  /* --sombra: o voo a leva a 0 quando o logotipo do topo não tem sombra (Intro.tsx) */
+  text-shadow:
+    0 0.03em 0.08em rgba(7, 11, 17, calc(0.35 * var(--sombra, 1))),
+    0 0.04em 0.5em rgba(7, 11, 17, calc(0.5 * var(--sombra, 1)));
   will-change: transform;
 }
-.letter:last-child {
-  margin-right: 0.15em;
+.legenda {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
 }
 .rule {
   display: block;
@@ -179,79 +185,16 @@ html:has(.layer[data-live][data-active='true']) {
   }
 }
 
-/* ── clarão e saída ───────────────────────────────────────────────────── */
+/* ── saída ─────────────────────────────────────────────────────────── */
 
-.flash {
-  /* luz âmbar-creme (a das janelas), sem chegar ao branco: o clarão não pesa sobre a rua noturna */
-  background: #f3e3c8;
-  opacity: 0;
-}
-.layer[data-phase='flash'] .flash {
-  opacity: 0.85;
-  transition: opacity 0.6s cubic-bezier(0.55, 0, 0.75, 0.3);
-}
-.layer[data-mode='short'][data-phase='flash'] .flash {
-  transition-duration: 0.5s;
-}
-/* fim natural: some tudo menos o branco, que se dissolve revelando o site */
-.layer[data-exit='natural'] > :not(.flash) {
-  visibility: hidden;
-}
-.layer[data-exit='natural'] .flash {
-  opacity: 0;
-  transition: opacity 1.05s cubic-bezier(0.22, 0.61, 0.36, 1);
-}
-.layer[data-exit='natural'] {
+/* pouso do voo: a camada já está invisível (o logo e o véu chegaram a 0 no quadro do pouso) e só espera sair do DOM */
+.layer[data-exit='voo'] {
   pointer-events: none;
 }
+/* sem voo (movimento reduzido, ou o tempo-limite): fade simples */
 .layer[data-exit='fade'] {
   opacity: 0;
   transition: opacity 0.6s ease;
-  pointer-events: none;
-}
-.layer[data-exit='skip'] {
-  opacity: 0;
-  transition: opacity 0.38s ease;
-  pointer-events: none;
-}
-
-/* ── botão "Pular abertura" (fora da camada aria-hidden) ─────────────── */
-
-.skip {
-  position: fixed;
-  right: max(1.25rem, env(safe-area-inset-right));
-  bottom: max(1.25rem, env(safe-area-inset-bottom));
-  z-index: 101;
-  padding: 0.7rem 1.15rem;
-  border: 1px solid rgba(239, 235, 229, 0.34);
-  border-radius: 999px;
-  background: rgba(7, 11, 17, 0.4);
-  color: rgba(239, 235, 229, 0.9);
-  font-family: var(--ff-texto);
-  font-size: 0.72rem;
-  letter-spacing: 0.18em;
-  text-transform: uppercase;
-  cursor: pointer;
-  transition:
-    opacity 0.4s ease,
-    border-color 0.2s ease,
-    background-color 0.2s ease;
-  animation: intro-failsafe 0.6s ease 12s forwards;
-}
-.skip[data-live] {
-  animation: none;
-}
-.skip:hover {
-  border-color: rgba(239, 235, 229, 0.7);
-  background: rgba(7, 11, 17, 0.6);
-}
-.skip:focus-visible {
-  outline: 2px solid #efebe5;
-  outline-offset: 3px;
-}
-.skip[data-phase='flash'],
-.skip[data-phase='done'] {
-  opacity: 0;
   pointer-events: none;
 }
 

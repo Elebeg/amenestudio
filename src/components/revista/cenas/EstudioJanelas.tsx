@@ -284,7 +284,7 @@ export function EstudioJanelas({
                 <dd>Poucos projetos por vez</dd>
               </div>
             </dl>
-            <a href="#contato" className={s.botao} data-entrada="bloco">
+            <a href="#contato" className={`${s.botao} botao-fio`} data-entrada="bloco">
               Conversar com o estúdio
             </a>
           </div>

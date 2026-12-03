@@ -6,6 +6,9 @@ import {
   eventoDaPosicao,
   destinoDaRolagem,
   acaoNoAlvo,
+  entradasDaRua,
+  proximaEntrada,
+  soltaNoFim,
   rodaNoPortao,
   PORTAO_ABERTO,
   type PasseioEstado,
@@ -58,9 +61,9 @@ import {
   retNaTela,
   interpola,
 } from '@/components/rua/palco'
-import { mapaDoBin, idEm, frenteParaGeral } from '@/components/rua/hover'
+import { frenteParaGeral, geralParaFrente, retEm, retNaGeral } from '@/components/rua/hover'
 import { itensDaRua } from '@/components/rua/itens'
-import { RUA } from '@/content/rua'
+import { prediosDoPasseio } from '@/content/rua'
 
 const N = 5
 const e = (foco: number | null, animando = false): PasseioEstado => ({ foco, animando })
@@ -154,32 +157,82 @@ describe('rolagem → passeio', () => {
   })
 })
 
+describe('"próximo" no último prédio solta a rua', () => {
+  it('com um prédio só no passeio (total 1): da vista geral anda até ele; nele, "próximo" leva ao fim e solta', () => {
+    const total = 1
+    let s0 = passeioReducer(ESTADO_INICIAL, { tipo: 'proximo' }, total)
+    expect(soltaNoFim(ESTADO_INICIAL, { tipo: 'proximo' }, total)).toBe(false)
+    expect(s0).toEqual(e(0, true))
+    s0 = passeioReducer(s0, { tipo: 'fim-animacao' }, total)
+    // parado no último: o passeio não anda (o estado é o mesmo) e a rua solta
+    expect(passeioReducer(s0, { tipo: 'proximo' }, total)).toBe(s0)
+    expect(soltaNoFim(s0, { tipo: 'proximo' }, total)).toBe(true)
+    // no meio da transição, não solta; e as outras setas não soltam
+    expect(soltaNoFim(e(0, true), { tipo: 'proximo' }, total)).toBe(false)
+    expect(soltaNoFim(s0, { tipo: 'anterior' }, total)).toBe(false)
+    // e "anterior" volta à vista geral
+    expect(passeioReducer(s0, { tipo: 'anterior' }, total)).toEqual(e(null, true))
+  })
+
+  it('com vários prédios, só o último solta', () => {
+    expect(soltaNoFim(e(2), { tipo: 'proximo' }, N)).toBe(false)
+    expect(soltaNoFim(e(N - 1), { tipo: 'proximo' }, N)).toBe(true)
+    expect(soltaNoFim(e(null), { tipo: 'proximo' }, 0)).toBe(true)
+  })
+})
+
 describe('acaoNoAlvo (mouse e toque)', () => {
-  const entravel = (i: number) => i === 0
-  it('na vista geral, tocar ou clicar numa construção anda até ela', () => {
-    expect(acaoNoAlvo({ ponteiro: 'mouse', alvo: 2, foco: null, card: null, entravel })).toEqual({ tipo: 'ir', indice: 2 })
-    expect(acaoNoAlvo({ ponteiro: 'toque', alvo: 0, foco: null, card: null, entravel })).toEqual({ tipo: 'ir', indice: 0 })
+  it('na vista geral, tocar ou clicar num prédio do passeio anda até ele; fora de um, nada (o toque esconde)', () => {
+    expect(acaoNoAlvo({ ponteiro: 'mouse', foco: null, predio: 2, projeto: null, card: null })).toEqual({ tipo: 'ir', indice: 2 })
+    expect(acaoNoAlvo({ ponteiro: 'toque', foco: null, predio: 0, projeto: null, card: null })).toEqual({ tipo: 'ir', indice: 0 })
+    expect(acaoNoAlvo({ ponteiro: 'mouse', foco: null, predio: null, projeto: null, card: null })).toEqual({ tipo: 'nada' })
+    expect(acaoNoAlvo({ ponteiro: 'toque', foco: null, predio: null, projeto: null, card: null })).toEqual({ tipo: 'esconde' })
   })
 
-  it('mouse na construção em foco: projeto entra, "Em breve" não faz nada (Review Focus 2)', () => {
-    expect(acaoNoAlvo({ ponteiro: 'mouse', alvo: 0, foco: 0, card: 0, entravel })).toEqual({ tipo: 'entrar', indice: 0 })
-    expect(acaoNoAlvo({ ponteiro: 'mouse', alvo: 2, foco: 2, card: 2, entravel })).toEqual({ tipo: 'nada' })
+  it('mouse no andar com projeto do prédio em foco: entra', () => {
+    expect(acaoNoAlvo({ ponteiro: 'mouse', foco: 0, predio: 0, projeto: 3, card: 3 })).toEqual({ tipo: 'entrar', projeto: 3 })
   })
 
-  it('toque: o 1º toque mostra o card, o 2º entra (Review Focus 4); "Em breve" nunca entra', () => {
-    expect(acaoNoAlvo({ ponteiro: 'toque', alvo: 0, foco: 0, card: null, entravel })).toEqual({ tipo: 'card', indice: 0 })
-    expect(acaoNoAlvo({ ponteiro: 'toque', alvo: 0, foco: 0, card: 0, entravel })).toEqual({ tipo: 'entrar', indice: 0 })
-    expect(acaoNoAlvo({ ponteiro: 'toque', alvo: 3, foco: 3, card: null, entravel })).toEqual({ tipo: 'card', indice: 3 })
-    expect(acaoNoAlvo({ ponteiro: 'toque', alvo: 3, foco: 3, card: 3, entravel })).toEqual({ tipo: 'nada' })
+  it('andar sem projeto não responde: o mouse não faz nada, o toque esconde o card', () => {
+    expect(acaoNoAlvo({ ponteiro: 'mouse', foco: 0, predio: 0, projeto: null, card: null })).toEqual({ tipo: 'nada' })
+    expect(acaoNoAlvo({ ponteiro: 'toque', foco: 0, predio: 0, projeto: null, card: 1 })).toEqual({ tipo: 'esconde' })
   })
 
-  it('fora da construção: o toque esconde o card; o mouse não faz nada', () => {
-    expect(acaoNoAlvo({ ponteiro: 'toque', alvo: null, foco: 0, card: 0, entravel })).toEqual({ tipo: 'esconde' })
-    expect(acaoNoAlvo({ ponteiro: 'mouse', alvo: null, foco: 0, card: null, entravel })).toEqual({ tipo: 'nada' })
+  it('toque: o 1º toque mostra o card, o 2º entra (Review Focus 4)', () => {
+    expect(acaoNoAlvo({ ponteiro: 'toque', foco: 0, predio: 0, projeto: 1, card: null })).toEqual({ tipo: 'card', projeto: 1 })
+    expect(acaoNoAlvo({ ponteiro: 'toque', foco: 0, predio: 0, projeto: 1, card: 1 })).toEqual({ tipo: 'entrar', projeto: 1 })
+    // com o card de outro andar aberto, o toque num andar novo mostra o card dele
+    expect(acaoNoAlvo({ ponteiro: 'toque', foco: 0, predio: 0, projeto: 2, card: 1 })).toEqual({ tipo: 'card', projeto: 2 })
   })
 
-  it('com uma construção em foco, as outras não respondem', () => {
-    expect(acaoNoAlvo({ ponteiro: 'mouse', alvo: 1, foco: 0, card: null, entravel })).toEqual({ tipo: 'nada' })
+  it('fora do prédio em foco: o toque esconde o card; o mouse não faz nada', () => {
+    expect(acaoNoAlvo({ ponteiro: 'toque', foco: 0, predio: null, projeto: null, card: 0 })).toEqual({ tipo: 'esconde' })
+    expect(acaoNoAlvo({ ponteiro: 'mouse', foco: 0, predio: null, projeto: null, card: null })).toEqual({ tipo: 'nada' })
+    expect(acaoNoAlvo({ ponteiro: 'mouse', foco: 0, predio: 1, projeto: 4, card: null })).toEqual({ tipo: 'nada' })
+  })
+})
+
+describe('projetos da rua e "Próximo projeto"', () => {
+  it('na ordem do passeio e, no prédio, de baixo para cima', () => {
+    const ps = [{ projetos: [{ andar: 12 }, { andar: 3 }] }, { projetos: [] }, { projetos: [{ andar: 7 }] }]
+    expect(entradasDaRua(ps)).toEqual([
+      { predio: 0, andar: 3 },
+      { predio: 0, andar: 12 },
+      { predio: 2, andar: 7 },
+    ])
+  })
+
+  it('o próximo é o andar seguinte no mesmo prédio ou o primeiro do próximo prédio; no último, nenhum', () => {
+    const es = entradasDaRua([{ projetos: [{ andar: 3 }, { andar: 12 }] }, { projetos: [{ andar: 7 }] }])
+    expect(proximaEntrada(es, 0)).toBe(1)
+    expect(proximaEntrada(es, 1)).toBe(2)
+    expect(proximaEntrada(es, 2)).toBeNull()
+  })
+
+  it('com o Brava sozinho, não há próximo projeto', () => {
+    const es = entradasDaRua(itensDaRua())
+    expect(es).toEqual([{ predio: 0, andar: 12 }])
+    expect(proximaEntrada(es, 0)).toBeNull()
   })
 })
 
@@ -219,8 +272,8 @@ describe('cobre (object-fit: cover com object-position)', () => {
 describe('frente ↔ vista geral (o dissolve casa a construção no mesmo lugar)', () => {
   const vp = { w: 1456, h: 840 }
   const margens = { topo: 90, base: 120, lado: 48 }
-  for (const c of RUA.construcoes) {
-    it(`${c.id}: o quadro da frente cobre a tela e a vista geral alinhada põe a construção no mesmo retângulo`, () => {
+  for (const c of prediosDoPasseio()) {
+    it(`${c.id}: o quadro da frente cobre a tela e a vista geral alinhada põe o prédio no mesmo retângulo`, () => {
       const f = c.frente!
       const tf = quadroFrente(f.ret, f.width, f.height, vp, margens)
       // cobre: sem borda à mostra
@@ -256,58 +309,63 @@ describe('frente ↔ vista geral (o dissolve casa a construção no mesmo lugar)
   })
 })
 
-describe('hover: mapa de ids', () => {
-  // 4x2 no formato do ids.bin: cabeçalho (4, 2) e corridas (valor, comprimento Uint16 LE)
-  const bin = new Uint8Array([4, 0, 2, 0, 0, 1, 0, 1, 2, 0, 0, 3, 0, 3, 2, 0])
-  const mapa = mapaDoBin(bin.buffer).dados
-
-  it('mapaDoBin desfaz as corridas num Uint8Array do tamanho do mapa', () => {
-    expect(mapa).toBeInstanceOf(Uint8Array)
-    expect(Array.from(mapa)).toEqual([0, 1, 1, 0, 0, 0, 3, 3])
-    expect(() => mapaDoBin(new Uint8Array([4, 0, 2, 0, 0, 5, 0]).buffer)).toThrow()
+describe('hover: retângulos', () => {
+  it('retEm acha o retângulo sob o ponto e tolera alguns px de folga', () => {
+    const rs = [
+      { x: 0, y: 0, w: 10, h: 10 },
+      { x: 20, y: 0, w: 10, h: 10 },
+    ]
+    expect(retEm(rs, 5, 5)).toBe(0)
+    expect(retEm(rs, 25, 9.9)).toBe(1)
+    expect(retEm(rs, 15, 5)).toBeNull()
+    expect(retEm(rs, 11, 5, 2)).toBe(0)
+    expect(retEm(rs, 18.5, 5, 2)).toBe(1)
+    expect(retEm(rs, 5, 30, 2)).toBeNull()
   })
 
-  it('idEm: acerta o pixel, tolera alguns pixels de folga e devolve 0 fora', () => {
-    expect(idEm(mapa, 4, 2, 1.5, 0.5, 0)).toBe(1)
-    expect(idEm(mapa, 4, 2, 3.2, 1.9, 0)).toBe(3)
-    expect(idEm(mapa, 4, 2, 0.5, 1.5, 0)).toBe(0)
-    expect(idEm(mapa, 4, 2, 0.5, 1.5, 1)).not.toBe(0)
-    expect(idEm(mapa, 4, 2, -5, 0, 0)).toBe(0)
-    expect(idEm(mapa, 4, 2, 99, 99, 2)).toBe(0)
-  })
-
-  it('frenteParaGeral leva o retângulo da frente no da vista geral', () => {
+  it('frenteParaGeral leva o retângulo da frente no da vista geral, e geralParaFrente volta', () => {
     const vg = { x: 100, y: 200, w: 50, h: 100 }
     const ret = { x: 1000, y: 100, w: 500, h: 1000 }
     expect(frenteParaGeral(vg, ret, 1000, 100)).toEqual([100, 200])
     expect(frenteParaGeral(vg, ret, 1500, 1100)).toEqual([150, 300])
     expect(frenteParaGeral(vg, ret, 1250, 600)).toEqual([125, 250])
+    expect(geralParaFrente(vg, ret, 125, 250)).toEqual([1250, 600])
+    expect(retNaGeral(vg, ret, { x: 1000, y: 600, w: 500, h: 100 })).toEqual({ x: 100, y: 250, w: 50, h: 10 })
   })
 })
 
-describe('itens da rua (dados do card)', () => {
+describe('itens da rua (os prédios do passeio)', () => {
   const itens = itensDaRua()
-  it('um item por construção, na ordem', () => {
-    expect(itens.map((i) => i.id)).toEqual(RUA.construcoes.map((c) => c.id))
+  it('um item por prédio do passeio: hoje, só o prédio 3', () => {
+    expect(itens.map((i) => i.id)).toEqual(['predio-3'])
+    expect(itens[0].rotulo).toBe('Prédio 3')
   })
 
-  it('o projeto traz tipo, nome e detalhes sem nulos nem "A definir"; entra', () => {
-    const p = itens[0]
-    expect(p.entravel).toBe(true)
-    expect(p.card.tipo).toBe('Apartamento')
-    expect(p.card.nome).toBe('Apartamento Pedra')
-    for (const d of p.card.detalhes) {
+  it('22 andares na frente; só o 12º tem projeto, o Brava, com tipo, nome e detalhes sem nulos nem "A definir"', () => {
+    const it = itens[0]
+    expect(it.andares).toHaveLength(22)
+    expect(it.andares.filter((a) => a.projeto).map((a) => a.numero)).toEqual([12])
+    expect(it.projetos).toHaveLength(1)
+    const p = it.projetos[0]
+    expect(p.andar).toBe(12)
+    expect(p.tipo).toBe('Apartamento')
+    expect(p.nome).toBe('Apartamento Brava')
+    for (const d of p.detalhes) {
       expect(d).not.toMatch(/null|undefined|A definir/i)
       expect(d.trim()).not.toBe('')
     }
   })
 
-  it('"Em breve": rótulo + "Em breve", sem projeto e sem entrar', () => {
-    for (const it of itens.slice(1)) {
-      expect(it.entravel).toBe(false)
-      expect(it.card.nome).toBe('Em breve')
-      expect(it.card.tipo).toBe(RUA.construcoes.find((c) => c.id === it.id)!.rotulo)
-      expect(it.card.detalhes).toEqual([])
-    }
+  it('o 12º andar fica acima do 11º e abaixo do 13º, e o alvo do zoom fica dentro dele', () => {
+    const as = itens[0].andares
+    const a = (n: number) => as.find((x) => x.numero === n)!.ret
+    expect(a(12).y + a(12).h).toBeCloseTo(a(11).y, 9)
+    expect(a(13).y + a(13).h).toBeCloseTo(a(12).y, 9)
+    const p = itens[0].projetos[0]
+    expect(p.ret).toEqual(a(12))
+    expect(p.alvo.y).toBe(p.ret.y)
+    expect(p.alvo.h).toBe(p.ret.h)
+    expect(p.alvo.x).toBeGreaterThanOrEqual(p.ret.x - 1e-6)
+    expect(p.alvo.x + p.alvo.w).toBeLessThanOrEqual(p.ret.x + p.ret.w + 1e-6)
   })
 })
